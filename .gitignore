@@ -53,3 +53,6 @@ package-lock.json
 apps/vscode/out
 apps/vscode/media
 apps/vscode/stage
+
+# Agents
+.omp
