@@ -175,6 +175,7 @@ export const ru = {
   // ---------------------------------------------------------------- Try it
   'request.title': 'Выполнить запрос',
   'request.send': 'Отправить',
+  'request.sendTitle': 'Отправить запрос (Shift+Enter)',
   'request.sending': 'Отправляем…',
   'request.body': 'Тело',
   'request.headers': 'Заголовки',
@@ -185,6 +186,10 @@ export const ru = {
   'request.noServer': 'В спеке не указан servers — отправить запрос некуда',
   'request.copyBody': 'Копировать тело',
   'request.copyBodyTitle': 'Копирует тело ответа',
+  'request.formatJson': 'Форматировать JSON',
+  'request.formatJsonTitle': 'Форматировать JSON (Alt+Shift+F)',
+  'request.invalidJsonBody': 'Не удалось отформатировать: проверьте синтаксис JSON',
+  'request.bodySuggestions': 'Подсказки по схеме',
 
   // ---------------------------------------------------------------- ошибки загрузки спеки
   'error.source.required': 'Укажите путь к JSON-файлу спеки или URL',

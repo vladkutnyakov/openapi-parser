@@ -156,6 +156,7 @@ export const en: Messages = {
   // ---------------------------------------------------------------- Try it
   'request.title': 'Send a request',
   'request.send': 'Send',
+  'request.sendTitle': 'Send the request (Shift+Enter)',
   'request.sending': 'Sending…',
   'request.body': 'Body',
   'request.headers': 'Headers',
@@ -166,6 +167,10 @@ export const en: Messages = {
   'request.noServer': 'The spec declares no servers — there is nowhere to send the request',
   'request.copyBody': 'Copy body',
   'request.copyBodyTitle': 'Copies the response body',
+  'request.formatJson': 'Format JSON',
+  'request.formatJsonTitle': 'Format JSON (Alt+Shift+F)',
+  'request.invalidJsonBody': 'Could not format: check the JSON syntax',
+  'request.bodySuggestions': 'Schema suggestions',
 
   // ---------------------------------------------------------------- ошибки загрузки спеки
   'error.source.required': 'Enter a path to the spec JSON file or a URL',

@@ -19,6 +19,7 @@ import { t } from '../i18n';
 import type { MessageKey } from '../i18n/types';
 import SchemaTree from './SchemaTree.vue';
 import TypeOutput from './TypeOutput.vue';
+import RequestJsonEditor from './RequestJsonEditor.vue';
 
 const props = defineProps<{
   spec: OpenApiSpec | null;
@@ -108,6 +109,13 @@ const values = ref<Record<string, string>>({});
 /** Ручные правки тела по Content-Type: переключение формата и вкладки их не затирает. */
 const drafts = reactive(new Map<string, string>());
 const contentType = ref('');
+
+const selectedMedia = computed(() =>
+  overviewContentTypes.value.find((item) => item.type === contentType.value),
+);
+/** Формат без параметров: `application/json; charset=utf-8` — тоже JSON. */
+const bodyFormat = computed(() => contentType.value.split(';')[0].trim().toLowerCase());
+const jsonBody = computed(() => bodyFormat.value === 'application/json' || bodyFormat.value.endsWith('+json'));
 const sending = ref(false);
 const result = ref<HostRequestResult | null>(null);
 /** Что сейчас показано как скопированное — путь или тело ответа. */
@@ -124,19 +132,17 @@ function reset() {
 }
 
 /**
- * Черновик тела для формата: JSON и text/plain получают пример структуры, остальные
- * форматы (multipart, binary, form-urlencoded) — только ручной ввод. Подменять их
- * JSON под чужим заголовком нельзя.
+ * Черновик тела для выбранного формата: JSON и text/plain получают пример структуры,
+ * остальные форматы (multipart, binary, form-urlencoded) — только ручной ввод. Подменять
+ * их JSON под чужим заголовком нельзя.
  */
-function draftBody(type: string): string {
-  const media = overviewContentTypes.value.find((item) => item.type === type);
-  if (media?.schema === undefined) return '';
-  const value = buildSchemaDraft(media.schema, props.spec ?? {});
+function draftBody(): string {
+  if (selectedMedia.value?.schema === undefined) return '';
+  const value = buildSchemaDraft(selectedMedia.value.schema, props.spec ?? {});
   if (value === undefined) return '';
-  const format = type.split(';')[0].trim().toLowerCase();
-  if (format === 'application/json' || format.endsWith('+json')) return JSON.stringify(value, null, 2);
+  if (jsonBody.value) return JSON.stringify(value, null, 2);
   if (
-    format === 'text/plain' &&
+    bodyFormat.value === 'text/plain' &&
     (typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)))
   ) {
     return String(value);
@@ -155,7 +161,7 @@ const bodyText = computed<string>({
     if (mode.value !== 'request' || !send || !serverUrl.value || !props.entry) return '';
     const method = props.entry.method;
     if (method === 'GET' || method === 'HEAD') return '';
-    return draftBody(contentType.value);
+    return draftBody();
   },
   set(value: string) {
     drafts.set(contentType.value, value);
@@ -201,8 +207,18 @@ function valuesOf(group: string): Record<string, string> {
   return out;
 }
 
+/**
+ * Shift+Enter отправляет запрос из любого поля формы: в textarea это сочетание иначе
+ * вставило бы перенос, и до кнопки пришлось бы дотягиваться мышью.
+ */
+function onFormKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Enter' || !event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+  event.preventDefault();
+  if (!event.repeat) void sendRequest();
+}
+
 async function sendRequest() {
-  if (!props.entry || !serverUrl.value || !send) return;
+  if (!props.entry || !serverUrl.value || !send || sending.value) return;
   const method = props.entry.method;
   const withBody = method !== 'GET' && method !== 'HEAD' && bodyText.value !== '';
   const headers = valuesOf('header');
@@ -402,7 +418,7 @@ async function copy(text: string, key: 'path' | 'body') {
       </div>
 
       <div v-show="mode === 'request'" class="pane">
-        <div class="pane-inner pane-inner--form">
+        <div class="pane-inner pane-inner--form" @keydown="onFormKeydown">
           <section v-if="serverUrl" class="docs-section">
             <div v-for="p in orderedParameters" :key="`f-${p.in}:${p.name}`" class="field">
               <label>
@@ -426,12 +442,31 @@ async function copy(text: string, key: 'path' | 'body') {
               </label>
             </div>
             <div v-if="overviewContentTypes.length" class="field field--body">
-              <label>
+              <!--
+                JSON-формат получает редактор с подсветкой и подсказками по схеме,
+                остальные — прежнее поле ввода. Ключ закрывает старые подсказки при
+                смене эндпоинта или типа тела.
+              -->
+              <RequestJsonEditor
+                v-if="jsonBody && mode === 'request'"
+                :key="`${entry.id}:${contentType}`"
+                v-model="bodyText"
+                :schema="selectedMedia?.schema"
+                :spec="spec"
+              />
+              <label v-else-if="!jsonBody">
                 <span class="field-name">{{ t('request.body') }}</span>
                 <textarea v-model="bodyText" rows="6" spellcheck="false"></textarea>
               </label>
             </div>
-            <button class="send" type="button" :disabled="sending" @click="sendRequest">
+            <button
+              class="send"
+              type="button"
+              :title="t('request.sendTitle')"
+              aria-keyshortcuts="Shift+Enter"
+              :disabled="sending"
+              @click="sendRequest"
+            >
               {{ sending ? t('request.sending') : t('request.send') }}
             </button>
 
@@ -818,13 +853,17 @@ async function copy(text: string, key: 'path' | 'body') {
 .field textarea {
   resize: vertical;
 }
+/* Главная кнопка формы — тот же вид, что у «Загрузить» в шапке: залитая акцентом,
+   а не растянутая на всю ширину колонки полоса. */
 .send {
-  padding: 5px 12px;
-  border: 1px solid var(--accent);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--accent);
-  font-size: 12px;
+  align-self: flex-start;
+  padding: 8px 20px;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
 }
 .send:disabled {
