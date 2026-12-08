@@ -10,8 +10,10 @@
   "scripts": {
     "dev": "npm run dev -w @openapi-parser/web",
     "build": "npm run typecheck && npm run build -w @openapi-parser/web",
+    "app": "npm run start -w @openapi-parser/desktop",
+    "app:dist": "npm run dist -w @openapi-parser/desktop",
     "build:vsix": "npm run typecheck && npm run package -w openapi-types-tools",
-    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/ui --noEmit && tsc -p apps/web --noEmit && tsc -p apps/vscode --noEmit",
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/ui --noEmit && tsc -p apps/web --noEmit && tsc -p apps/vscode --noEmit && tsc -p apps/electron --noEmit",
     "preview": "npm run preview -w @openapi-parser/web",
     "test": "vitest run",
     "test:watch": "vitest"

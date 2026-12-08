@@ -1,0 +1,42 @@
+{
+  "name": "@openapi-parser/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "OpenAPI Types Tools — типы и документация эндпоинта из OpenAPI 3 в отдельном окне",
+  "author": {
+    "name": "Vlad Kutnyakov",
+    "email": "kutnyakov1@yandex.ru"
+  },
+  "main": "out/main.cjs",
+  "//dependencies": "@openapi-parser/core и ui стоят в devDependencies намеренно: их код вшит в out/main.cjs и в dist/ бандл, поэтому в пакет electron-builder они не едут (симлинки воркспейса сломали бы сборку). Electron закреплён точной версией: мажор меняется осознанно, а electron-builder берёт версию из build.electronVersion — диапазон он не принимает.",
+  "//build": "win.icon — тот же PNG 256x256, что лежит в public/ (vite кладёт его в dist/ для окна). signAndEditExecutable выключен: rcedit/подпись требуют распаковки winCodeSign, а она создаёт симлинки, для которых на Windows нужны права администратора или режим разработчика. Иконка окна и панели задач работает и так.",
+  "scripts": {
+    "build": "node esbuild.mjs && vite build",
+    "start": "npm run build && electron .",
+    "dist": "npm run build && electron-builder --dir"
+  },
+  "devDependencies": {
+    "@openapi-parser/core": "*",
+    "@openapi-parser/ui": "*",
+    "electron": "33.4.11",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.24.0"
+  },
+  "build": {
+    "appId": "com.vladkutnyakov.openapi-types-tools",
+    "productName": "OpenAPI Types Tools",
+    "electronVersion": "33.4.11",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**",
+      "dist/**"
+    ],
+    "win": {
+      "icon": "public/icon.png",
+      "signAndEditExecutable": false
+    }
+  }
+}

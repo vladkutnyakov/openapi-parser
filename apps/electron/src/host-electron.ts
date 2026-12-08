@@ -1,0 +1,72 @@
+import { technicalError } from '@openapi-parser/core';
+import type { HostBridge } from '@openapi-parser/ui';
+import type { DesktopApi } from './ipc';
+
+declare global {
+  /** Объект, который выставляет preload; до его загрузки страница о нём не знает. */
+  interface Window {
+    desktop?: DesktopApi;
+  }
+}
+
+/**
+ * Реализация хоста для окна Electron. Спека, запросы, буфер и диалоги живут в main:
+ * странице недоступен Node, а браузеру мешали бы file:// и CORS.
+ */
+export function createElectronHost(): HostBridge {
+  const api = window.desktop;
+  if (!api) throw new Error('preload не загрузился: window.desktop отсутствует');
+
+  let nextId = 0;
+
+  return {
+    // окно — обычная страница Chromium, поэтому навигация живёт в hash, как в вебе
+    kind: 'web',
+
+    // navigator.language бывает 'ru-RU', 'ru', 'en-GB' — приводим к нашим двум
+    locale: navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en',
+
+    async loadSpec(source, signal) {
+      if (signal?.aborted) return { ok: false, code: 'source.aborted' };
+      const id = `spec-${nextId++}`;
+      // отмена уезжает отдельным сообщением: main обрывает загрузку у себя, а мы
+      // перестаём ждать — тот же приём, что в webview расширения
+      const cancel = () => api.cancel(id);
+      signal?.addEventListener('abort', cancel, { once: true });
+      try {
+        return await api.loadSpec(id, source);
+      } catch (e) {
+        return { ok: false, ...technicalError(e) };
+      } finally {
+        signal?.removeEventListener('abort', cancel);
+      }
+    },
+
+    saveAuthCookie: api.saveAuthCookie,
+    sendRequest: api.sendRequest,
+    copyText: api.copyText,
+    openExternal: api.openExternal,
+    pickTextFile: api.pickTextFile,
+    saveTextFile: api.saveTextFile,
+
+    // localStorage есть у самого окна и синхронен — геттер обязан быть таким,
+    // поэтому обмена с main здесь нет. Ошибки глушим: без хранилища приложение
+    // должно работать, как и в вебе с запрещённым localStorage.
+    storage: {
+      get(key: string) {
+        try {
+          return localStorage.getItem(key);
+        } catch {
+          return null;
+        }
+      },
+      set(key: string, value: string) {
+        try {
+          localStorage.setItem(key, value);
+        } catch {
+          // file:// без хранилища и приватный режим: состояние просто не переживёт перезапуск
+        }
+      },
+    },
+  };
+}

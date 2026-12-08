@@ -149,4 +149,10 @@ function specLoader(): Plugin {
 
 export default defineConfig({
   plugins: [vue(), specLoader()],
+  // Порт фиксирован: к origin привязаны история источников, тема и язык в localStorage,
+  // а `start.cmd` открывает приложение ровно по этому адресу. strictPort — чтобы занятый
+  // порт был ошибкой, а не тихим переездом на новый origin с пустым состоянием.
+  // host задан явно: без него vite слушает ::1, а приложение и проверка готовности
+  // в `start.cmd` ходят на 127.0.0.1 — на Windows это разные адреса.
+  preview: { host: '127.0.0.1', port: 4173, strictPort: true },
 });

@@ -8,12 +8,14 @@
 
 Задача, которую он решает: не переписывать типы из Swagger UI вручную и не сверять контракты глазами, когда бэкенд их меняет.
 
-Существует в двух видах из одной кодовой базы: локальная веб-страница (нужен дев-сервер Vite) и расширение VSCode (панель прямо в редакторе, ничего запускать не надо).
+Существует в трёх видах из одной кодовой базы: приложение Electron (своё окно, сервер не нужен), локальная веб-страница (нужен дев-сервер Vite) и расширение VSCode (панель прямо в редакторе, ничего запускать не надо).
 
 ## Команды
 
 ```bash
 npm run dev        # дев-сервер веб-версии, http://localhost:5173
+npm run app        # приложение Electron: своё окно, сервер не нужен
+npm run app:dist   # папка собранного приложения в apps/electron/release
 npm test           # vitest run
 npm run test:watch
 npm run typecheck  # tsc по всем пакетам
@@ -64,6 +66,14 @@ packages/ui/         @openapi-parser/ui — Vue-компоненты и composab
   tests/               паритет словарей локализации
 
 apps/web/            веб-версия: index.html, main.ts, vite.config.ts с middleware /__spec
+apps/electron/       приложение Electron
+  src/main.ts          окно и IPC: спека, отправка запроса, буфер, диалоги
+  src/preload.ts       contextBridge → window.desktop (единственный канал к Node)
+  src/host-electron.ts реализация HostBridge поверх IPC
+  src/renderer.ts      монтирование App с docs: true
+  esbuild.mjs          main + preload → out/*.cjs (CJS: Electron грузит их require'ом)
+  public/icon.png      иконка окна и панели задач; рендерится из apps/vscode/assets/icon-source.html
+  vite.config.ts       рендерер → dist/ (base './' — окно грузит file://)
 apps/vscode/         расширение VSCode
   package.nls*.json    переводы строк манифеста (%ключи% в package.json)
   shared/protocol.ts   типы сообщений, общие для обеих половин расширения
@@ -152,6 +162,22 @@ apps/vscode/         расширение VSCode
 **Иконка самого расширения** (список Extensions) — `assets/icon.png`, поле `icon` в манифесте. Только PNG от 128×128: SVG туда `vsce` не принимает. Пересобирается из `assets/icon-source.html` рендером в headless-браузере — отдельного растеризатора в зависимостях нет. Путь подмешивается в снапшот **при рендере**, а не через `globalState.update`: тот асинхронный и не успел бы до чтения снапшота приложением. Активный редактор в команде намеренно не подставляется — иначе вызов из палитры молча подменял бы сохранённый источник на случайный открытый файл.
 
 Панель открывается в `ViewColumn.Beside`: от кнопки на вкладке она иначе встала бы на место самого файла.
+
+### Приложение Electron
+
+Третья оболочка — то же SPA в своём окне: `apps/electron`. Сервера нет, поэтому спека и отправка запроса идут через IPC в main-процесс, который переиспользует `core/node` и `request-sender` — тот же код, что у middleware веб-версии и extension host.
+
+- **Node живёт только в main.** `contextIsolation`, `sandbox`, `nodeIntegration: false`; страница видит ровно один объект `window.desktop` из `preload.ts`. Остальное — `ipcMain.handle`, имена каналов в `src/ipc.ts`.
+- **`kind: 'web'`.** Окно — обычная страница Chromium: навигация в hash работает, поэтому «назад/вперёд» ведут себя как в браузере. Хранилище — `localStorage` окна (контракт `hostStorage` синхронный), ошибки глушим, как в `host-web.ts`.
+- **Куки авторизации** — `Map` в main, как в вебе: в хранилище окна сессионный секрет не попадает. Отмена загрузки едет отдельным сообщением `desktop:cancel` с id — `AbortSignal` через IPC не переносится.
+- **`base: './'` у рендерера обязателен**: окно грузит `dist/index.html` по `file://`, абсолютные `/assets` оттуда не разрешаются.
+- **main и preload — CommonJS-бандлы esbuild** с вшитым `core`; поэтому `@openapi-parser/*` стоят в `devDependencies` пакета — иначе `electron-builder` пошёл бы по симлинкам воркспейса и утащил в пакет весь репозиторий.
+- `openExternal` пропускает только `http(s)`: ссылка из чужой спеки не должна запускать `file://` или кастомную схему.
+- Порт приложению не нужен; превью-сервер и `start.cmd` остаются путём «браузер без установки Electron».
+
+**Иконка.** `public/icon.png` — тот же рендер 256×256, что у расширения (`apps/vscode/assets/icon-source.html`); vite кладёт его в `dist/`, и `BrowserWindow.icon` даёт иконку окна и панели задач. Поле `win.icon` в манифесте отдаёт тот же PNG файлу `.exe`, но только при включённом `signAndEditExecutable`. Сейчас он **выключен**: rcedit и подпись требуют распаковки `winCodeSign`, а она создаёт симлинки, для которых на Windows нужны права администратора или режим разработчика, — без них `npm run app:dist` падает. Чтобы получить иконку и у `.exe`: включить режим разработчика (или собрать от администратора), убрать `signAndEditExecutable: false` и пересобрать.
+
+Сборка: `npm run app` (esbuild + vite + окно), `npm run app:dist` — папка в `apps/electron/release`.
 
 ### Загрузка спеки
 
