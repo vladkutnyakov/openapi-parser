@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./node": "./src/node/spec-loader.ts"
+    "./node": "./src/node/spec-loader.ts",
+    "./request-sender": "./src/request-sender.ts"
   }
 }

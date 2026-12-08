@@ -21,10 +21,30 @@ const emit = defineEmits<{ go: [kind: TypeKind, name: string] }>();
 const filter = ref('');
 const visible = computed(() => filterOutline(props.sections, filter.value));
 
+const filterInput = ref<HTMLInputElement | null>(null);
+
+/**
+ * Escape сначала снимает фильтр и только потом всплывает наверх: открытая поверх кода
+ * карта закрывается им, но набранный фильтр терять при этом незачем.
+ */
+function onFilterEsc(e: KeyboardEvent) {
+  if (!filter.value) return;
+  e.preventDefault();
+  filter.value = '';
+}
+
 function goFirst() {
   const first = visible.value[0];
   if (first) emit('go', first.kind, first.names[0]);
 }
+
+/** Фокус в фильтр сразу после открытия карты поверх кода — вызывается через ref. */
+function focusFilter() {
+  filterInput.value?.focus();
+  filterInput.value?.select();
+}
+
+defineExpose({ focusFilter });
 
 const listRef = ref<HTMLElement | null>(null);
 
@@ -52,13 +72,14 @@ watch(
   <nav class="outline" :aria-label="t('outline.toggle')">
     <div class="filter">
       <input
+        ref="filterInput"
         v-model="filter"
         class="filter-input"
         type="text"
         spellcheck="false"
         :placeholder="t('outline.filter')"
         @keydown.enter.prevent="goFirst"
-        @keydown.esc.prevent="filter = ''"
+        @keydown.esc="onFilterEsc"
       />
     </div>
     <div ref="listRef" class="list">

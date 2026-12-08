@@ -37,6 +37,19 @@ export const ALL_SPEC_ERROR_CODES = [
 
 export type SpecErrorCode = (typeof ALL_SPEC_ERROR_CODES)[number];
 
+/**
+ * Ошибки самих запросов Try it, отдельным набором: они относятся не к загрузке
+ * спеки, и в `ALL_SPEC_ERROR_CODES` лишь путали бы транспорт источника.
+ */
+export const ALL_REQUEST_ERROR_CODES = [
+  'request.badRequest', // URL не http(s), метод вне списка
+  'request.timeout', // { seconds } — целевой сервер не ответил
+  'request.network', // { message } — сообщение движка как есть
+  'request.tooLargeBody', // тело запроса или ответа сверх лимита
+] as const;
+
+export type RequestErrorCode = (typeof ALL_REQUEST_ERROR_CODES)[number];
+
 /** Только скаляры: payload ездит через JSON — и по HTTP, и через postMessage. */
 export type ErrorParams = Record<string, string | number>;
 

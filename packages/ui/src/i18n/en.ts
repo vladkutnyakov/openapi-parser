@@ -44,6 +44,7 @@ export const en: Messages = {
 
   // ---------------------------------------------------------------- вывод типов
   'output.empty': 'Pick an endpoint on the left — the TS types will show up here',
+  'output.noTypes': 'No TS types for this endpoint',
   'output.copyAllTitle': 'Copies all the code without comments',
   'output.copyAll': 'Copy all',
   'output.copied': 'Copied ✓',
@@ -131,6 +132,41 @@ export const en: Messages = {
   'hooks.notAFunction': (p) => `Hook "${p.name}" must be a function`,
   'hooks.unknownKeys': (p) => `Unknown hooks: ${p.keys}. Available: ${p.known}`,
 
+  // ---------------------------------------------------------------- документация операции
+  'docs.views': 'View mode',
+  'docs.overview': 'Overview',
+  'docs.types': 'TS types',
+  'docs.empty': 'Select an endpoint from the list on the left',
+  'docs.emptyOverview': 'No contract details are available for this endpoint',
+  'docs.parameters': 'Parameters',
+  'docs.requestBody': 'Request body',
+  'docs.responses': 'Responses',
+  'docs.deprecated': 'This endpoint is deprecated',
+  'docs.required': 'required',
+  'docs.noContent': 'no body',
+  'docs.schema': 'schema',
+  'docs.schemaMissing': 'No schema declared',
+  'docs.schemaRecursive': 'Recursive reference',
+  'docs.schemaUnresolved': 'Unresolved reference',
+  'docs.toggleSchemaNode': 'Expand / collapse field',
+  'docs.columnName': 'Name',
+  'docs.columnIn': 'In',
+  'docs.columnType': 'Type',
+
+  // ---------------------------------------------------------------- Try it
+  'request.title': 'Send a request',
+  'request.send': 'Send',
+  'request.sending': 'Sending…',
+  'request.body': 'Body',
+  'request.headers': 'Headers',
+  'request.duration': 'Time',
+  'request.contentType': 'Body type',
+  'request.emptyBody': 'The response body is empty',
+  'request.truncated': 'The response was truncated: size limit exceeded',
+  'request.noServer': 'The spec declares no servers — there is nowhere to send the request',
+  'request.copyBody': 'Copy body',
+  'request.copyBodyTitle': 'Copies the response body',
+
   // ---------------------------------------------------------------- ошибки загрузки спеки
   'error.source.required': 'Enter a path to the spec JSON file or a URL',
   'error.source.empty': 'No spec source given',
@@ -150,6 +186,11 @@ export const en: Messages = {
   'error.spec.swaggerUnsupported': (p) =>
     `Swagger ${p.version} is not supported — an OpenAPI 3.x spec is required`,
   'error.spec.notOpenApi': 'This does not look like an OpenAPI spec: no "openapi" field',
+  'error.request.badRequest': 'Invalid request',
+  'error.request.timeout': (p) => `The target server didn't respond within ${p.seconds}s`,
+  // сообщение движка или системы — показываем как есть
+  'error.request.network': (p) => p.message,
+  'error.request.tooLargeBody': 'The request or response body is too large',
   // сообщение от системы или движка — показываем как есть
   'error.technical': (p) => p.message,
 };

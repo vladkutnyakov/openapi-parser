@@ -1,5 +1,5 @@
-import { technicalError, type ErrorParams, type SpecErrorCode } from '@openapi-parser/core';
-import type { HostBridge, PickedFile, SpecLoadResult } from '@openapi-parser/ui';
+import { technicalError, type ErrorParams, type RequestErrorCode, type SpecErrorCode } from '@openapi-parser/core';
+import type { HostBridge, HostRequest, HostRequestResult, PickedFile, SpecLoadResult } from '@openapi-parser/ui';
 
 /**
  * Реализация хоста для веб-версии: спеку грузит через middleware /__spec дев-сервера,
@@ -70,6 +70,33 @@ export function createWebHost(): HostBridge {
         return { ok: true };
       } catch (e) {
         return { ok: false, ...technicalError(e) };
+      }
+    },
+
+    async sendRequest(req: HostRequest): Promise<HostRequestResult> {
+      // относительный servers[0].url резолвится от страницы: сам по себе он никуда не ведёт
+      const url = new URL(req.url, location.origin).toString();
+      try {
+        const res = await fetch('/__request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...req, url }),
+        });
+        // не res.json(): при неожиданном статусе тело может быть не JSON
+        let data: { ok?: boolean; code?: RequestErrorCode; params?: ErrorParams };
+        try {
+          data = JSON.parse(await res.text());
+        } catch {
+          return {
+            ok: false,
+            code: 'request.network',
+            params: { message: `HTTP ${res.status} ${res.statusText}` },
+          };
+        }
+        if (data.ok) return data as HostRequestResult;
+        return { ok: false, code: data.code ?? 'request.network', params: data.params };
+      } catch (e) {
+        return { ok: false, code: 'request.network', params: { message: e instanceof Error ? e.message : String(e) } };
       }
     },
 

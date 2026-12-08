@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import hljs from 'highlight.js/lib/core';
 import typescript from 'highlight.js/lib/languages/typescript';
 // стили токенов подсветки — свои, на CSS-переменных (см. App.vue), чтобы работали обе темы
 import {
   anchoredMatchIndex,
   findMatches,
+  findTsReferences,
   stripComments,
   type BlockMeta,
   type GeneratedBlock,
@@ -21,7 +22,16 @@ import TypeOutline, { type OutlineEntry } from './TypeOutline.vue';
 
 hljs.registerLanguage('typescript', typescript);
 
-const props = defineProps<{ blocks: GeneratedBlock[] }>();
+const props = defineProps<{
+  blocks: GeneratedBlock[];
+  /** Встроенный режим — вывод внутри экрана операции: своя шапка эндпоинта не нужна */
+  embedded?: boolean;
+  /** Панель на экране: поиск по типам перехватывает клавиши только у активной */
+  active?: boolean;
+}>();
+
+const embedded = computed(() => props.embedded === true);
+const isActive = computed(() => props.active !== false);
 
 /*
  * Для каждого блока: подсвеченный html для показа и чистый код (без комментариев)
@@ -183,11 +193,77 @@ async function onBlockToggle(name: string, e: MouseEvent) {
 const OUTLINE_KEY = 'openapi-parser:outline-open';
 const outlineOpen = ref(hostStorage.get(OUTLINE_KEY) !== '0');
 
+/*
+ * Компактный вид — по ширине корня, а не области прокрутки: та сжимается при показе
+ * карты, и решение зависело бы от собственного результата. Пока ширина не измерена,
+ * считаем вид компактным — иначе на узкой панели карта успела бы отнять место.
+ */
+const COMPACT_WIDTH = 680;
+const rootEl = ref<HTMLElement | null>(null);
+const rootWidth = ref(0);
+let rootObserver: ResizeObserver | undefined;
+watch(rootEl, (el) => {
+  rootObserver?.disconnect();
+  rootObserver = undefined;
+  if (!el) return;
+  rootObserver = new ResizeObserver(([entry]) => (rootWidth.value = Math.floor(entry.contentRect.width)));
+  rootObserver.observe(el);
+});
+const compact = computed(() => embedded.value && rootWidth.value < COMPACT_WIDTH);
+
+/*
+ * Временное открытие карты в компактном виде: в хранилище не пишется — это взгляд
+ * на карту поверх кода, а не выбор пользователя на будущее.
+ */
+const compactOutlineOpen = ref(false);
+const outlineVisible = computed(() =>
+  embedded.value
+    ? isActive.value && (compact.value ? compactOutlineOpen.value : outlineOpen.value)
+    : outlineOpen.value,
+);
+
+// Смена режима или возврат настольной раскладки закрывает временную карту
+watch([compact, isActive], () => (compactOutlineOpen.value = false));
+
+const outlineBtn = ref<HTMLElement | null>(null);
+const outlineNav = ref<InstanceType<typeof TypeOutline> | null>(null);
+
 function toggleOutline() {
+  if (compact.value) {
+    if (compactOutlineOpen.value) closeCompactOutline();
+    else openCompactOutline();
+    return;
+  }
   outlineOpen.value = !outlineOpen.value;
   hostStorage.set(OUTLINE_KEY, outlineOpen.value ? '1' : '0');
   // пока карта закрыта, текущий тип не отслеживается — догоняем при открытии
   if (outlineOpen.value) void nextTick(updateActiveType);
+}
+
+function openCompactOutline() {
+  compactOutlineOpen.value = true;
+  void nextTick(() => {
+    updateActiveType();
+    // карта открыта по кнопке — сразу в её фильтр, иначе набирать имя нужно второй раз
+    outlineNav.value?.focusFilter();
+  });
+}
+
+function closeCompactOutline() {
+  compactOutlineOpen.value = false;
+  // фокус ушёл в карту — возвращаем его на кнопку, иначе он останется на оторванном узле
+  outlineBtn.value?.focus();
+}
+
+/** Escape в карте: сначала чистит фильтр (это делает TypeOutline), потом закрывает её. */
+function onOutlineEsc(e: KeyboardEvent) {
+  if (e.defaultPrevented) return;
+  closeCompactOutline();
+}
+
+async function onOutlineGo(kind: TypeKind, name: string) {
+  await goToType(kind, name);
+  if (compact.value) closeCompactOutline();
 }
 
 // Безымянные блоки (ответ без тела, заглушка ошибки) в карту не попадают: перейти к ним не по чему.
@@ -249,7 +325,7 @@ let spyFrame = 0;
 let skipSpy = false;
 
 function onAreaScroll() {
-  if (!outlineOpen.value || spyFrame) return;
+  if (!outlineVisible.value || spyFrame) return;
   spyFrame = requestAnimationFrame(() => {
     spyFrame = 0;
     if (skipSpy) {
@@ -279,9 +355,83 @@ function updateActiveType() {
   activeType.value = current;
 }
 
+/** Ссылка ведёт к единственному одноимённому объявлению: DTO в приоритете, иначе — никак. */
+function typeTarget(name: string): { kind: TypeKind; name: string } | null {
+  const kinds = sections.value.flatMap((section) =>
+    section.blocks.filter((block) => block.name === name && block.html).map(() => section.kind),
+  );
+  const dtos = kinds.filter((kind) => kind === 'dto');
+  if (dtos.length) return dtos.length === 1 ? { kind: 'dto', name } : null;
+  return kinds.length === 1 ? { kind: kinds[0], name } : null;
+}
+
+/**
+ * Размечает в подсвеченном коде имена, у которых есть цель перехода: отдельный span
+ * нужен из-за наведения — подсветить ровно имя через `::highlight` нельзя, а hljs
+ * дробит блок на десятки узлов, и границы имени с ними не совпадают.
+ */
+function markTypeLinks() {
+  const root = blocksRoot.value;
+  if (!root) return;
+  for (const pre of root.querySelectorAll<HTMLElement>('pre.code')) {
+    // уже размечен: два вызова на одном DOM дали бы вложенные span'ы
+    if (pre.querySelector('.type-link')) continue;
+    const { text, nodes } = indexBlock(pre);
+    // с конца: разметка режет текстовые узлы, и смещения ещё не разобранных ссылок
+    // остались бы посчитанными от прежнего узла
+    for (const reference of findTsReferences(text).reverse()) {
+      // размечиваем только то, что действительно ведёт к объявлению: подчёркивание
+      // и pointer у `Record` или имени без блока были бы ложью
+      if (!typeTarget(reference.name)) continue;
+      const from = nodeAt(nodes, reference.start);
+      const to = nodeAt(nodes, reference.end - 1);
+      const range = document.createRange();
+      range.setStart(from.node, reference.start - from.start);
+      range.setEnd(to.node, reference.end - to.start);
+      const link = document.createElement('span');
+      link.className = 'type-link';
+      link.dataset.name = reference.name;
+      // extract+insert, а не surroundContents: имя может пересечь границу span'ов hljs
+      link.append(range.extractContents());
+      range.insertNode(link);
+    }
+  }
+}
+
+/**
+ * Ctrl+ЛКМ по размеченному имени типа ведёт к его объявлению — тем же переходом, что
+ * и карта типов. Ссылка приходит готовым span'ом, поэтому арифметики смещений и
+ * проверки попадания в буквы здесь больше нет.
+ */
+function onBlocksClick(e: MouseEvent) {
+  if (e.button !== 0 || e.defaultPrevented || e.shiftKey || e.altKey) return;
+  if (!e.ctrlKey && !e.metaKey) return;
+  const link = (e.target as Element | null)?.closest?.('.type-link');
+  if (!link || !blocksRoot.value?.contains(link)) return;
+  const target = typeTarget(link.getAttribute('data-name') ?? '');
+  if (!target) return;
+  e.preventDefault();
+  void goToType(target.kind, target.name);
+}
+
+// Подчёркивание показываем только при нажатом Ctrl/⌘: иначе код превратился бы
+// в частокол из ссылок и непонятно, что сработает по обычному клику.
+const ctrlHeld = ref(false);
+
+function syncModifier(e: KeyboardEvent) {
+  ctrlHeld.value = e.ctrlKey || e.metaKey;
+}
+
+function clearModifier() {
+  ctrlHeld.value = false;
+}
+
+// Разметка живёт в DOM после v-html — переразмечаем на каждый новый вывод
+watch(view, () => void nextTick(markTypeLinks), { immediate: true });
+
 // смена эндпоинта пересоздаёт блоки — текущий тип пересчитываем по новому DOM
 watch(view, () => {
-  if (outlineOpen.value) void nextTick(updateActiveType);
+  if (outlineVisible.value) void nextTick(updateActiveType);
 });
 
 // открытая панель сравнения: имя типа + его чистый код
@@ -343,6 +493,15 @@ watch(scrollArea, (el) => {
 const findBar = ref<InstanceType<typeof FindBar> | null>(null);
 
 const hasBlocks = computed(() => props.blocks.length > 0);
+/** Есть ли что искать: блоки без кода (шапка, ответ без тела) не в счёт. */
+const hasCode = computed(() => view.value.some((b) => b.html));
+/**
+ * Блок без категории и имени — заглушка ошибки генерации из App.vue. Секции у неё
+ * нет, поэтому без отдельного вывода она пропала бы молча.
+ */
+const note = computed(() => props.blocks.find((b) => !b.kind && !b.name)?.code ?? '');
+/** Есть ли хоть один тип с кодом: если нет, вместо пустоты объясняем, почему её нет. */
+const hasTypedCode = computed(() => sections.value.some((s) => s.blocks.some((b) => b.copy)));
 
 // имена глобальные на весь документ — отсюда префикс
 const HL_ALL = 'openapi-find';
@@ -560,11 +719,13 @@ function scrollRangeIntoView(range: Range) {
 // Смена области — единственный случай, когда прежнее совпадение ещё в документе,
 // но якорем быть не должно: кликнули в другую DTO — искать надо от того, что видно в ней.
 watch([view, query, findOpen, scope], async (now, before) => {
-  if (!findOpen.value || !query.value) {
+  if (!findOpen.value || !query.value || !isActive.value) {
     clearHighlights();
     return;
   }
   await nextTick();
+  // за время перерисовки панель могли скрыть — подсвечивать скрытое незачем
+  if (!findOpen.value || !isActive.value) return;
   rebuildHighlights(now[3] !== before[3]);
 });
 
@@ -608,10 +769,31 @@ function onDocPointerdown(e: PointerEvent) {
   lastBlock = block?.dataset.name || null;
 }
 
-// Слушатель нужен как раз пока виджет закрыт, поэтому флаг здесь — «есть что искать»:
-// без сгенерированных типов клавишу не трогаем, и открывается штатный поиск браузера.
+/**
+ * Поиск по кнопке всегда идёт по всему выводу: последний клик внутри типа здесь ни
+ * при чём — кнопку нажимают, чтобы искать везде.
+ */
+function openFindAll() {
+  if (findOpen.value) {
+    clearScope();
+    findBar.value?.focusInput();
+    return;
+  }
+  openFind();
+}
+
+/*
+ * Слушатели нужны как раз пока виджет закрыт, поэтому условие здесь — «есть где
+ * искать». Отдельная ветка встроенного режима: там панель может быть скрыта другим
+ * режимом, а без CSS.highlights подсветки не будет вовсе — тогда сочетание остаётся
+ * браузеру, а кнопка поиска не показывается.
+ */
+const listenersOn = computed(() =>
+  embedded.value ? isActive.value && hasCode.value && supported : hasBlocks.value,
+);
+
 watch(
-  hasBlocks,
+  listenersOn,
   (on) => {
     if (on) {
       document.addEventListener('keydown', onDocKeydown);
@@ -620,6 +802,7 @@ watch(
       document.removeEventListener('keydown', onDocKeydown);
       document.removeEventListener('pointerdown', onDocPointerdown);
       lastBlock = null;
+      // набранный запрос не стираем: вернувшись в типы, его увидят тем же
       closeFind();
       clearHighlights();
     }
@@ -627,9 +810,21 @@ watch(
   { immediate: true },
 );
 
+onMounted(() => {
+  window.addEventListener('keydown', syncModifier);
+  window.addEventListener('keyup', syncModifier);
+  window.addEventListener('blur', clearModifier);
+  // блоки уже в DOM: размечаем ссылки сразу, не дожидаясь следующей смены вывода
+  void nextTick(markTypeLinks);
+});
+
 onBeforeUnmount(() => {
   areaObserver?.disconnect();
+  rootObserver?.disconnect();
   cancelAnimationFrame(spyFrame);
+  window.removeEventListener('keydown', syncModifier);
+  window.removeEventListener('keyup', syncModifier);
+  window.removeEventListener('blur', clearModifier);
   document.removeEventListener('keydown', onDocKeydown);
   document.removeEventListener('pointerdown', onDocPointerdown);
   // реестр подсветок глобальный на документ — иначе она пережила бы компонент
@@ -638,7 +833,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="type-output">
+  <section ref="rootEl" class="type-output" :class="{ 'type-output--embedded': embedded }">
     <p v-if="!blocks.length" class="empty">{{ t('output.empty') }}</p>
     <template v-else>
       <!--
@@ -658,6 +853,7 @@ onBeforeUnmount(() => {
         @clear-scope="clearScope"
       />
       <div class="toolbar">
+        <div class="toolbar-left">
         <!--
           Заголовок эндпоинта живёт в шапке над прокруткой: при прокрутке длинного
           вывода должно оставаться видно, чьи это типы. Это не код, а факты о ручке —
@@ -665,7 +861,7 @@ onBeforeUnmount(() => {
           первой строкой, summary — второй, обе с многоточием. summary приходит
           из спеки и не переводится.
         -->
-        <header v-if="header" class="endpoint">
+        <header v-if="header && !embedded" class="endpoint">
           <!--
             Метод с путём — своей строкой-обёрткой, а не соседями summary во flex-wrap:
             при переносе длинный путь уезжал бы под метод целиком вместо многоточия.
@@ -693,13 +889,35 @@ onBeforeUnmount(() => {
           </div>
           <span v-if="header.summary" class="endpoint-summary" :title="header.summary">{{ header.summary }}</span>
         </header>
+        <!--
+          Видимая кнопка поиска: сочетание клавиш — не единственный вход. Кнопка ищет
+          по всему выводу; без Custom Highlight подсветки не будет, поэтому её нет.
+        -->
         <button
+          v-if="supported && (!embedded || hasCode)"
+          class="copy-btn find-open"
+          type="button"
+          :title="t('output.findPlaceholder')"
+          :aria-label="t('output.findPlaceholder')"
+          @click="openFindAll"
+        >
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.5" />
+            <path d="M10.5 10.5l3.5 3.5" />
+          </svg>
+          <span>{{ t('output.findPlaceholder') }}</span>
+        </button>
+        </div>
+        <button
+          v-if="!embedded || outlineSections.length"
+          ref="outlineBtn"
           class="copy-btn copy-btn--icon copy-btn--all"
-          :class="{ 'copy-btn--active': outlineOpen }"
+          :class="{ 'copy-btn--active': outlineVisible }"
           type="button"
           :title="t('outline.toggle')"
           :aria-label="t('outline.toggle')"
-          :aria-pressed="outlineOpen"
+          :aria-pressed="embedded ? undefined : outlineOpen"
+          :aria-expanded="embedded ? outlineVisible : undefined"
           @click="toggleOutline"
         >
           <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
@@ -707,6 +925,7 @@ onBeforeUnmount(() => {
           </svg>
         </button>
         <button
+          v-if="!embedded || allCode"
           class="copy-btn copy-btn--icon copy-btn--all"
           type="button"
           :title="t('output.copyAllTitle')"
@@ -730,7 +949,19 @@ onBeforeUnmount(() => {
           :style="areaWidth ? { '--area-w': `${areaWidth}px` } : undefined"
           @scroll.passive="onAreaScroll"
         >
-          <div ref="blocksRoot" class="blocks">
+          <div
+            ref="blocksRoot"
+            class="blocks"
+            :class="{ 'blocks--ctrl': ctrlHeld }"
+            @click="onBlocksClick"
+          >
+            <!--
+              Без этого экран без кода (у эндпоинта одни ответы без тела) выглядел бы
+              просто пустым. Заглушка ошибки генерации — тоже обычным текстом, а не
+              подсвеченным кодом: это сообщение интерфейса, а не TypeScript.
+            -->
+            <p v-if="note" class="output-note">{{ note }}</p>
+            <p v-else-if="!hasTypedCode" class="output-note">{{ t('output.noTypes') }}</p>
 
             <section
               v-for="s in sections"
@@ -880,12 +1111,26 @@ onBeforeUnmount(() => {
             </section>
           </div>
         </div>
+        <!-- Карта — соседом области прокрутки, пока для неё есть место -->
         <TypeOutline
-          v-if="outlineOpen"
+          v-if="outlineVisible && !compact"
           :sections="outlineSections"
           :active="activeType"
-          @go="goToType"
+          @go="onOutlineGo"
         />
+        <!--
+          Узкий вывод: карта накрывает правый край кода, а не отнимает у него ширину.
+          Ширина области от этого не меняется — иначе решение о компактном виде
+          зависело бы от собственного результата.
+        -->
+        <div v-else-if="outlineVisible" class="outline-overlay" @keydown.esc="onOutlineEsc">
+          <TypeOutline
+            ref="outlineNav"
+            :sections="outlineSections"
+            :active="activeType"
+            @go="onOutlineGo"
+          />
+        </div>
       </div>
       <TypeDiffPanel
         v-if="compare"
@@ -905,10 +1150,35 @@ onBeforeUnmount(() => {
   overflow: hidden;
   background: var(--bg);
 }
+/* Встроенный вывод — колонка экрана операции: занимает остаток высоты и не диктует ширину */
+.type-output--embedded {
+  flex: 1;
+  min-width: 0;
+}
 .output-main {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
+}
+/* Карта в компактном виде — накладка поверх правого края кода, ширину кода не трогает */
+.outline-overlay {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 3;
+  display: flex;
+  width: min(220px, 100%);
+}
+.outline-overlay :deep(.outline) {
+  width: 100%;
+}
+/* Сообщение вместо пустого вывода: эндпоинт без типов, ошибка генерации */
+.output-note {
+  margin: 8px 16px;
+  max-width: calc(var(--area-w, 100%) - 32px);
+  color: var(--muted);
+  font: 12px/1.6 ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
 }
 /*
  * Одна прокрутка на обе оси: широкие типы листаются одной полосой, а не каждый своей.
@@ -935,6 +1205,20 @@ onBeforeUnmount(() => {
   padding: 10px 16px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
+}
+/* Слева — шапка эндпоинта и поиск, справа — иконочные действия */
+.toolbar-left {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.find-open {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
 }
 .copy-btn {
   padding: 4px 12px;
@@ -1319,5 +1603,22 @@ onBeforeUnmount(() => {
 .code .hljs {
   background: transparent;
   padding: 0;
+}
+/*
+ * Ссылка размечена в рантайме, поэтому :deep — иначе scoped-атрибут до span'а не дотянется.
+ *
+ * Имя подсвечивается уже по наведению: видно, что под курсором тип, а не поле или
+ * служебное слово. Курсор и подчёркивание — только с нажатым Ctrl/⌘: без него тем же
+ * кликом выделяют текст, и обещать переход нельзя.
+ */
+:deep(.type-link:hover) {
+  border-radius: 2px;
+  background: var(--hover);
+}
+.blocks--ctrl :deep(.type-link) {
+  cursor: pointer;
+}
+.blocks--ctrl :deep(.type-link:hover) {
+  text-decoration: underline;
 }
 </style>

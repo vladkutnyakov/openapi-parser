@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import SpecSourceBar from './components/SpecSourceBar.vue';
 import EndpointList from './components/EndpointList.vue';
 import TypeOutput from './components/TypeOutput.vue';
+import OperationView from './components/OperationView.vue';
 import HooksEditor from './components/HooksEditor.vue';
 import { useSpec } from './composables/useSpec';
 import { useUrlState } from './composables/useUrlState';
@@ -12,6 +13,9 @@ import { useLocale } from './composables/useLocale';
 import { generateBlocksWithErrors, type EndpointEntry, type GeneratedBlock } from '@openapi-parser/core';
 import { hostStorage } from './host';
 import { t } from './i18n';
+
+// Веб-версия показывает документацию операции, панель VSCode — прежний экран типов.
+const props = defineProps<{ docs?: boolean }>();
 
 // Корень зовёт useLocale первым, хотя тоггл рисует SpecSourceBar: ленивая
 // инициализация должна отработать до того, как кто-то позовёт t() — в том числе
@@ -127,6 +131,10 @@ function startResize(e: PointerEvent) {
   handle.addEventListener('pointermove', onMove);
   handle.addEventListener('pointerup', onUp);
 }
+
+// Экран операции живёт в правой колонке: max-content широкого кода иначе распирал бы
+// сетку, и прокручивался бы не он, а страница. Экран типов VSCode не трогаем.
+const columns = computed(() => `${columnWidth.value}px ${props.docs ? 'minmax(0, 1fr)' : '1fr'}`);
 </script>
 
 <template>
@@ -145,7 +153,7 @@ function startResize(e: PointerEvent) {
       @submit-cookie="saveCookieAndRetry"
       @open-rules="hooksEditorOpen = true"
     />
-    <div class="content" :style="{ gridTemplateColumns: `${columnWidth}px 1fr` }">
+    <div class="content" :style="{ gridTemplateColumns: columns }">
       <!--
         Свёрнутый список — полоса с кнопкой, а не нулевая колонка: вернуть его надо
         и тогда, когда эндпоинт не выбран и шапки вывода с кнопками нет вовсе.
@@ -180,7 +188,8 @@ function startResize(e: PointerEvent) {
         :title="t('output.resize')"
         @pointerdown.prevent="startResize"
       />
-      <TypeOutput :blocks="blocks" />
+      <OperationView v-if="docs" :spec="spec" :entry="selected" :blocks="blocks" />
+      <TypeOutput v-else :blocks="blocks" />
     </div>
     <HooksEditor v-if="hooksEditorOpen" :spec="spec" :entry="selected" @close="hooksEditorOpen = false" />
   </div>

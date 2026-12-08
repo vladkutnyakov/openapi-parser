@@ -6,6 +6,11 @@ export interface SchemaObject {
   format?: string;
   description?: string;
   default?: unknown;
+  /** Примеры и константа: нужны только черновику тела запроса. */
+  example?: unknown;
+  examples?: unknown[];
+  const?: unknown;
+  readOnly?: boolean;
   nullable?: boolean; // OpenAPI 3.0
   enum?: unknown[];
   properties?: Record<string, SchemaObject>;
@@ -70,6 +75,8 @@ export interface OpenApiSpec {
   openapi?: string;
   swagger?: string; // признак неподдерживаемого Swagger 2.0
   info?: { title?: string; version?: string };
+  /** Базовый URL для Try it; больше нигде не читается. */
+  servers?: Array<{ url?: string; description?: string }>;
   paths?: Record<string, PathItem>;
   components?: {
     schemas?: Record<string, SchemaObject>;

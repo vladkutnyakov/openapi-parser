@@ -53,6 +53,8 @@ export const ru = {
 
   // ---------------------------------------------------------------- вывод типов
   'output.empty': 'Выберите эндпоинт слева — здесь появятся TS-типы',
+  // Есть блоки, но кода в них нет: у эндпоинта одни ответы без тела
+  'output.noTypes': 'Нет TS-типов для этого эндпоинта',
   'output.copyAllTitle': 'Копирует весь код без комментариев',
   'output.copyAll': 'Копировать всё',
   'output.copied': 'Скопировано ✓',
@@ -149,6 +151,41 @@ export const ru = {
   'hooks.unknownKeys': (p: { keys: string; known: string }) =>
     `Неизвестные хуки: ${p.keys}. Доступны: ${p.known}`,
 
+  // ---------------------------------------------------------------- документация операции
+  'docs.views': 'Режим просмотра',
+  'docs.overview': 'Обзор',
+  'docs.types': 'TS-типы',
+  'docs.empty': 'Выберите эндпоинт в списке слева',
+  'docs.emptyOverview': 'Для эндпоинта нет описания контракта',
+  'docs.parameters': 'Параметры',
+  'docs.requestBody': 'Тело запроса',
+  'docs.responses': 'Ответы',
+  'docs.deprecated': 'Эндпоинт помечен устаревшим',
+  'docs.required': 'обязательный',
+  'docs.noContent': 'без тела',
+  'docs.schema': 'схема',
+  'docs.schemaMissing': 'Схема не указана',
+  'docs.schemaRecursive': 'Рекурсивная ссылка',
+  'docs.schemaUnresolved': 'Не удалось разрешить ссылку',
+  'docs.toggleSchemaNode': 'Развернуть / свернуть поле',
+  'docs.columnName': 'Имя',
+  'docs.columnIn': 'Где',
+  'docs.columnType': 'Тип',
+
+  // ---------------------------------------------------------------- Try it
+  'request.title': 'Выполнить запрос',
+  'request.send': 'Отправить',
+  'request.sending': 'Отправляем…',
+  'request.body': 'Тело',
+  'request.headers': 'Заголовки',
+  'request.duration': 'Время',
+  'request.contentType': 'Тип тела',
+  'request.emptyBody': 'Пустое тело ответа',
+  'request.truncated': 'Ответ обрезан: превышен лимит размера',
+  'request.noServer': 'В спеке не указан servers — отправить запрос некуда',
+  'request.copyBody': 'Копировать тело',
+  'request.copyBodyTitle': 'Копирует тело ответа',
+
   // ---------------------------------------------------------------- ошибки загрузки спеки
   'error.source.required': 'Укажите путь к JSON-файлу спеки или URL',
   'error.source.empty': 'Не указан источник спеки',
@@ -171,6 +208,11 @@ export const ru = {
   'error.spec.swaggerUnsupported': (p: { version: string }) =>
     `Формат Swagger ${p.version} не поддерживается — нужна спека OpenAPI 3.x`,
   'error.spec.notOpenApi': 'Это не похоже на OpenAPI-спеку: нет поля "openapi"',
+  'error.request.badRequest': 'Некорректный запрос',
+  'error.request.timeout': (p: { seconds: number }) => `Целевой сервер не ответил за ${p.seconds} с`,
+  // сообщение движка или системы — показываем как есть
+  'error.request.network': (p: { message: string }) => p.message,
+  'error.request.tooLargeBody': 'Тело запроса или ответа слишком велико',
   // сообщение от системы или движка — показываем как есть
   'error.technical': (p: { message: string }) => p.message,
 } as const;

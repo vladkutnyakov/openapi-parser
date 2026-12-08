@@ -8,6 +8,7 @@ import {
   technicalError,
   type LoadOutcome,
 } from '@openapi-parser/core/node';
+import { sendHttpRequest, type HttpRequestInput } from '@openapi-parser/core/request-sender';
 
 /**
  * Куки для закрытых авторизацией источников: origin → значение заголовка Cookie.
@@ -15,6 +16,9 @@ import {
  * оставаться в браузерном хранилище. Перезапуск сервера — куки забыты.
  */
 const authCookies = new Map<string, string>();
+
+/** Лимит тела запроса Try it: столько пользователь в состоянии напечатать руками. */
+const MAX_REQUEST_BODY_BYTES = 1024 * 1024;
 
 function send(res: ServerResponse, status: number, body: unknown) {
   res.statusCode = status;
@@ -95,6 +99,25 @@ async function handleSpecRequest(req: IncomingMessage, res: ServerResponse) {
   }
 }
 
+/** POST /__request — отправить запрос на целевой сервер (Try it), обходя CORS браузера. */
+async function handleRequestRequest(req: IncomingMessage, res: ServerResponse) {
+  try {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += (chunk as Buffer).length;
+      if (size > MAX_REQUEST_BODY_BYTES) return send(res, 413, { code: 'request.tooLargeBody' });
+      chunks.push(chunk as Buffer);
+    }
+    const input = JSON.parse(Buffer.concat(chunks).toString('utf-8')) as HttpRequestInput;
+    // та же Map, что у /__spec/auth: кука сохранена один раз на origin
+    const outcome = await sendHttpRequest(input, { getCookie: (origin) => authCookies.get(origin) });
+    send(res, outcome.ok ? 200 : 400, outcome);
+  } catch (e) {
+    send(res, 500, technicalError(e));
+  }
+}
+
 function specLoader(): Plugin {
   const register = (middlewares: Connect.Server) => {
     // /__spec/auth регистрируем первым: connect матчит по префиксу, иначе его перехватит /__spec
@@ -103,6 +126,9 @@ function specLoader(): Plugin {
     });
     middlewares.use('/__spec', (req, res) => {
       void handleSpecRequest(req, res);
+    });
+    middlewares.use('/__request', (req, res) => {
+      void handleRequestRequest(req, res);
     });
   };
 

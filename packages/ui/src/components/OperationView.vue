@@ -1,0 +1,885 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import {
+  buildQueryString,
+  buildSchemaDraft,
+  collectParameters,
+  renderMarkdown,
+  resolveDocumentedObject,
+  schemaSummary,
+  substitutePath,
+  type EndpointEntry,
+  type GeneratedBlock,
+  type MediaTypeObject,
+  type OpenApiSpec,
+  type SchemaObject,
+} from '@openapi-parser/core';
+import { getHost, type HostRequestResult } from '../host';
+import { t } from '../i18n';
+import type { MessageKey } from '../i18n/types';
+import SchemaTree from './SchemaTree.vue';
+import TypeOutput from './TypeOutput.vue';
+
+const props = defineProps<{
+  spec: OpenApiSpec | null;
+  entry: EndpointEntry | null;
+  blocks: GeneratedBlock[];
+}>();
+
+// Один раз на setup: без метода в хосте (панель VSCode) Try it не рисуется вовсе.
+const send = getHost().sendRequest;
+
+// Три задачи экрана разведены по режимам. Явный выбор живёт только в памяти — не в
+// URL и не в хранилище: свежая загрузка всегда открывает «Обзор».
+type Mode = 'overview' | 'types' | 'request';
+const mode = ref<Mode>('overview');
+// Вывод типов монтируется при первом открытии и дальше не уничтожается: иначе при
+// переключении режимов терялись бы прокрутка, свёрнутые типы и сравнение операции.
+const typesVisited = ref(false);
+watch(mode, (m) => {
+  if (m === 'types') typesVisited.value = true;
+});
+
+const parameters = computed(() =>
+  props.entry && props.spec ? collectParameters(props.entry, props.spec) : [],
+);
+
+/** Порядок групп как в спецификации; пустых групп не бывает — рисуем плоский список. */
+const GROUP_ORDER: Record<string, number> = { path: 0, query: 1, header: 2, cookie: 3 };
+const orderedParameters = computed(() =>
+  [...parameters.value].sort((a, b) => (GROUP_ORDER[a.in] ?? 4) - (GROUP_ORDER[b.in] ?? 4)),
+);
+
+const responses = computed(() => Object.entries(props.entry?.operation.responses ?? {}));
+const serverUrl = computed(() => props.spec?.servers?.[0]?.url);
+
+// Обзор и форма берут тело из одного разрешённого описания: ссылка на requestBody
+// не должна оставлять форму без Content-Type и без схемы для черновика.
+const overviewRequestBody = computed(() =>
+  props.spec ? resolveDocumentedObject(props.entry?.operation.requestBody, props.spec) : undefined,
+);
+const bodyRef = computed(() => props.entry?.operation.requestBody?.$ref);
+const bodyUnresolved = computed(() => Boolean(bodyRef.value) && !overviewRequestBody.value);
+
+interface OverviewMedia {
+  type: string;
+  /** undefined — схемы нет вовсе; `false` — валидная схема, поэтому сравниваем с undefined */
+  schema?: SchemaObject | boolean;
+}
+
+function overviewMedia(content: Record<string, MediaTypeObject> | undefined): OverviewMedia[] {
+  return Object.entries(content ?? {}).map(([type, media]) => {
+    const schema = media.schema;
+    return {
+      type,
+      schema:
+        typeof schema === 'boolean' || (typeof schema === 'object' && schema !== null && !Array.isArray(schema))
+          ? schema
+          : undefined,
+    };
+  });
+}
+
+const overviewContentTypes = computed(() => overviewMedia(overviewRequestBody.value?.content));
+
+const overviewResponses = computed(() =>
+  responses.value.map(([status, raw]) => {
+    const resolved = props.spec ? resolveDocumentedObject(raw, props.spec) : undefined;
+    return {
+      status,
+      description: raw.description ?? resolved?.description,
+      // неразрешённая ссылка на ответ — сломанный контракт, а не «без тела»
+      unresolvedRef: raw.$ref && !resolved ? raw.$ref : undefined,
+      media: overviewMedia(resolved?.content),
+    };
+  }),
+);
+
+const overviewEmpty = computed(
+  () =>
+    !props.entry?.operation.description &&
+    !orderedParameters.value.length &&
+    !overviewContentTypes.value.length &&
+    !bodyUnresolved.value &&
+    !responses.value.length,
+);
+
+const values = ref<Record<string, string>>({});
+/** Ручные правки тела по Content-Type: переключение формата и вкладки их не затирает. */
+const drafts = reactive(new Map<string, string>());
+const contentType = ref('');
+const sending = ref(false);
+const result = ref<HostRequestResult | null>(null);
+/** Что сейчас показано как скопированное — путь или тело ответа. */
+const copied = ref<'path' | 'body' | null>(null);
+let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+
+function reset() {
+  values.value = {};
+  drafts.clear();
+  result.value = null;
+  contentType.value = overviewContentTypes.value[0]?.type ?? '';
+  copied.value = null;
+  clearTimeout(copiedTimer);
+}
+
+/**
+ * Черновик тела для формата: JSON и text/plain получают пример структуры, остальные
+ * форматы (multipart, binary, form-urlencoded) — только ручной ввод. Подменять их
+ * JSON под чужим заголовком нельзя.
+ */
+function draftBody(type: string): string {
+  const media = overviewContentTypes.value.find((item) => item.type === type);
+  if (media?.schema === undefined) return '';
+  const value = buildSchemaDraft(media.schema, props.spec ?? {});
+  if (value === undefined) return '';
+  const format = type.split(';')[0].trim().toLowerCase();
+  if (format === 'application/json' || format.endsWith('+json')) return JSON.stringify(value, null, 2);
+  if (
+    format === 'text/plain' &&
+    (typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)))
+  ) {
+    return String(value);
+  }
+  return '';
+}
+
+/**
+ * Тело запроса: сохранённая правка приоритетнее, а черновик строится лениво и только
+ * на активной вкладке — форма монтируется один раз на эндпоинт, а не на каждый кадр.
+ */
+const bodyText = computed<string>({
+  get() {
+    const stored = drafts.get(contentType.value);
+    if (stored !== undefined) return stored;
+    if (mode.value !== 'request' || !send || !serverUrl.value || !props.entry) return '';
+    const method = props.entry.method;
+    if (method === 'GET' || method === 'HEAD') return '';
+    return draftBody(contentType.value);
+  },
+  set(value: string) {
+    drafts.set(contentType.value, value);
+  },
+});
+
+// Форма относится к эндпоинту: чужие значения при смене выбора отправлялись бы молча.
+watch([() => props.entry?.id, () => props.spec], reset, { immediate: true });
+
+onBeforeUnmount(() => clearTimeout(copiedTimer));
+
+const formattedBody = computed(() => {
+  const r = result.value;
+  if (!r?.ok) return '';
+  try {
+    return JSON.stringify(JSON.parse(r.body), null, 2);
+  } catch {
+    return r.body;
+  }
+});
+
+const responseHeaders = computed(() => {
+  const r = result.value;
+  return r?.ok ? Object.entries(r.headers).map(([name, value]) => `${name}: ${value}`) : [];
+});
+
+// Ключ вычисляется в рантайме, поэтому вариативный кортеж t() здесь не работает —
+// тот же приём приведения, что в useSpec.
+const translate = t as (key: MessageKey, params?: Record<string, string | number>) => string;
+const errorText = computed(() => {
+  const r = result.value;
+  return r && !r.ok ? translate(`error.${r.code}` as MessageKey, r.params) : '';
+});
+
+function valuesOf(group: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const p of orderedParameters.value) {
+    if (p.in !== group) continue;
+    const value = values.value[`${group}:${p.name}`] ?? '';
+    // пустое значение не отправляем: за него спрашивать бэкенд незачем
+    if (value) out[p.name] = value;
+  }
+  return out;
+}
+
+async function sendRequest() {
+  if (!props.entry || !serverUrl.value || !send) return;
+  const method = props.entry.method;
+  const withBody = method !== 'GET' && method !== 'HEAD' && bodyText.value !== '';
+  const headers = valuesOf('header');
+  if (withBody && contentType.value) headers['content-type'] = contentType.value;
+
+  sending.value = true;
+  result.value = null;
+  try {
+    result.value = await send({
+      url:
+        serverUrl.value +
+        substitutePath(props.entry.path, valuesOf('path')) +
+        buildQueryString(valuesOf('query')),
+      method,
+      headers,
+      body: withBody ? bodyText.value : undefined,
+    });
+  } finally {
+    sending.value = false;
+  }
+}
+
+async function copy(text: string, key: 'path' | 'body') {
+  await getHost().copyText(text);
+  copied.value = key;
+  clearTimeout(copiedTimer);
+  copiedTimer = setTimeout(() => (copied.value = null), 1500);
+}
+</script>
+
+<template>
+  <section class="operation">
+    <p v-if="!entry" class="empty">{{ t('docs.empty') }}</p>
+    <template v-else>
+      <!--
+        Шапка общая для всех трёх режимов: чей это эндпоинт — вопрос, не зависящий
+        от того, что сейчас показано. Путь копируется целиком, вместе с {параметрами}.
+      -->
+      <header class="head">
+        <div class="head-line">
+          <span class="method-badge" :data-method="entry.method">{{ entry.method }}</span>
+          <code class="path" :title="entry.path">{{ entry.path }}</code>
+          <button
+            class="path-copy"
+            type="button"
+            :title="t('output.copyPathTitle')"
+            :aria-label="t('output.copyPathTitle')"
+            @click="copy(entry.path, 'path')"
+          >
+            <svg v-if="copied === 'path'" class="icon icon--ok" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3.5 8.5l3 3 6-6" />
+            </svg>
+            <svg v-else class="icon" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="5.5" y="5.5" width="8" height="9" rx="1.5" />
+              <path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1" />
+            </svg>
+          </button>
+          <span v-if="copied === 'path'" class="copied" role="status">{{ t('output.copied') }}</span>
+        </div>
+        <div v-if="entry.summary || entry.operation.deprecated" class="head-sub">
+          <span v-if="entry.summary" class="summary" :title="entry.summary">{{ entry.summary }}</span>
+          <span v-if="entry.operation.deprecated" class="badge-deprecated">{{ t('docs.deprecated') }}</span>
+        </div>
+      </header>
+
+      <div class="modes" role="group" :aria-label="t('docs.views')">
+        <button
+          class="mode"
+          :class="{ 'mode--active': mode === 'overview' }"
+          type="button"
+          :aria-pressed="mode === 'overview'"
+          @click="mode = 'overview'"
+        >
+          {{ t('docs.overview') }}
+        </button>
+        <button
+          class="mode"
+          :class="{ 'mode--active': mode === 'types' }"
+          type="button"
+          :aria-pressed="mode === 'types'"
+          @click="mode = 'types'"
+        >
+          {{ t('docs.types') }}
+        </button>
+        <!-- Кнопка запроса есть только там, где оболочка умеет отправлять запрос -->
+        <button
+          v-if="send"
+          class="mode"
+          :class="{ 'mode--active': mode === 'request' }"
+          type="button"
+          :aria-pressed="mode === 'request'"
+          @click="mode = 'request'"
+        >
+          {{ t('request.title') }}
+        </button>
+      </div>
+
+      <div v-show="mode === 'overview'" class="pane">
+        <div class="pane-inner">
+          <!-- description из спеки — чужой текст; HTML в нём экранирован рендерером -->
+          <div
+            v-if="entry.operation.description"
+            class="description"
+            v-html="renderMarkdown(entry.operation.description)"
+          ></div>
+
+          <section v-if="orderedParameters.length" class="docs-section">
+            <h3>{{ t('docs.parameters') }}</h3>
+            <!-- Своя полоса прокрутки: широкая таблица не должна тянуть за собой всю панель -->
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>{{ t('docs.columnName') }}</th>
+                    <th>{{ t('docs.columnIn') }}</th>
+                    <th>{{ t('docs.columnType') }}</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="p in orderedParameters" :key="`${p.in}:${p.name}`">
+                    <td>
+                      <code>{{ p.name }}</code>
+                      <span v-if="p.required" class="required">{{ t('docs.required') }}</span>
+                    </td>
+                    <td>{{ p.in }}</td>
+                    <td><code>{{ schemaSummary(p.schema, spec ?? {}) }}</code></td>
+                    <!--
+                      Описание — одной строкой с многоточием: блочный Markdown делал строку
+                      выше соседних. Полный текст доступен подсказкой браузера по title.
+                    -->
+                    <td class="desc">
+                      <span class="desc-line" :title="p.description">{{ p.description }}</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section v-if="overviewContentTypes.length || bodyUnresolved" class="docs-section">
+            <h3>{{ t('docs.requestBody') }}</h3>
+            <p v-if="overviewRequestBody?.required" class="required">{{ t('docs.required') }}</p>
+            <p v-if="bodyUnresolved" class="hint">
+              {{ t('docs.schemaUnresolved') }} <code>{{ bodyRef }}</code>
+            </p>
+            <div
+              v-for="media in overviewContentTypes"
+              :key="`body:${media.type}`"
+              class="content-type"
+            >
+              <span class="content-type-name">{{ media.type }}</span>
+              <!-- Дерево монтируется только на видимой вкладке: при возврате корень снова открыт -->
+              <div v-if="mode === 'overview' && spec" class="content-schema">
+                <SchemaTree
+                  v-if="media.schema !== undefined"
+                  :key="`${entry.id}:body:${media.type}`"
+                  :schema="media.schema"
+                  :spec="spec"
+                />
+                <p v-else class="hint">{{ t('docs.schemaMissing') }}</p>
+              </div>
+            </div>
+          </section>
+
+          <section v-if="overviewResponses.length" class="docs-section">
+            <h3>{{ t('docs.responses') }}</h3>
+            <div v-for="r in overviewResponses" :key="r.status" class="response">
+              <code class="status">{{ r.status }}</code>
+              <!-- description ответа приходит из спеки и не переводится -->
+              <div v-if="r.description" class="response-text" v-html="renderMarkdown(r.description)"></div>
+              <p v-if="r.unresolvedRef" class="hint">
+                {{ t('docs.schemaUnresolved') }} <code>{{ r.unresolvedRef }}</code>
+              </p>
+              <div
+                v-for="media in r.media"
+                :key="`${r.status}:${media.type}`"
+                class="content-type"
+              >
+                <span class="content-type-name">{{ media.type }}</span>
+                <div v-if="mode === 'overview' && spec" class="content-schema">
+                  <SchemaTree
+                    v-if="media.schema !== undefined"
+                    :key="`${entry.id}:${r.status}:${media.type}`"
+                    :schema="media.schema"
+                    :spec="spec"
+                  />
+                  <p v-else class="hint">{{ t('docs.schemaMissing') }}</p>
+                </div>
+              </div>
+              <p v-if="!r.unresolvedRef && !r.media.length" class="muted">{{ t('docs.noContent') }}</p>
+            </div>
+          </section>
+
+          <p v-if="overviewEmpty" class="muted">{{ t('docs.emptyOverview') }}</p>
+        </div>
+      </div>
+
+      <div v-show="mode === 'request'" class="pane">
+        <div class="pane-inner pane-inner--form">
+          <section v-if="serverUrl" class="docs-section">
+            <div v-for="p in orderedParameters" :key="`f-${p.in}:${p.name}`" class="field">
+              <label>
+                <span class="field-name">{{ p.in }} · {{ p.name }}</span>
+                <input
+                  v-model="values[`${p.in}:${p.name}`]"
+                  type="text"
+                  :placeholder="p.name"
+                  :required="p.required"
+                />
+              </label>
+            </div>
+            <div v-if="overviewContentTypes.length" class="field">
+              <label>
+                <span class="field-name">{{ t('request.contentType') }}</span>
+                <select v-model="contentType">
+                  <option v-for="media in overviewContentTypes" :key="media.type" :value="media.type">
+                    {{ media.type }}
+                  </option>
+                </select>
+              </label>
+            </div>
+            <div v-if="overviewContentTypes.length" class="field field--body">
+              <label>
+                <span class="field-name">{{ t('request.body') }}</span>
+                <textarea v-model="bodyText" rows="6" spellcheck="false"></textarea>
+              </label>
+            </div>
+            <button class="send" type="button" :disabled="sending" @click="sendRequest">
+              {{ sending ? t('request.sending') : t('request.send') }}
+            </button>
+
+            <div v-if="result" class="result">
+              <template v-if="result.ok">
+                <div class="result-line">
+                  <span class="status" :class="result.status < 400 ? 'status--ok' : 'status--fail'">
+                    {{ result.status }} {{ result.statusText }}
+                  </span>
+                  <span class="muted">{{ t('request.duration') }}: {{ result.durationMs }} ms</span>
+                  <button
+                    class="btn"
+                    type="button"
+                    :title="t('request.copyBodyTitle')"
+                    @click="copy(formattedBody, 'body')"
+                  >
+                    {{ copied === 'body' ? t('output.copied') : t('request.copyBody') }}
+                  </button>
+                </div>
+                <details class="resp-headers">
+                  <summary>{{ t('request.headers') }}</summary>
+                  <pre>{{ responseHeaders.join('\n') }}</pre>
+                </details>
+                <p v-if="result.truncated" class="hint">{{ t('request.truncated') }}</p>
+                <!-- statusText и тело — данные сервера, не переводятся -->
+                <pre v-if="formattedBody" class="resp-body">{{ formattedBody }}</pre>
+                <p v-else class="hint">{{ t('request.emptyBody') }}</p>
+              </template>
+              <p v-else class="error">{{ errorText }}</p>
+            </div>
+          </section>
+          <p v-else class="hint">{{ t('request.noServer') }}</p>
+        </div>
+      </div>
+
+      <TypeOutput
+        v-if="typesVisited"
+        v-show="mode === 'types'"
+        :blocks="blocks"
+        embedded
+        :active="mode === 'types'"
+      />
+    </template>
+  </section>
+</template>
+
+<style scoped>
+/*
+ * Экран целиком — колонка фиксированной высоты: шапка и переключатель режимов
+ * стоят на месте, прокручивается только содержимое активного режима.
+ */
+.operation {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.empty {
+  margin: 0;
+  padding: 12px 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.head {
+  flex: none;
+  padding: 12px 16px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.head-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.method-badge {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+/* Путь крупнее текста: {фигурные скобки} и слеши читаются только моноширинным */
+.path {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 14px/1.5 ui-monospace, Consolas, monospace;
+}
+/* иконка рисуется currentColor, поэтому color обязателен — иначе чёрная в тёмной теме */
+.path-copy {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.path-copy:hover {
+  border-color: var(--border);
+  color: var(--text);
+}
+.path-copy:focus-visible,
+.mode:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.icon {
+  display: block;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon--ok {
+  color: var(--success);
+  stroke-width: 1.8;
+}
+.copied {
+  flex: none;
+  color: var(--success);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.head-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 6px;
+}
+.summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+.badge-deprecated {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--warning);
+  border-radius: 4px;
+  color: var(--warning);
+  font-size: 11px;
+}
+.modes {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.mode {
+  padding: 4px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 4px 4px 0 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.mode:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+/* Активный режим — заливкой и нижней границей: одного цвета мало, чтобы отличить его от hover */
+.mode--active {
+  background: var(--selected);
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+.pane {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+/* Мера строки — общая для обзора и формы: на широком окне текст не расползается */
+.pane-inner {
+  max-width: 960px;
+  margin-inline: auto;
+  padding: 16px 20px 24px;
+}
+/* Секции разделяются линией, а не карточкой каждая: описаний и ответов бывает много.
+   Поля формы — не секции: линия между ними резала бы одну форму на куски. */
+.pane-inner > .docs-section:not(:first-child) {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+/*
+ * Форма запроса занимает всю высоту панели: тело здесь главное поле, а не шесть
+ * строк. flex-цепочка идёт до самого textarea через .field > label.
+ */
+.pane-inner--form {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.pane-inner--form > .docs-section {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.field--body,
+.field--body > label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+/* min-height — низ формы при множестве параметров: ниже него поле не сжимается */
+.field--body textarea {
+  flex: 1;
+  min-height: 120px;
+}
+.description {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text);
+  word-break: break-word;
+}
+/* markdown приходит готовой разметкой — стилизуем её теги только здесь */
+.description :deep(p),
+.response-text :deep(p) {
+  margin: 4px 0;
+}
+.description :deep(a),
+.response-text :deep(a) {
+  color: var(--accent);
+}
+.description :deep(code),
+.response-text :deep(code),
+.table code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--panel);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+.description :deep(pre),
+.response-text :deep(pre) {
+  margin: 6px 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: auto;
+  font-size: 12px;
+}
+.docs-section h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.table th,
+.table td {
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+/* Строки одной высоты: описание однострочное, полный текст живёт под таблицей */
+.table tbody td {
+  height: 26px;
+  line-height: 16px;
+}
+.table th {
+  padding: 5px 8px;
+  color: var(--muted);
+  font-weight: 500;
+}
+/* Три постоянные колонки жмутся под содержимое, описание забирает остаток */
+.table th:nth-child(-n + 3),
+.table td:nth-child(-n + 3) {
+  width: 1%;
+}
+.table th:last-child,
+.table td:last-child {
+  min-width: 120px;
+}
+.desc {
+  padding: 0;
+}
+/*
+ * Описание не участвует в intrinsic width ячейки (width: 0 + min-width: 100%): иначе
+ * длинный текст раздувал бы таблицу вместо многоточия. Кликать нечего — это текст.
+ */
+.desc-line {
+  display: block;
+  width: 0;
+  min-width: 100%;
+  padding: 0 8px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.required {
+  margin-left: 6px;
+  color: var(--warning);
+  font-size: 11px;
+}
+.content-type,
+.result-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.content-type-name {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+/* Дерево схемы — отдельной строкой под бейджем Content-Type, а не в его flex-строке */
+.content-schema {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+.response {
+  margin-bottom: 10px;
+}
+.response .status {
+  font-weight: 600;
+}
+.response-text {
+  margin: 2px 0;
+  font-size: 12px;
+  word-break: break-word;
+}
+.muted,
+.hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+.field {
+  margin-bottom: 8px;
+}
+.field span {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  padding: 5px 7px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.field textarea {
+  resize: vertical;
+}
+.send {
+  padding: 5px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+.send:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.result {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.status--ok {
+  color: var(--success);
+}
+.status--fail {
+  color: var(--danger);
+}
+.btn {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+.btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.resp-headers {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.resp-headers summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+.resp-headers pre,
+.resp-body {
+  margin: 4px 0 0;
+  padding: 8px;
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12px;
+}
+</style>

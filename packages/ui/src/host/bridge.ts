@@ -3,7 +3,7 @@
  * UI не знает, где работает: он вызывает эти методы, а реализацию получает извне.
  */
 
-import type { ErrorParams, SpecErrorCode } from '@openapi-parser/core';
+import type { ErrorParams, RequestErrorCode, SpecErrorCode } from '@openapi-parser/core';
 import type { Locale } from '../i18n/types';
 
 /**
@@ -41,6 +41,26 @@ export interface PickedFile {
   text: string;
 }
 
+/** Параметры запроса Try it. Относительный url резолвит оболочка. */
+export interface HostRequest {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  body?: string;
+}
+
+export type HostRequestResult =
+  | {
+      ok: true;
+      status: number;
+      statusText: string;
+      headers: Record<string, string>;
+      body: string;
+      truncated: boolean;
+      durationMs: number;
+    }
+  | { ok: false; code: RequestErrorCode; params?: ErrorParams };
+
 export interface HostBridge {
   readonly kind: 'web' | 'vscode';
   /**
@@ -59,6 +79,11 @@ export interface HostBridge {
     origin: string,
     cookie: string,
   ): Promise<{ ok: boolean; code?: SpecErrorCode; params?: ErrorParams }>;
+  /**
+   * Try it: отправить запрос на целевой сервер через оболочку (браузеру мешает CORS).
+   * Необязателен: панель VSCode документацию не показывает, и метод ей не нужен.
+   */
+  sendRequest?(req: HostRequest): Promise<HostRequestResult>;
   copyText(text: string): Promise<void>;
   openExternal(url: string): void;
   /**
