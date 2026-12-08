@@ -175,7 +175,9 @@ apps/vscode/         расширение VSCode
 - `openExternal` пропускает только `http(s)`: ссылка из чужой спеки не должна запускать `file://` или кастомную схему.
 - Порт приложению не нужен; превью-сервер и `start.cmd` остаются путём «браузер без установки Electron».
 
-**Иконка.** `public/icon.png` — тот же рендер 256×256, что у расширения (`apps/vscode/assets/icon-source.html`); vite кладёт его в `dist/`, и `BrowserWindow.icon` даёт иконку окна и панели задач. Поле `win.icon` в манифесте отдаёт тот же PNG файлу `.exe`, но только при включённом `signAndEditExecutable`. Сейчас он **выключен**: rcedit и подпись требуют распаковки `winCodeSign`, а она создаёт симлинки, для которых на Windows нужны права администратора или режим разработчика, — без них `npm run app:dist` падает. Чтобы получить иконку и у `.exe`: включить режим разработчика (или собрать от администратора), убрать `signAndEditExecutable: false` и пересобрать.
+**Иконка.** `public/icon.png` — тот же рендер 256×256, что у расширения (`apps/vscode/assets/icon-source.html`); vite кладёт его в `dist/`, и `BrowserWindow.icon` даёт иконку окна и панели задач. `public/icon.ico` (6 размеров) — для ярлыков и для файла `.exe`.
+
+Иконку в `.exe` вшивает **сам electron-builder** при упаковке (`win.icon`), никаких правок бинарника после сборки нет. На Windows этот шаг требует распаковки `winCodeSign`, а она создаёт симлинки, поэтому **`npm run app:dist` запускается из терминала с правами администратора** (режим разработчика Windows даёт то же право без админа). `scripts/require-symlinks.mjs` стоит первым в цепочке `dist`: он пробует создать симлинк и, если права нет, сразу говорит про администратора вместо невнятного `Cannot create symbolic link` из 7za через полминуты. `win.sign: false` и `ELECTRON_BUILDER_DISABLE_BUILD_CACHE=1` этот шаг не отменяют (проверено), а `rcedit` внутри `winCodeSign` — неподдерживаемый инструмент (npm-пакет deprecated, репозиторий `electron/rcedit` в архиве), поэтому постпатч exe сторонней зависимостью сознательно не используется.
 
 Сборка: `npm run app` (esbuild + vite + окно), `npm run app:dist` — папка в `apps/electron/release`.
 

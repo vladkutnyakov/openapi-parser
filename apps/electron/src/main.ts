@@ -7,6 +7,10 @@ import { sendHttpRequest, type HttpRequestInput } from '@openapi-parser/core/req
 import type { SpecLoadResult } from '@openapi-parser/ui';
 import { CHANNELS } from './ipc';
 
+// Имя до любого обращения к путям: от него зависит папка состояния (userData),
+// и без этого она называлась бы по имени npm-пакета — @openapi-parser/desktop.
+app.setName('OpenAPI Types Tools');
+
 /** Кука на origin живёт в памяти процесса — как Map у middleware дев-сервера веб-версии. */
 const authCookies = new Map<string, string>();
 /** Отменяемые загрузки: id приходит от страницы, AbortSignal через IPC не переносится. */

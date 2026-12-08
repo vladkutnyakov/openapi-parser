@@ -10,11 +10,11 @@
   },
   "main": "out/main.cjs",
   "//dependencies": "@openapi-parser/core и ui стоят в devDependencies намеренно: их код вшит в out/main.cjs и в dist/ бандл, поэтому в пакет electron-builder они не едут (симлинки воркспейса сломали бы сборку). Electron закреплён точной версией: мажор меняется осознанно, а electron-builder берёт версию из build.electronVersion — диапазон он не принимает.",
-  "//build": "win.icon — тот же PNG 256x256, что лежит в public/ (vite кладёт его в dist/ для окна). signAndEditExecutable выключен: rcedit/подпись требуют распаковки winCodeSign, а она создаёт симлинки, для которых на Windows нужны права администратора или режим разработчика. Иконка окна и панели задач работает и так.",
+  "//build": "win.icon — public/icon.ico (6 размеров): иконку в exe вшивает сам electron-builder при упаковке, посторонних правок бинарника нет. На Windows этот шаг требует распаковки winCodeSign, а она создаёт симлинки, поэтому npm run app:dist запускается от администратора: scripts/require-symlinks.mjs проверяет право заранее.",
   "scripts": {
     "build": "node esbuild.mjs && vite build",
     "start": "npm run build && electron .",
-    "dist": "npm run build && electron-builder --dir"
+    "dist": "node scripts/require-symlinks.mjs && npm run build && electron-builder --dir"
   },
   "devDependencies": {
     "@openapi-parser/core": "*",
@@ -35,8 +35,7 @@
       "dist/**"
     ],
     "win": {
-      "icon": "public/icon.png",
-      "signAndEditExecutable": false
+      "icon": "public/icon.ico"
     }
   }
 }
