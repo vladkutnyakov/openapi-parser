@@ -69,9 +69,17 @@ function childKey(child: SchemaDocChild): string {
       <span v-else class="caret-gap" aria-hidden="true"></span>
       <span class="row">
         <span v-if="isRoot" class="key muted">{{ t('docs.schema') }}</span>
-        <span v-else class="key">{{ rowLabel }}</span>
+        <!-- Звёздочка вместо слова: в плотном дереве слово съедало строку -->
+        <span v-else class="key">
+          {{ rowLabel }}<span
+            v-if="required"
+            class="required"
+            role="img"
+            :aria-label="t('docs.required')"
+            :title="t('docs.required')"
+          >*</span>
+        </span>
         <code class="type">{{ doc.label }}</code>
-        <span v-if="required" class="required">{{ t('docs.required') }}</span>
         <span v-if="issueText" class="issue">{{ issueText }}</span>
       </span>
     </div>
@@ -95,6 +103,8 @@ function childKey(child: SchemaDocChild): string {
 .node {
   min-width: 0;
   font-size: 12px;
+  /* плотное дерево читается хуже: межстрочный интервал и отбивка строк вместо 16px */
+  line-height: 1.6;
   /* длинные имена DTO из спеки должны переноситься, а не растягивать панель вбок */
   overflow-wrap: anywhere;
 }
@@ -103,6 +113,7 @@ function childKey(child: SchemaDocChild): string {
   align-items: baseline;
   gap: 4px;
   min-width: 0;
+  padding: 3px 0;
 }
 .caret,
 .caret-gap {
@@ -141,19 +152,24 @@ function childKey(child: SchemaDocChild): string {
 .type {
   color: var(--muted);
 }
-.required,
+.required {
+  margin-left: 2px;
+  color: var(--danger);
+  font-weight: 600;
+}
 .issue {
   color: var(--warning);
   font-size: 11px;
 }
 .desc {
   display: block;
-  margin: 1px 0 2px;
+  margin: 0 0 4px;
   padding-left: 18px;
   color: var(--muted);
+  line-height: 1.5;
 }
 .children {
-  margin: 2px 0;
+  margin: 2px 0 4px;
   padding-left: 14px;
   border-left: 1px solid var(--border);
   list-style: none;

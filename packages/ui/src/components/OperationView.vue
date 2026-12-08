@@ -342,7 +342,14 @@ async function copy(text: string, key: 'path' | 'body') {
                   <tr v-for="p in orderedParameters" :key="`${p.in}:${p.name}`">
                     <td>
                       <code>{{ p.name }}</code>
-                      <span v-if="p.required" class="required">{{ t('docs.required') }}</span>
+                      <span
+                        v-if="p.required"
+                        class="required"
+                        role="img"
+                        :aria-label="t('docs.required')"
+                        :title="t('docs.required')"
+                        >*</span
+                      >
                     </td>
                     <td>{{ p.in }}</td>
                     <td><code>{{ schemaSummary(p.schema, spec ?? {}) }}</code></td>
@@ -360,8 +367,17 @@ async function copy(text: string, key: 'path' | 'body') {
           </section>
 
           <section v-if="overviewContentTypes.length || bodyUnresolved" class="docs-section">
-            <h3>{{ t('docs.requestBody') }}</h3>
-            <p v-if="overviewRequestBody?.required" class="required">{{ t('docs.required') }}</p>
+            <h3>
+              {{ t('docs.requestBody')
+              }}<span
+                v-if="overviewRequestBody?.required"
+                class="required"
+                role="img"
+                :aria-label="t('docs.required')"
+                :title="t('docs.required')"
+                >*</span
+              >
+            </h3>
             <p v-if="bodyUnresolved" class="hint">
               {{ t('docs.schemaUnresolved') }} <code>{{ bodyRef }}</code>
             </p>
@@ -789,10 +805,11 @@ async function copy(text: string, key: 'path' | 'body') {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Обязательность — красной звёздочкой, как в Swagger UI: слово занимало строку */
 .required {
-  margin-left: 6px;
-  color: var(--warning);
-  font-size: 11px;
+  margin-left: 4px;
+  color: var(--danger);
+  font-weight: 600;
 }
 .content-type,
 .result-line {
