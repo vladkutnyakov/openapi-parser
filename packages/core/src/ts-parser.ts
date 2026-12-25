@@ -76,6 +76,53 @@ export function parseTsType(source: string): ParsedType | null {
   return null;
 }
 
+/**
+ * Разбирает все объявления interface/type верхнего уровня.
+ * Нужен CLI-проверке: в сохранённом файле лежат типы нескольких эндпоинтов,
+ * и сопоставлять их со спекой надо по имени, а не только первое.
+ */
+export function parseTsTypes(source: string): ParsedType[] {
+  const clean = stripAllComments(source);
+  const starts: number[] = [];
+  let depth = 0;
+  let quote: string | null = null;
+  let lineStart = true;
+
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (quote) {
+      if (ch === '\\') i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      lineStart = false;
+      continue;
+    }
+    if (ch === '\n') {
+      lineStart = true;
+      continue;
+    }
+    if (lineStart && (ch === ' ' || ch === '\t' || ch === '\r')) continue;
+    if (lineStart && depth === 0 && /^[A-Za-z_$]/.test(ch)) {
+      if (/^(?:export\s+)?(?:declare\s+)?(?:interface|type)\s+[A-Za-z_$][\w$]*/.test(clean.slice(i))) {
+        starts.push(i);
+      }
+    }
+    lineStart = false;
+    if (ch === '{' || ch === '(' || ch === '[') depth++;
+    else if (ch === '}' || ch === ')' || ch === ']') depth = Math.max(0, depth - 1);
+  }
+
+  const types: ParsedType[] = [];
+  for (let i = 0; i < starts.length; i++) {
+    const parsed = parseTsType(clean.slice(starts[i], starts[i + 1] ?? clean.length));
+    if (parsed) types.push(parsed);
+  }
+  return types;
+}
+
 /** Тело объектного типа (без внешних скобок) → поля верхнего уровня */
 export function parseObjectBody(body: string): Map<string, ParsedField> {
   const fields = new Map<string, ParsedField>();

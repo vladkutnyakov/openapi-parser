@@ -21,6 +21,7 @@ npm run test:watch
 npm run typecheck  # tsc по всем пакетам
 npm run build      # типы + сборка веб-версии
 npm run build:vsix # типы + сборка расширения в .vsix
+npm run cli -- check <spec> <types.ts> [--hooks <hooks.js>]  # проверка типов по спеке (CI)
 ```
 
 Расширение отлаживается через F5 (конфигурация «Расширение: запустить» в `.vscode/launch.json`) — откроется Extension Development Host с командой «OpenAPI Types Tools: Open panel».
@@ -50,6 +51,7 @@ packages/core/       @openapi-parser/core — чистый TypeScript, ноль 
     ts-parser.ts       разбор вставленного пользователем TS-типа
     type-diff.ts       семантическое сравнение типов
     spec-diff.ts       сравнение двух версий спеки по сгенерированным типам
+    spec-check.ts      проверка сохранённых TS-типов по спеке (CLI)
     url-state.ts       состояние навигации в hash URL
     recent-sources.ts  история загруженных источников спек
     find-matches.ts    поиск подстроки: смещения совпадений и шаг по кругу
@@ -75,6 +77,9 @@ apps/electron/       приложение Electron
   esbuild.mjs          main + preload → out/*.cjs (CJS: Electron грузит их require'ом)
   public/icon.png      иконка окна и панели задач; рендерится из apps/vscode/assets/icon-source.html
   vite.config.ts       рендерер → dist/ (base './' — окно грузит file://)
+apps/cli/            CLI для CI: checkTypesAgainstSpec из core
+  src/cli.ts           аргументы `check <spec> <types.ts> [--hooks <file>]`, загрузка и вывод
+  esbuild.mjs          бандл → dist/openapi-parser.mjs (bin: openapi-parser)
 apps/vscode/         расширение VSCode
   package.nls*.json    переводы строк манифеста (%ключи% в package.json)
   shared/protocol.ts   типы сообщений, общие для обеих половин расширения
@@ -291,6 +296,12 @@ Middleware вешается на **два** хука: `configureServer` (dev) и
 `diffSpecs(oldSpec, newSpec, hooks?)` в `packages/core/src/spec-diff.ts` сравнивает две версии OpenAPI-спеки по сгенерированным TS-типам: эндпоинты сопоставляются по `method path`, блоки внутри — по имени типа. Изменения отдаются построчно в формате `DiffLine` (`del` — было, `add` — стало); комментарии и порядок полей отличием не считаются, поэтому правка одной `description` в diff не попадает.
 
 Экран — `SpecDiffView.vue`: открывается кнопкой ⇄ в `SpecSourceBar`, грузит обе версии через `host.loadSpec` параллельно с отменой предыдущего сравнения, запоминает последние источники в `openapi-parser:specdiff-old`/`new` и применяет активные хуки генерации. Сводка считает добавленные/удалённые/изменённые/неизменённые эндпоинты; у добавленного или удалённого эндпоинта показываются все его типы.
+
+### Проверка типов по спеке (CLI)
+
+`checkTypesAgainstSpec(spec, tsSource, hooks?)` в `packages/core/src/spec-check.ts` проверяет сохранённый TS-файл против спеки: генерирует типы для всех эндпоинтов, берёт из файла каждое объявление (`parseTsTypes` в `ts-parser.ts` разбирает все `interface`/`type` верхнего уровня) и сравнивает по имени через `parseTsType` + `diffTypes`. Проверяются только типы, которые есть в файле (это может быть выборка эндпоинтов); неизвестное спеке имя — `not-found`, а не совпадение. Комментарии и порядок полей отличием не считаются.
+
+CLI — `apps/cli/src/cli.ts`: `openapi-parser check <spec> <types.ts> [--hooks <file.js>]`. Спека грузится через `loadSpecFromSource` (`./node`), `--hooks` компилируется `compileHooks` — тот же формат, что выгружает редактор пресетов. Код выхода `0` — все типы совпали, `1` — есть отличия/ошибка, `2` — неверные аргументы. Печать только английская: у CLI нет словаря `ui`.
 
 ### Секции вывода
 
