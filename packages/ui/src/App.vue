@@ -14,12 +14,15 @@ import { useHooksEditor } from './composables/useHooksEditor';
 import { useLocale } from './composables/useLocale';
 import {
   closeEndpointTab,
+  closeEndpointTabs,
   generateBlocksWithErrors,
   openEndpointTab,
+  orderEndpointTabs,
   parseOpenTabs,
   pruneEndpointTabs,
   serializeOpenTabs,
   type EndpointEntry,
+  type EndpointTabAction,
   type GeneratedBlock,
 } from '@openapi-parser/core';
 import { hostStorage } from './host';
@@ -52,15 +55,39 @@ const {
 // выбранный эндпоинт и фильтры списка живут в URL — переживают F5 и шарятся ссылкой
 const { endpointId: selectedId, search, method } = useUrlState();
 
+const endpointsById = computed(() => new Map(endpoints.value.map((e) => [e.id, e])));
+
 const TABS_KEY = 'openapi-parser:endpoint-tabs';
+const PINNED_KEY = 'openapi-parser:endpoint-pinned-tabs';
 const tabs = ref<string[]>(parseOpenTabs(hostStorage.get(TABS_KEY)));
+/** Закреплённые вкладки: в полосе всегда идут слева. */
+const pinned = ref<string[]>(parseOpenTabs(hostStorage.get(PINNED_KEY)));
 
 function saveTabs() {
   hostStorage.set(TABS_KEY, serializeOpenTabs(tabs.value));
 }
 
+function savePinned() {
+  hostStorage.set(PINNED_KEY, serializeOpenTabs(pinned.value));
+}
+
+function prunePinned(remaining: string[]) {
+  const next = pinned.value.filter((id) => remaining.includes(id));
+  if (next.length === pinned.value.length) return;
+  pinned.value = next;
+  savePinned();
+}
+
+/** Порядок полосы: закреплённые слева, остальные после; чужие спеки отфильтрованы. */
+const orderedTabIds = computed(() =>
+  orderEndpointTabs(
+    tabs.value.filter((id) => endpointsById.value.has(id)),
+    pinned.value,
+  ),
+);
+
 function reorderTabs(ids: string[]) {
-  tabs.value = ids;
+  tabs.value = orderEndpointTabs(ids, pinned.value);
   saveTabs();
 }
 
@@ -74,16 +101,39 @@ function selectEndpoint(id: string) {
 }
 
 function closeTab(id: string) {
-  const next = closeEndpointTab(tabs.value, id, selectedId.value);
+  const next = closeEndpointTab(orderedTabIds.value, id, selectedId.value);
   tabs.value = next.ids;
   saveTabs();
+  prunePinned(next.ids);
   if (selectedId.value !== next.activeId) selectedId.value = next.activeId;
 }
 
-const endpointsById = computed(() => new Map(endpoints.value.map((e) => [e.id, e])));
+function pinTab(id: string) {
+  if (pinned.value.includes(id)) return;
+  pinned.value = [...pinned.value, id];
+  savePinned();
+}
+
+function unpinTab(id: string) {
+  pinned.value = pinned.value.filter((item) => item !== id);
+  savePinned();
+}
+
+function onTabAction(action: EndpointTabAction, id: string) {
+  if (action === 'pin') return pinTab(id);
+  if (action === 'unpin') return unpinTab(id);
+  if (action === 'close') return closeTab(id);
+  const scope = action === 'closeOthers' ? 'others' : action === 'closeRight' ? 'right' : 'all';
+  const remaining = closeEndpointTabs(orderedTabIds.value, id, scope);
+  tabs.value = remaining;
+  saveTabs();
+  prunePinned(remaining);
+  if (!remaining.length) selectedId.value = '';
+  else if (!remaining.includes(selectedId.value)) selectedId.value = id;
+}
 
 const tabEntries = computed(() =>
-  tabs.value
+  orderedTabIds.value
     .map((id) => endpointsById.value.get(id))
     .filter((e): e is EndpointEntry => Boolean(e)),
 );
@@ -128,6 +178,7 @@ watch(endpoints, (list) => {
     tabs.value = pruned;
     saveTabs();
   }
+  prunePinned(tabs.value);
   if (selectedId.value && !known.includes(selectedId.value)) selectedId.value = '';
   if (selectedId.value) {
     if (!tabs.value.includes(selectedId.value)) {
@@ -135,7 +186,7 @@ watch(endpoints, (list) => {
       saveTabs();
     }
   } else if (tabs.value.length) {
-    selectedId.value = tabs.value[0];
+    selectedId.value = orderedTabIds.value[0] ?? '';
   }
 });
 
@@ -275,9 +326,11 @@ const columns = computed(() => `${columnWidth.value}px ${props.docs ? 'minmax(0,
         <EndpointTabs
           :tabs="tabEntries"
           :active-id="selectedId"
+          :pinned-ids="pinned"
           @select="selectEndpoint"
           @close="closeTab"
           @reorder="reorderTabs"
+          @action="onTabAction"
         />
         <OperationView v-if="docs" :spec="spec" :entry="selected" :blocks="blocks" :session-source="sessionSource" />
         <TypeOutput v-else :blocks="blocks" />

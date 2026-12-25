@@ -1,14 +1,20 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue';
-import { moveEndpointTab, type EndpointEntry } from '@openapi-parser/core';
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { moveEndpointTab, type EndpointEntry, type EndpointTabAction } from '@openapi-parser/core';
 import { t } from '../i18n';
 
 const props = defineProps<{
   tabs: EndpointEntry[];
   activeId: string;
+  pinnedIds: string[];
 }>();
 
-const emit = defineEmits<{ select: [id: string]; close: [id: string]; reorder: [ids: string[]] }>();
+const emit = defineEmits<{
+  select: [id: string];
+  close: [id: string];
+  reorder: [ids: string[]];
+  action: [action: EndpointTabAction, id: string];
+}>();
 
 const scroller = ref<HTMLElement | null>(null);
 const dragIndex = ref<number | null>(null);
@@ -76,6 +82,72 @@ function onDrop(event: DragEvent) {
   emit('reorder', moveEndpointTab(ids, from, to));
 }
 
+// ------------------------------------------------------------ контекстное меню вкладки
+
+const menu = ref<{ x: number; y: number; tabId: string } | null>(null);
+const menuRef = ref<HTMLElement | null>(null);
+
+function isPinned(id: string): boolean {
+  return props.pinnedIds.includes(id);
+}
+
+function isLastTab(id: string): boolean {
+  return props.tabs[props.tabs.length - 1]?.id === id;
+}
+
+/** Меню фиксированное (Teleport в body): обрезаться полосой вкладок оно не должно. */
+function openMenu(event: MouseEvent, tab: EndpointEntry) {
+  const width = 190;
+  const height = 190;
+  menu.value = {
+    x: Math.max(4, Math.min(event.clientX, window.innerWidth - width)),
+    y: Math.max(4, Math.min(event.clientY, window.innerHeight - height)),
+    tabId: tab.id,
+  };
+}
+
+function closeMenu() {
+  menu.value = null;
+}
+
+function onAction(action: EndpointTabAction, id: string) {
+  closeMenu();
+  emit('action', action, id);
+}
+
+function onDocPointerDown(event: PointerEvent) {
+  if (!menuRef.value?.contains(event.target as Node)) closeMenu();
+}
+
+function onDocKeyDown(event: KeyboardEvent) {
+  if (event.key === 'Escape') closeMenu();
+}
+
+watch(menu, async (open) => {
+  if (!open) {
+    document.removeEventListener('pointerdown', onDocPointerDown);
+    document.removeEventListener('keydown', onDocKeyDown);
+    return;
+  }
+  document.addEventListener('pointerdown', onDocPointerDown);
+  document.addEventListener('keydown', onDocKeyDown);
+  await nextTick();
+  menuRef.value?.querySelector<HTMLElement>('.menu-item:not(:disabled)')?.focus();
+});
+
+// вкладку могли закрыть извне, пока меню открыто — тогда меню закрываем
+watch(
+  () => props.tabs.map((tab) => tab.id).join('\0'),
+  () => {
+    if (menu.value && !props.tabs.some((tab) => tab.id === menu.value?.tabId)) closeMenu();
+  },
+);
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onDocPointerDown);
+  document.removeEventListener('keydown', onDocKeyDown);
+});
+
 // Активная вкладка могла открыться из сайдбара вне видимой части полосы —
 // подкручиваем только сам скроллер, не задевая прокрутку предков.
 watch(
@@ -118,6 +190,7 @@ watch(
       draggable="true"
       @dragstart="onDragStart($event, index)"
       @dragend="clearDrag"
+      @contextmenu.prevent="openMenu($event, tab)"
     >
       <button
         class="tab-main"
@@ -129,6 +202,10 @@ watch(
       >
         <span class="method-badge" :data-method="tab.method">{{ tab.method }}</span>
         <span class="tab-path">{{ tab.path }}</span>
+        <svg v-if="isPinned(tab.id)" class="pin-icon" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M5.5 2.5h5l-.8 3.4 2.3 2.1H4l2.3-2.1-.8-3.4z" />
+          <path d="M8 8v5.5" />
+        </svg>
       </button>
       <button
         class="tab-close"
@@ -142,6 +219,57 @@ watch(
       </button>
     </div>
   </nav>
+
+  <Teleport to="body">
+    <div
+      v-if="menu"
+      ref="menuRef"
+      class="tab-menu"
+      role="menu"
+      :aria-label="t('tabs.menuLabel')"
+      :style="{ left: `${menu.x}px`, top: `${menu.y}px` }"
+    >
+      <button
+        class="menu-item"
+        type="button"
+        role="menuitem"
+        @click="onAction(isPinned(menu.tabId) ? 'unpin' : 'pin', menu.tabId)"
+      >
+        {{ isPinned(menu.tabId) ? t('tabs.unpin') : t('tabs.pin') }}
+      </button>
+      <div class="menu-sep" role="separator" />
+      <button class="menu-item" type="button" role="menuitem" @click="onAction('close', menu.tabId)">
+        {{ t('tabs.menuClose') }}
+      </button>
+      <button
+        class="menu-item"
+        type="button"
+        role="menuitem"
+        :disabled="tabs.length <= 1"
+        @click="onAction('closeOthers', menu.tabId)"
+      >
+        {{ t('tabs.closeOthers') }}
+      </button>
+      <button
+        class="menu-item"
+        type="button"
+        role="menuitem"
+        :disabled="isLastTab(menu.tabId)"
+        @click="onAction('closeRight', menu.tabId)"
+      >
+        {{ t('tabs.closeRight') }}
+      </button>
+      <div class="menu-sep" role="separator" />
+      <button
+        class="menu-item menu-item--danger"
+        type="button"
+        role="menuitem"
+        @click="onAction('closeAll', menu.tabId)"
+      >
+        {{ t('tabs.closeAll') }}
+      </button>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -219,6 +347,58 @@ watch(
   text-overflow: ellipsis;
   white-space: nowrap;
   font: 12px/1.4 ui-monospace, Consolas, monospace;
+}
+.pin-icon {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tab-menu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 180px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+.menu-item {
+  display: block;
+  width: 100%;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.menu-item:hover:not(:disabled),
+.menu-item:focus-visible {
+  background: var(--hover);
+  outline: none;
+}
+.menu-item:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+  cursor: default;
+}
+.menu-item--danger:hover:not(:disabled),
+.menu-item--danger:focus-visible {
+  color: var(--danger);
+}
+.menu-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--border);
 }
 .tab-close {
   flex: none;

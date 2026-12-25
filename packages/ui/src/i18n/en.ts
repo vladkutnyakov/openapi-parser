@@ -45,6 +45,13 @@ export const en: Messages = {
   // ---------------------------------------------------------------- вкладки эндпоинтов
   'tabs.label': 'Endpoint tabs',
   'tabs.close': 'Close tab',
+  'tabs.pin': 'Pin',
+  'tabs.unpin': 'Unpin',
+  'tabs.menuLabel': 'Tab actions',
+  'tabs.menuClose': 'Close',
+  'tabs.closeOthers': 'Close others',
+  'tabs.closeRight': 'Close to the right',
+  'tabs.closeAll': 'Close all',
 
   // ---------------------------------------------------------------- вывод типов
   'output.empty': 'Pick an endpoint on the left — the TS types will show up here',

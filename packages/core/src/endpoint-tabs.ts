@@ -58,3 +58,34 @@ export function moveEndpointTab(ids: readonly string[], from: number, to: number
   next.splice(to, 0, moved);
   return next;
 }
+
+/** Порядок полосы: закреплённые вкладки идут слева, остальные — после них. */
+export function orderEndpointTabs(ids: readonly string[], pinned: readonly string[]): string[] {
+  const set = new Set(pinned);
+  return [...ids.filter((id) => set.has(id)), ...ids.filter((id) => !set.has(id))];
+}
+
+export type TabCloseScope = 'others' | 'right' | 'all';
+
+export type EndpointTabAction =
+  | 'pin'
+  | 'unpin'
+  | 'close'
+  | 'closeOthers'
+  | 'closeRight'
+  | 'closeAll';
+
+/**
+ * Закрытие группы вкладок в порядке полосы: `others` — всё кроме target,
+ * `right` — всё правее target, `all` — все. Возвращает оставшиеся id.
+ */
+export function closeEndpointTabs(
+  ids: readonly string[],
+  targetId: string,
+  scope: TabCloseScope,
+): string[] {
+  if (scope === 'all') return [];
+  if (scope === 'others') return ids.includes(targetId) ? [targetId] : [...ids];
+  const index = ids.indexOf(targetId);
+  return index === -1 ? [...ids] : ids.slice(0, index + 1);
+}

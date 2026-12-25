@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   closeEndpointTab,
+  closeEndpointTabs,
   moveEndpointTab,
   openEndpointTab,
+  orderEndpointTabs,
   parseOpenTabs,
   pruneEndpointTabs,
   serializeOpenTabs,
@@ -70,6 +72,34 @@ describe('moveEndpointTab', () => {
     expect(moveEndpointTab(ids, -1, 1)).toEqual(ids);
     expect(moveEndpointTab(ids, 0, 3)).toEqual(ids);
     expect(ids).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('orderEndpointTabs', () => {
+  it('ставит закреплённые слева, сохраняя порядок внутри групп', () => {
+    expect(orderEndpointTabs(['a', 'b', 'c', 'd'], ['c', 'a'])).toEqual(['a', 'c', 'b', 'd']);
+  });
+
+  it('игнорирует закреплённые id, которых нет в списке, и не мутирует исходный', () => {
+    const ids = ['a', 'b'];
+    expect(orderEndpointTabs(ids, ['ghost', 'b'])).toEqual(['b', 'a']);
+    expect(ids).toEqual(['a', 'b']);
+  });
+});
+
+describe('closeEndpointTabs', () => {
+  it('others оставляет только целевую вкладку', () => {
+    expect(closeEndpointTabs(['a', 'b', 'c'], 'b', 'others')).toEqual(['b']);
+  });
+
+  it('right оставляет всё до целевой включительно', () => {
+    expect(closeEndpointTabs(['a', 'b', 'c', 'd'], 'b', 'right')).toEqual(['a', 'b']);
+    expect(closeEndpointTabs(['a', 'b'], 'b', 'right')).toEqual(['a', 'b']);
+    expect(closeEndpointTabs(['a', 'b'], 'ghost', 'right')).toEqual(['a', 'b']);
+  });
+
+  it('all закрывает всё', () => {
+    expect(closeEndpointTabs(['a', 'b', 'c'], 'b', 'all')).toEqual([]);
   });
 });
 
