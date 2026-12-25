@@ -20,6 +20,23 @@ export interface SchemaDocChild {
   schema: SchemaObject | boolean;
 }
 
+export type SchemaConstraint =
+  | {
+      kind:
+        | 'minimum'
+        | 'maximum'
+        | 'exclusiveMinimum'
+        | 'exclusiveMaximum'
+        | 'multipleOf'
+        | 'minLength'
+        | 'maxLength'
+        | 'minItems'
+        | 'maxItems';
+      value: number;
+    }
+  | { kind: 'pattern'; value: string }
+  | { kind: 'uniqueItems' };
+
 export interface SchemaDocNode {
   label: string;
   description?: string;
@@ -27,6 +44,11 @@ export interface SchemaDocNode {
   /** Объекты, встреченные на пути к этому узлу: их передают детям как защиту от рекурсии. */
   ancestors: readonly object[];
   children: SchemaDocChild[];
+  /** Ограничения цели схемы — для компактных чипов в дереве. */
+  constraints?: SchemaConstraint[];
+  default?: unknown;
+  example?: unknown;
+  readOnly?: boolean;
 }
 
 const COMPOSITIONS = ['allOf', 'oneOf', 'anyOf'] as const;
@@ -328,7 +350,62 @@ export function describeSchemaNode(
   // ссылка сама почти никогда не описывает цель, но если описала — её слово первое
   const description = descriptionOf(schema) ?? descriptionOf(target);
   if (description) node.description = description;
+  const meta = schemaMeta(target);
+  if (meta.constraints.length) node.constraints = meta.constraints;
+  if (meta.default !== undefined) node.default = meta.default;
+  if (meta.example !== undefined) node.example = meta.example;
+  if (meta.readOnly) node.readOnly = true;
   return node;
+}
+
+function schemaMeta(schema: SchemaObject | boolean): {
+  constraints: SchemaConstraint[];
+  default?: unknown;
+  example?: unknown;
+  readOnly?: boolean;
+} {
+  if (!isPlainObject(schema)) return { constraints: [] };
+  const s = schema as SchemaObject;
+  const constraints: SchemaConstraint[] = [];
+
+  if (typeof s.exclusiveMinimum === 'number') {
+    constraints.push({ kind: 'exclusiveMinimum', value: s.exclusiveMinimum });
+  } else if (s.exclusiveMinimum === true && typeof s.minimum === 'number') {
+    constraints.push({ kind: 'exclusiveMinimum', value: s.minimum });
+  } else if (typeof s.minimum === 'number') {
+    constraints.push({ kind: 'minimum', value: s.minimum });
+  }
+
+  if (typeof s.exclusiveMaximum === 'number') {
+    constraints.push({ kind: 'exclusiveMaximum', value: s.exclusiveMaximum });
+  } else if (s.exclusiveMaximum === true && typeof s.maximum === 'number') {
+    constraints.push({ kind: 'exclusiveMaximum', value: s.maximum });
+  } else if (typeof s.maximum === 'number') {
+    constraints.push({ kind: 'maximum', value: s.maximum });
+  }
+
+  for (const kind of ['multipleOf', 'minLength', 'maxLength', 'minItems', 'maxItems'] as const) {
+    const value = s[kind];
+    if (typeof value === 'number' && Number.isFinite(value)) constraints.push({ kind, value });
+  }
+  if (typeof s.pattern === 'string' && s.pattern !== '') {
+    constraints.push({ kind: 'pattern', value: s.pattern });
+  }
+  if (s.uniqueItems === true) constraints.push({ kind: 'uniqueItems' });
+
+  const example =
+    s.example !== undefined
+      ? s.example
+      : Array.isArray(s.examples) && s.examples.length && s.examples[0] !== undefined
+        ? s.examples[0]
+        : undefined;
+
+  return {
+    constraints,
+    ...(s.default !== undefined ? { default: s.default } : {}),
+    ...(example !== undefined ? { example } : {}),
+    ...(s.readOnly === true ? { readOnly: true } : {}),
+  };
 }
 
 function descriptionOf(value: unknown): string | undefined {

@@ -13,6 +13,18 @@ export interface SchemaObject {
   readOnly?: boolean;
   nullable?: boolean; // OpenAPI 3.0
   enum?: unknown[];
+  minimum?: number;
+  maximum?: number;
+  /** 3.0 — boolean рядом с minimum/maximum, 3.1 — сразу число */
+  exclusiveMinimum?: number | boolean;
+  exclusiveMaximum?: number | boolean;
+  multipleOf?: number;
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
+  minItems?: number;
+  maxItems?: number;
+  uniqueItems?: boolean;
   properties?: Record<string, SchemaObject>;
   required?: string[];
   items?: SchemaObject;

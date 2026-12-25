@@ -73,34 +73,54 @@ interface OverviewMedia {
   schema?: SchemaObject | boolean;
   example?: unknown;
   examples?: Record<string, ExampleObject>;
+  /** Готовый пример для показа: example/examples медиатипа, иначе черновик по схеме */
+  exampleValue?: unknown;
 }
 
-function overviewMedia(content: Record<string, MediaTypeObject> | undefined): OverviewMedia[] {
+function overviewMedia(
+  content: Record<string, MediaTypeObject> | undefined,
+  spec: OpenApiSpec | null,
+): OverviewMedia[] {
   return Object.entries(content ?? {}).map(([type, media]) => {
     const schema = media.schema;
+    const normalizedSchema =
+      typeof schema === 'boolean' || (typeof schema === 'object' && schema !== null && !Array.isArray(schema))
+        ? schema
+        : undefined;
     return {
       type,
-      schema:
-        typeof schema === 'boolean' || (typeof schema === 'object' && schema !== null && !Array.isArray(schema))
-          ? schema
-          : undefined,
+      schema: normalizedSchema,
       example: media.example,
       examples: media.examples,
+      exampleValue: mediaExampleValue(
+        { schema: normalizedSchema, example: media.example, examples: media.examples },
+        spec ?? {},
+      ),
     };
   });
 }
 
-const overviewContentTypes = computed(() => overviewMedia(overviewRequestBody.value?.content));
+const overviewContentTypes = computed(() => overviewMedia(overviewRequestBody.value?.content, props.spec));
+
+function statusTone(status: string): 'ok' | 'redirect' | 'client' | 'server' | 'other' {
+  const code = /^\d{3}$/.test(status) ? Number(status) : NaN;
+  if (code >= 200 && code < 300) return 'ok';
+  if (code >= 300 && code < 400) return 'redirect';
+  if (code >= 400 && code < 500) return 'client';
+  if (code >= 500) return 'server';
+  return 'other';
+}
 
 const overviewResponses = computed(() =>
   responses.value.map(([status, raw]) => {
     const resolved = props.spec ? resolveDocumentedObject(raw, props.spec) : undefined;
     return {
       status,
+      tone: statusTone(status),
       description: raw.description ?? resolved?.description,
       // неразрешённая ссылка на ответ — сломанный контракт, а не «без тела»
       unresolvedRef: raw.$ref && !resolved ? raw.$ref : undefined,
-      media: overviewMedia(resolved?.content),
+      media: overviewMedia(resolved?.content, props.spec),
     };
   }),
 );
@@ -127,8 +147,8 @@ const bodyFormat = computed(() => contentType.value.split(';')[0].trim().toLower
 const jsonBody = computed(() => bodyFormat.value === 'application/json' || bodyFormat.value.endsWith('+json'));
 const sending = ref(false);
 const result = ref<HostRequestResult | null>(null);
-/** Что сейчас показано как скопированное — путь или тело ответа. */
-const copied = ref<'path' | 'body' | null>(null);
+/** Ключ того, что сейчас показано как скопированное: путь, тело, пример. */
+const copied = ref<string | null>(null);
 let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** Начальные значения формы из примеров спеки: параметр заполняется, только если пример задан. */
@@ -293,7 +313,20 @@ async function sendRequest() {
   }
 }
 
-async function copy(text: string, key: 'path' | 'body') {
+function exampleText(media: OverviewMedia): string {
+  const value = media.exampleValue;
+  if (value === undefined) return '';
+  if (media.type.toLowerCase().includes('json') || typeof value === 'object') {
+    try {
+      return JSON.stringify(value, null, 2);
+    } catch {
+      return String(value);
+    }
+  }
+  return String(value);
+}
+
+async function copy(text: string, key: string) {
   await getHost().copyText(text);
   copied.value = key;
   clearTimeout(copiedTimer);
@@ -310,8 +343,10 @@ async function copy(text: string, key: 'path' | 'body') {
         от того, что сейчас показано. Путь копируется целиком, вместе с {параметрами}.
       -->
       <header class="head">
+        <h2 v-if="entry.summary" class="op-title" :title="entry.summary">{{ entry.summary }}</h2>
         <div class="head-line">
           <span class="method-badge" :data-method="entry.method">{{ entry.method }}</span>
+          <span v-if="serverUrl" class="server-url" :title="serverUrl">{{ serverUrl }}</span>
           <code class="path" :title="entry.path">{{ entry.path }}</code>
           <button
             class="path-copy"
@@ -329,9 +364,29 @@ async function copy(text: string, key: 'path' | 'body') {
             </svg>
           </button>
           <span v-if="copied === 'path'" class="copied" role="status">{{ t('output.copied') }}</span>
+          <button v-if="send" class="try-btn" type="button" @click="mode = 'request'">
+            {{ t('docs.tryIt') }}
+          </button>
         </div>
-        <div v-if="entry.summary || entry.operation.deprecated" class="head-sub">
-          <span v-if="entry.summary" class="summary" :title="entry.summary">{{ entry.summary }}</span>
+        <div v-if="entry.operationId || entry.operation.deprecated" class="head-sub">
+          <span v-if="entry.operationId" class="op-id">
+            {{ t('docs.operationId') }}: <code>{{ entry.operationId }}</code>
+            <button
+              class="path-copy"
+              type="button"
+              :title="t('docs.copyOperationId')"
+              :aria-label="t('docs.copyOperationId')"
+              @click="copy(entry.operationId!, 'operationId')"
+            >
+              <svg v-if="copied === 'operationId'" class="icon icon--ok" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3.5 8.5l3 3 6-6" />
+              </svg>
+              <svg v-else class="icon" viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="5.5" y="5.5" width="8" height="9" rx="1.5" />
+                <path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1" />
+              </svg>
+            </button>
+          </span>
           <span v-if="entry.operation.deprecated" class="badge-deprecated">{{ t('docs.deprecated') }}</span>
         </div>
       </header>
@@ -449,15 +504,31 @@ async function copy(text: string, key: 'path' | 'body') {
                 />
                 <p v-else class="hint">{{ t('docs.schemaMissing') }}</p>
               </div>
+              <details v-if="media.exampleValue !== undefined" class="example">
+                <summary>{{ t('docs.example') }}</summary>
+                <div class="example-content">
+                  <button
+                    class="copy-example"
+                    :class="{ 'copy-example--done': copied === `body:${media.type}` }"
+                    type="button"
+                    @click="copy(exampleText(media), `body:${media.type}`)"
+                  >
+                    {{ copied === `body:${media.type}` ? t('output.copied') : t('docs.copyExample') }}
+                  </button>
+                  <pre>{{ exampleText(media) }}</pre>
+                </div>
+              </details>
             </div>
           </section>
 
           <section v-if="overviewResponses.length" class="docs-section">
             <h3>{{ t('docs.responses') }}</h3>
             <div v-for="r in overviewResponses" :key="r.status" class="response">
-              <code class="status">{{ r.status }}</code>
-              <!-- description ответа приходит из спеки и не переводится -->
-              <div v-if="r.description" class="response-text" v-html="renderMarkdown(r.description)"></div>
+              <div class="response-head">
+                <span class="status-pill" :class="`status-pill--${r.tone}`">{{ r.status }}</span>
+                <!-- description ответа приходит из спеки и не переводится -->
+                <div v-if="r.description" class="response-text" v-html="renderMarkdown(r.description)"></div>
+              </div>
               <p v-if="r.unresolvedRef" class="hint">
                 {{ t('docs.schemaUnresolved') }} <code>{{ r.unresolvedRef }}</code>
               </p>
@@ -476,6 +547,24 @@ async function copy(text: string, key: 'path' | 'body') {
                   />
                   <p v-else class="hint">{{ t('docs.schemaMissing') }}</p>
                 </div>
+                <details v-if="media.exampleValue !== undefined" class="example">
+                  <summary>{{ t('docs.example') }}</summary>
+                  <div class="example-content">
+                    <button
+                      class="copy-example"
+                      :class="{ 'copy-example--done': copied === `response:${r.status}:${media.type}` }"
+                      type="button"
+                      @click="copy(exampleText(media), `response:${r.status}:${media.type}`)"
+                    >
+                      {{
+                        copied === `response:${r.status}:${media.type}`
+                          ? t('output.copied')
+                          : t('docs.copyExample')
+                      }}
+                    </button>
+                    <pre>{{ exampleText(media) }}</pre>
+                  </div>
+                </details>
               </div>
               <p v-if="!r.unresolvedRef && !r.media.length" class="muted">{{ t('docs.noContent') }}</p>
             </div>
@@ -606,11 +695,27 @@ async function copy(text: string, key: 'path' | 'body') {
   padding: 12px 16px 10px;
   border-bottom: 1px solid var(--border);
 }
+.op-title {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
 .head-line {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
+}
+.server-url {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font: 12px/1.5 ui-monospace, Consolas, monospace;
 }
 /* Путь крупнее текста: {фигурные скобки} и слеши читаются только моноширинным */
 .path {
@@ -672,12 +777,41 @@ async function copy(text: string, key: 'path' | 'body') {
   min-width: 0;
   margin-top: 6px;
 }
-.summary {
+.op-id {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.op-id code {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--text);
+  font: 12px/1.5 ui-monospace, Consolas, monospace;
+}
+.op-id .path-copy {
+  width: 18px;
+  height: 18px;
+}
+/* Главное действие обзора: видно сразу, без перехода в отдельную вкладку */
+.try-btn {
+  flex: none;
+  margin-left: auto;
+  padding: 5px 14px;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-family: inherit;
   font-size: 12px;
-  color: var(--muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+.try-btn:hover {
+  opacity: 0.9;
 }
 .badge-deprecated {
   flex: none;
@@ -877,13 +1011,142 @@ async function copy(text: string, key: 'path' | 'body') {
 }
 .response {
   margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
 }
-.response .status {
-  font-weight: 600;
+.response-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.status-pill {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: 600 11px/1.6 ui-monospace, Consolas, monospace;
+}
+.status-pill--ok {
+  border-color: var(--success);
+  color: var(--success);
+}
+.status-pill--redirect {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.status-pill--client {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+.status-pill--server {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.status-pill--other {
+  color: var(--muted);
+}
+.response-head .response-text {
+  margin: 0;
 }
 .response-text {
   margin: 2px 0;
   font-size: 12px;
+  word-break: break-word;
+}
+.response .content-type {
+  margin-top: 8px;
+}
+.response .content-type + .content-type {
+  margin-top: 10px;
+}
+.example {
+  flex: 1 0 100%;
+  min-width: 0;
+  margin-top: 6px;
+  font-size: 12px;
+}
+/* Тумблер примера — заметная кнопка-пилюля, а не серая подпись: пример легко пропустить */
+.example summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  padding: 4px 11px 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--hover);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.example summary::-webkit-details-marker {
+  display: none;
+}
+.example summary::before {
+  content: '▸';
+  color: var(--accent);
+  font-size: 10px;
+  line-height: 1;
+}
+.example[open] summary::before {
+  content: '▾';
+}
+.example summary:hover,
+.example[open] summary {
+  border-color: var(--accent);
+}
+.example[open] summary {
+  background: var(--selected);
+}
+.example-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.copy-example {
+  padding: 4px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.copy-example:hover {
+  background: var(--selected);
+}
+.copy-example--done {
+  border-color: var(--success);
+  color: var(--success);
+}
+.example pre {
+  width: 100%;
+  margin: 0;
+  padding: 8px;
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
   word-break: break-word;
 }
 .muted,

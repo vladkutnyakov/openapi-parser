@@ -129,6 +129,70 @@ describe('describeSchemaNode', () => {
     expect(describeSchemaNode({ $ref: '#/components/schemas/Count' }, spec).issue).toBe('unresolved');
     expect(describeSchemaNode({ $ref: '#/components/schemas/UserDto' }, spec).issue).toBeUndefined();
   });
+
+  it('ограничения схемы, default, example и readOnly попадают в узел', () => {
+    const node = describeSchemaNode(
+      {
+        type: 'number',
+        minimum: 0,
+        maximum: 100,
+        multipleOf: 5,
+        minLength: 1,
+        maxLength: 5,
+        pattern: '^x$',
+        minItems: 1,
+        maxItems: 3,
+        uniqueItems: true,
+        default: 1,
+        example: 42,
+        readOnly: true,
+      },
+      spec,
+    );
+
+    expect(node.constraints).toEqual([
+      { kind: 'minimum', value: 0 },
+      { kind: 'maximum', value: 100 },
+      { kind: 'multipleOf', value: 5 },
+      { kind: 'minLength', value: 1 },
+      { kind: 'maxLength', value: 5 },
+      { kind: 'minItems', value: 1 },
+      { kind: 'maxItems', value: 3 },
+      { kind: 'pattern', value: '^x$' },
+      { kind: 'uniqueItems' },
+    ]);
+    expect(node.default).toBe(1);
+    expect(node.example).toBe(42);
+    expect(node.readOnly).toBe(true);
+  });
+
+  it('exclusiveMinimum/Maximum в 3.0 и 3.1 дают одну границу без дубля minimum/maximum', () => {
+    expect(describeSchemaNode({ minimum: 0, exclusiveMinimum: true }, spec).constraints).toEqual([
+      { kind: 'exclusiveMinimum', value: 0 },
+    ]);
+    expect(describeSchemaNode({ exclusiveMinimum: 0 }, spec).constraints).toEqual([
+      { kind: 'exclusiveMinimum', value: 0 },
+    ]);
+    expect(describeSchemaNode({ maximum: 10, exclusiveMaximum: true }, spec).constraints).toEqual([
+      { kind: 'exclusiveMaximum', value: 10 },
+    ]);
+    expect(describeSchemaNode({ exclusiveMaximum: 10 }, spec).constraints).toEqual([
+      { kind: 'exclusiveMaximum', value: 10 },
+    ]);
+  });
+
+  it('ограничения и пример берутся из разрешённой цели $ref, examples[0] тоже работает', () => {
+    const metaSpec = {
+      openapi: '3.0.3',
+      components: {
+        schemas: { Code: { type: 'string', pattern: '^[A-Z]+$', examples: ['ABC'] } },
+      },
+    } as OpenApiSpec;
+
+    const node = describeSchemaNode({ $ref: '#/components/schemas/Code' }, metaSpec);
+    expect(node.constraints).toEqual([{ kind: 'pattern', value: '^[A-Z]+$' }]);
+    expect(node.example).toBe('ABC');
+  });
 });
 
 describe('resolveDocumentedObject', () => {

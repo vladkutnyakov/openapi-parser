@@ -316,6 +316,12 @@ Middleware вешается на **два** хука: `configureServer` (dev) и
 
 CLI — `apps/cli/src/cli.ts`: `openapi-parser check <spec> <types.ts> [--hooks <file.js>]`. Спека грузится через `loadSpecFromSource` (`./node`), `--hooks` компилируется `compileHooks` — тот же формат, что выгружает редактор пресетов. Код выхода `0` — все типы совпали, `1` — есть отличия/ошибка, `2` — неверные аргументы. Печать только английская: у CLI нет словаря `ui`.
 
+### Обзор эндпоинта
+
+`OperationView.vue`, режим `overview`. Шапка: `summary` заголовком, method + `servers[0]` + путь, `operationId` с копированием и кнопка «Попробовать» (переключает на вкладку `request`; рисуется только если хост умеет отправлять запросы).
+
+Дерево схемы (`SchemaTree.vue`) показывает ограничения и примеры полей: `describeSchemaNode` в `schema-doc.ts` отдаёт `constraints`, `default`, `example`, `readOnly` (поля схемы — в `openapi-types.ts`), подписи чипов — в словаре `docs.constraint*`. Ответы рисуются карточками с цветом статуса (2xx/3xx/4xx/5xx) и сворачиваемым примером (`mediaExampleValue`: media `example/examples`, иначе черновик по схеме) с кнопкой копирования.
+
 ### Try it (выполнение запроса)
 
 Экран — `OperationView.vue`, режим `request`. Начальные значения формы:

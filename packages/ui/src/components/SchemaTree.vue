@@ -33,6 +33,7 @@ const rowLabel = computed(() => {
 });
 
 const required = computed(() => props.node?.required === true);
+const isService = computed(() => props.node !== undefined && props.node.kind !== 'property');
 
 // t() читает locale.value, поэтому только в computed: константа на этапе setup
 // осталась бы на языке первого рендера.
@@ -40,6 +41,62 @@ const issueText = computed(() => {
   const issue = doc.value.issue;
   if (!issue) return '';
   return issue === 'recursive' ? t('docs.schemaRecursive') : t('docs.schemaUnresolved');
+});
+
+function formatValue(value: unknown): string {
+  const text = typeof value === 'string' ? value : (JSON.stringify(value) ?? String(value));
+  return text.length > 48 ? `${text.slice(0, 47)}…` : text;
+}
+
+/** Компактные чипы под полем: ограничения, readOnly, default и пример из спеки. */
+const chips = computed(() => {
+  const out: string[] = [];
+  for (const c of doc.value.constraints ?? []) {
+    const value = 'value' in c ? String(c.value) : '';
+    switch (c.kind) {
+      case 'minimum':
+        out.push(t('docs.constraintMin', { value }));
+        break;
+      case 'maximum':
+        out.push(t('docs.constraintMax', { value }));
+        break;
+      case 'exclusiveMinimum':
+        out.push(t('docs.constraintExclusiveMin', { value }));
+        break;
+      case 'exclusiveMaximum':
+        out.push(t('docs.constraintExclusiveMax', { value }));
+        break;
+      case 'multipleOf':
+        out.push(t('docs.constraintMultipleOf', { value }));
+        break;
+      case 'minLength':
+        out.push(t('docs.constraintMinLength', { value }));
+        break;
+      case 'maxLength':
+        out.push(t('docs.constraintMaxLength', { value }));
+        break;
+      case 'pattern':
+        out.push(t('docs.constraintPattern', { value }));
+        break;
+      case 'minItems':
+        out.push(t('docs.constraintMinItems', { value }));
+        break;
+      case 'maxItems':
+        out.push(t('docs.constraintMaxItems', { value }));
+        break;
+      case 'uniqueItems':
+        out.push(t('docs.constraintUnique'));
+        break;
+    }
+  }
+  if (doc.value.readOnly) out.push(t('docs.readOnly'));
+  if (doc.value.default !== undefined) {
+    out.push(t('docs.defaultValue', { value: formatValue(doc.value.default) }));
+  }
+  if (doc.value.example !== undefined) {
+    out.push(t('docs.exampleValue', { value: formatValue(doc.value.example) }));
+  }
+  return out;
 });
 
 /** Префикс `property:` разводит имя поля и служебные ключи — они могут совпасть. */
@@ -51,26 +108,44 @@ function childKey(child: SchemaDocChild): string {
 </script>
 
 <template>
-  <div class="node">
+  <div class="node" :class="{ 'node--root': isRoot }">
     <div class="row-line">
-      <!-- Раскрывает только стрелка: имя, тип и описание остаются обычным текстом,
-           чтобы их можно было выделить и скопировать, не свернув поле -->
-      <button
-        v-if="doc.children.length"
-        class="caret"
-        type="button"
-        :aria-expanded="open"
-        :aria-label="t('docs.toggleSchemaNode')"
-        @click="open = !open"
-      >
-        {{ open ? '▾' : '▸' }}
-      </button>
-      <!-- Лист без интерактивного элемента: раскрывать нечего — пустая кнопка врала бы об этом -->
-      <span v-else class="caret-gap" aria-hidden="true"></span>
-      <span class="row">
-        <span v-if="isRoot" class="key muted">{{ t('docs.schema') }}</span>
+      <!-- Корень сворачивается такой же кнопкой, как пример: крупная цель клика и сразу
+           видно, что дерево можно свернуть. Листья и вложенные узлы остаются со стрелкой. -->
+      <template v-if="isRoot">
+        <button
+          v-if="doc.children.length"
+          class="schema-toggle"
+          :class="{ 'schema-toggle--open': open }"
+          type="button"
+          :aria-expanded="open"
+          :aria-label="t('docs.toggleSchemaNode')"
+          @click="open = !open"
+        >
+          {{ t('docs.schema') }}
+        </button>
+        <span v-else class="schema-toggle schema-toggle--static">{{ t('docs.schema') }}</span>
+      </template>
+      <template v-else>
+        <!-- Раскрывает только стрелка: имя, тип и описание остаются обычным текстом,
+             чтобы их можно было выделить и скопировать, не свернув поле -->
+        <button
+          v-if="doc.children.length"
+          class="caret"
+          type="button"
+          :aria-expanded="open"
+          :aria-label="t('docs.toggleSchemaNode')"
+          @click="open = !open"
+        >
+          {{ open ? '▾' : '▸' }}
+        </button>
+        <!-- Лист без интерактивного элемента: раскрывать нечего — пустая кнопка врала бы об этом -->
+        <span v-else class="caret-gap" aria-hidden="true"></span>
+      </template>
+      <!-- Имя корневой схемы прячем внутрь: снаружи только кнопка «Схема», а у листа — имя -->
+      <span v-if="!isRoot || !doc.children.length" class="row">
         <!-- Звёздочка вместо слова: в плотном дереве слово съедало строку -->
-        <span v-else class="key">
+        <span v-if="!isRoot" class="key" :class="{ 'key--service': isService }">
           {{ rowLabel }}<span
             v-if="required"
             class="required"
@@ -84,9 +159,16 @@ function childKey(child: SchemaDocChild): string {
       </span>
     </div>
     <span v-if="doc.description" class="desc">{{ doc.description }}</span>
+    <div v-if="chips.length" class="chips">
+      <span v-for="(chip, index) in chips" :key="index" class="chip">{{ chip }}</span>
+    </div>
 
     <!-- Дети монтируются только пока раскрыто: у закрытого узла их не обходит никто -->
     <ul v-if="doc.children.length && open" class="children">
+      <li v-if="isRoot" class="root-label">
+        <code class="type">{{ doc.label }}</code>
+        <span v-if="issueText" class="issue">{{ issueText }}</span>
+      </li>
       <li v-for="child in doc.children" :key="childKey(child)">
         <SchemaTree
           :schema="child.schema"
@@ -102,9 +184,8 @@ function childKey(child: SchemaDocChild): string {
 <style scoped>
 .node {
   min-width: 0;
-  font-size: 12px;
-  /* плотное дерево читается хуже: межстрочный интервал и отбивка строк вместо 16px */
-  line-height: 1.6;
+  font-size: 12.5px;
+  line-height: 1.55;
   /* длинные имена DTO из спеки должны переноситься, а не растягивать панель вбок */
   overflow-wrap: anywhere;
 }
@@ -113,27 +194,32 @@ function childKey(child: SchemaDocChild): string {
   align-items: baseline;
   gap: 4px;
   min-width: 0;
-  padding: 3px 0;
+  padding: 4px 0;
 }
 .caret,
 .caret-gap {
   flex: none;
-  width: 14px;
+  width: 16px;
+  height: 16px;
 }
 .caret {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0;
   border: 0;
+  border-radius: 3px;
   background: transparent;
   color: var(--muted);
-  font-size: 10px;
-  line-height: 16px;
+  font-size: 11px;
+  line-height: 1;
   cursor: pointer;
 }
 .caret:hover {
+  background: var(--hover);
   color: var(--text);
 }
 .caret:focus-visible {
-  border-radius: 3px;
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -149,13 +235,85 @@ function childKey(child: SchemaDocChild): string {
 .type {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
-.type {
+.key {
+  color: var(--text);
+  font-weight: 600;
+}
+.key--service {
   color: var(--muted);
+  font-style: italic;
+  font-weight: 500;
+}
+.type {
+  color: var(--accent);
+  font-weight: 500;
+}
+.node--root > .row-line {
+  align-items: center;
+}
+.node--root > .row-line .type {
+  color: var(--text);
+  font-weight: 600;
+}
+.root-label {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 2px;
+}
+.root-label .type {
+  color: var(--text);
+  font-weight: 600;
+}
+/* Та же форма, что у пилюли «Пример» в обзоре: корень дерева сворачивается ею */
+.schema-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  flex: none;
+  padding: 4px 11px 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--hover);
+  color: var(--text);
+  /* у button свой UA-шрифт — без inherit пилюля схемы была бы другим шрифтом, чем «Пример» */
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+  user-select: none;
+}
+.schema-toggle::before {
+  content: '▸';
+  color: var(--accent);
+  font-size: 10px;
+  line-height: 1;
+}
+.schema-toggle--open::before {
+  content: '▾';
+}
+.schema-toggle:hover,
+.schema-toggle--open {
+  border-color: var(--accent);
+}
+.schema-toggle--open {
+  background: var(--selected);
+}
+.schema-toggle--static {
+  padding: 4px 11px;
+  cursor: default;
+}
+.schema-toggle--static::before {
+  display: none;
 }
 .required {
-  margin-left: 2px;
+  margin-left: 3px;
   color: var(--danger);
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 700;
 }
 .issue {
   color: var(--warning);
@@ -163,15 +321,35 @@ function childKey(child: SchemaDocChild): string {
 }
 .desc {
   display: block;
-  margin: 0 0 4px;
-  padding-left: 18px;
+  margin: 0 0 5px;
+  padding-left: 20px;
   color: var(--muted);
+  font-size: 12px;
   line-height: 1.5;
 }
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0 0 6px;
+  padding-left: 20px;
+}
+.chip {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--text);
+  font: 10.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
 .children {
-  margin: 2px 0 4px;
-  padding-left: 14px;
+  margin: 3px 0 6px 7px;
+  padding-left: 10px;
   border-left: 1px solid var(--border);
   list-style: none;
+}
+.children > li + li {
+  margin-top: 1px;
 }
 </style>
