@@ -53,6 +53,17 @@ function clearDrag() {
   dropSlot.value = null;
 }
 
+// Колесо мыши над полосой вкладок скроллит её горизонтально без Shift —
+// как список вкладок в редакторах. Вертикальная прокрутка страницы при этом не нужна.
+function onWheel(event: WheelEvent) {
+  const box = scroller.value;
+  if (!box || box.scrollWidth <= box.clientWidth) return;
+  const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+  if (!delta) return;
+  event.preventDefault();
+  box.scrollLeft += delta;
+}
+
 function onDrop(event: DragEvent) {
   event.preventDefault();
   const from = dragIndex.value;
@@ -92,6 +103,7 @@ watch(
     @dragover="onDragOver"
     @dragleave="onDragLeave"
     @drop="onDrop"
+    @wheel="onWheel"
   >
     <div
       v-for="(tab, index) in tabs"
@@ -142,7 +154,12 @@ watch(
   overflow-y: hidden;
   border-bottom: 1px solid var(--border);
   background: var(--panel);
-  scrollbar-width: thin;
+  /* полоса вкладок прокручивается колесом/жестом, ползунок не показываем */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 .tab {
   position: relative;
