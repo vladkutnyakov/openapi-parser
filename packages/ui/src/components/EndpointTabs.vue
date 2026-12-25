@@ -276,11 +276,12 @@ watch(
 .tabs {
   position: relative;
   display: flex;
+  /* в колонке .main-head полоса занимает всю ширину и именно она скроллится */
   flex: none;
+  width: 100%;
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  border-bottom: 1px solid var(--border);
   background: var(--panel);
   /* полоса вкладок прокручивается колесом/жестом, ползунок не показываем */
   scrollbar-width: none;

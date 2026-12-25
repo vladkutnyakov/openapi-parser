@@ -7,6 +7,7 @@ import TypeOutput from './components/TypeOutput.vue';
 import OperationView from './components/OperationView.vue';
 import HooksEditor from './components/HooksEditor.vue';
 import SpecDiffView from './components/SpecDiffView.vue';
+import SchemaPanel from './components/SchemaPanel.vue';
 import { useSpec } from './composables/useSpec';
 import { useUrlState } from './composables/useUrlState';
 import { useHooks } from './composables/useHooks';
@@ -151,6 +152,15 @@ const { hooks } = useHooks();
 const { open: hooksEditorOpen } = useHooksEditor();
 
 const diffOpen = ref(false);
+
+const SCHEMA_PANEL_KEY = 'openapi-parser:schema-panel-open';
+const schemaPanelOpen = ref(hostStorage.get(SCHEMA_PANEL_KEY) !== '0');
+const hasSchemas = computed(() => Object.keys(spec.value?.components?.schemas ?? {}).length > 0);
+
+function setSchemaPanel(open: boolean) {
+  schemaPanelOpen.value = open;
+  hostStorage.set(SCHEMA_PANEL_KEY, open ? '1' : '0');
+}
 
 const blocks = computed<GeneratedBlock[]>(() => {
   if (!spec.value || !selected.value) return [];
@@ -323,17 +333,39 @@ const columns = computed(() => `${columnWidth.value}px ${props.docs ? 'minmax(0,
         @pointerdown.prevent="startResize"
       />
       <div class="main">
-        <EndpointTabs
-          :tabs="tabEntries"
-          :active-id="selectedId"
-          :pinned-ids="pinned"
-          @select="selectEndpoint"
-          @close="closeTab"
-          @reorder="reorderTabs"
-          @action="onTabAction"
-        />
-        <OperationView v-if="docs" :spec="spec" :entry="selected" :blocks="blocks" :session-source="sessionSource" />
-        <TypeOutput v-else :blocks="blocks" />
+        <!-- Вкладки эндпоинтов; панель схем — спековая, поэтому её кнопка вынесена в отдельную строку с линией и отступом -->
+        <div v-if="hasSchemas || tabEntries.length" class="main-head">
+          <EndpointTabs
+            :tabs="tabEntries"
+            :active-id="selectedId"
+            :pinned-ids="pinned"
+            @select="selectEndpoint"
+            @close="closeTab"
+            @reorder="reorderTabs"
+            @action="onTabAction"
+          />
+          <div
+            v-if="hasSchemas"
+            class="schemas-bar"
+            :class="{ 'schemas-bar--separated': tabEntries.length }"
+          >
+            <button
+              class="schemas-toggle"
+              :class="{ 'schemas-toggle--active': schemaPanelOpen }"
+              type="button"
+              :aria-pressed="schemaPanelOpen"
+              :title="t('docs.schemas')"
+              @click="setSchemaPanel(!schemaPanelOpen)"
+            >
+              {{ t('docs.schemas') }}
+            </button>
+          </div>
+        </div>
+        <div class="workspace">
+          <OperationView v-if="docs" :spec="spec" :entry="selected" :blocks="blocks" :session-source="sessionSource" />
+          <TypeOutput v-else :blocks="blocks" />
+          <SchemaPanel v-if="schemaPanelOpen && hasSchemas && spec" :spec="spec" @close="setSchemaPanel(false)" />
+        </div>
       </div>
     </div>
     <HooksEditor v-if="hooksEditorOpen" :spec="spec" :entry="selected" @close="hooksEditorOpen = false" />
@@ -520,13 +552,57 @@ body {
   min-height: 0;
   overflow: hidden;
 }
-.main > :last-child {
+.main-head {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+/* Кнопка панели схем — отдельной строкой под вкладками, с горизонтальной линией и отступом */
+.schemas-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 8px;
+}
+.schemas-bar--separated {
+  border-top: 1px solid var(--border);
+}
+.schemas-toggle {
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.schemas-toggle:hover,
+.schemas-toggle--active {
+  border-color: var(--accent);
+}
+.schemas-toggle--active {
+  background: var(--selected);
+}
+.workspace {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.workspace > :first-child {
   flex: 1;
   min-width: 0;
   min-height: 0;
 }
 /* OperationView задаёт height: 100% для одиночной колонки — во flex-строке с вкладками мешает */
-.main > .operation {
+.workspace > .operation {
   height: auto;
 }
 /*
