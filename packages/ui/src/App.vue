@@ -5,6 +5,7 @@ import EndpointList from './components/EndpointList.vue';
 import TypeOutput from './components/TypeOutput.vue';
 import OperationView from './components/OperationView.vue';
 import HooksEditor from './components/HooksEditor.vue';
+import SpecDiffView from './components/SpecDiffView.vue';
 import { useSpec } from './composables/useSpec';
 import { useUrlState } from './composables/useUrlState';
 import { useHooks } from './composables/useHooks';
@@ -50,6 +51,8 @@ const { hooks } = useHooks();
 // открытость редактора правил лежит в composable: о ней знает и TypeOutput — он не
 // должен перехватывать Ctrl+F, пока модалка поверх всего
 const { open: hooksEditorOpen } = useHooksEditor();
+
+const diffOpen = ref(false);
 
 const blocks = computed<GeneratedBlock[]>(() => {
   if (!spec.value || !selected.value) return [];
@@ -153,8 +156,16 @@ const columns = computed(() => `${columnWidth.value}px ${props.docs ? 'minmax(0,
       @rename-recent="renameRecent"
       @submit-cookie="saveCookieAndRetry"
       @open-rules="hooksEditorOpen = true"
+      @open-diff="diffOpen = true"
     />
-    <div class="content" :style="{ gridTemplateColumns: columns }">
+    <SpecDiffView
+      v-if="diffOpen"
+      :source="source"
+      :recent="recent"
+      :hooks="hooks"
+      @close="diffOpen = false"
+    />
+    <div v-else class="content" :style="{ gridTemplateColumns: columns }">
       <!--
         Свёрнутый список — полоса с кнопкой, а не нулевая колонка: вернуть его надо
         и тогда, когда эндпоинт не выбран и шапки вывода с кнопками нет вовсе.

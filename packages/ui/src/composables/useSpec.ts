@@ -33,7 +33,8 @@ export type AuthPrompt = { loginUrl: string; origin: string; source: string };
  */
 const translate = t as (key: MessageKey, params?: Record<string, string | number>) => string;
 
-function messageOf(payload: SpecErrorPayload): string {
+/** Код ошибки → текст. Экспортируется и для экрана сравнения версий спеки. */
+export function specErrorMessage(payload: SpecErrorPayload): string {
   return translate(`error.${payload.code}` as MessageKey, payload.params);
 }
 
@@ -46,7 +47,7 @@ export function useSpec() {
   // Храним код, а не готовую строку: иначе ошибка, уже показанная на экране,
   // осталась бы на старом языке после переключения — половина экрана по-русски.
   const errorPayload = ref<SpecErrorPayload | null>(null);
-  const error = computed(() => (errorPayload.value ? messageOf(errorPayload.value) : ''));
+  const error = computed(() => (errorPayload.value ? specErrorMessage(errorPayload.value) : ''));
   const authPrompt = ref<AuthPrompt | null>(null);
   const recent = ref<RecentSource[]>(parseRecentSources(hostStorage.get(RECENT_KEY)));
 

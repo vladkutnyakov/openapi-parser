@@ -100,6 +100,22 @@ export const en: Messages = {
   'diff.typeMismatch': (p) => `spec: ${p.expected} · yours: ${p.actual}`,
   'diff.optionalityMismatch': (p) => `${p.expected} in the spec, ${p.actual} in yours`,
 
+  // ---------------------------------------------------------------- сравнение версий спеки
+  'specdiff.open': 'Compare two spec versions',
+  'specdiff.title': 'Spec version comparison',
+  'specdiff.old': 'Before (A)',
+  'specdiff.new': 'After (B)',
+  'specdiff.compare': 'Compare',
+  'specdiff.comparing': 'Comparing…',
+  'specdiff.close': 'Close',
+  'specdiff.required': 'Enter both spec versions',
+  'specdiff.hintEmpty': 'Enter two spec versions and click Compare',
+  'specdiff.noChanges': 'No type changes',
+  'specdiff.added': 'Added',
+  'specdiff.removed': 'Removed',
+  'specdiff.changed': 'Changed',
+  'specdiff.unchanged': 'Unchanged',
+
   // ---------------------------------------------------------------- редактор правил
   'hooks.duplicate': 'Duplicate',
   'hooks.duplicateTitle': 'Duplicate the preset',

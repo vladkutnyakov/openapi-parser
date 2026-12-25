@@ -24,6 +24,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   load: [];
   openRules: [];
+  openDiff: [];
   submitCookie: [cookie: string];
   pickRecent: [source: string];
   forgetRecent: [source: string];
@@ -292,6 +293,14 @@ function highlight(text: string): { text: string; match: boolean }[] {
           <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
           <path d="M21 3v5h-5" />
         </svg>
+      </button>
+      <button
+        class="theme-btn"
+        :title="t('specdiff.open')"
+        :aria-label="t('specdiff.open')"
+        @click="emit('openDiff')"
+      >
+        ⇄
       </button>
       <button class="theme-btn" :title="t('rules.open')" @click="emit('openRules')">⚙</button>
       <!--

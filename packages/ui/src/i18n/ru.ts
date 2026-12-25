@@ -118,6 +118,22 @@ export const ru = {
   'diff.optionalityMismatch': (p: { expected: string; actual: string }) =>
     `в спеке ${p.expected}, у вас ${p.actual}`,
 
+  // ---------------------------------------------------------------- сравнение версий спеки
+  'specdiff.open': 'Сравнить две версии спеки',
+  'specdiff.title': 'Сравнение версий спеки',
+  'specdiff.old': 'Было (A)',
+  'specdiff.new': 'Стало (B)',
+  'specdiff.compare': 'Сравнить',
+  'specdiff.comparing': 'Сравниваем…',
+  'specdiff.close': 'Закрыть',
+  'specdiff.required': 'Укажите обе версии спеки',
+  'specdiff.hintEmpty': 'Укажите две версии спеки и нажмите «Сравнить»',
+  'specdiff.noChanges': 'Изменений типов нет',
+  'specdiff.added': 'Добавлено',
+  'specdiff.removed': 'Удалено',
+  'specdiff.changed': 'Изменено',
+  'specdiff.unchanged': 'Без изменений',
+
   // ---------------------------------------------------------------- редактор правил
   'hooks.duplicate': 'Дублировать',
   'hooks.duplicateTitle': 'Дублировать пресет',
