@@ -321,9 +321,9 @@ CLI — `apps/cli/src/cli.ts`: `openapi-parser check <spec> <types.ts> [--hooks 
 
 ### Обзор эндпоинта
 
-`OperationView.vue`, режим `overview`. Шапка: `summary` заголовком, method + `servers[0]` + путь, `operationId` с копированием и кнопка «Попробовать» (переключает на вкладку `request`; рисуется только если хост умеет отправлять запросы).
+`OperationView.vue`, режим `overview`. Шапка: тег операции капсом, `summary` заголовком, плашка `endpoint-bar` с method + `servers[0]` + путём + копированием + кнопкой «Попробовать» (переключает на вкладку `request`; рисуется только если хост умеет отправлять запросы), ниже `operationId` с копированием. Подписи секций — мелким капсом и приглушённо (`.docs-section h3`), у тела запроса рядом `· обязательный`.
 
-Дерево схемы (`SchemaTree.vue`) показывает ограничения и примеры полей: `describeSchemaNode` в `schema-doc.ts` отдаёт `constraints`, `default`, `example`, `readOnly` (поля схемы — в `openapi-types.ts`), подписи чипов — в словаре `docs.constraint*`. Ответы рисуются карточками с цветом статуса (2xx/3xx/4xx/5xx) и сворачиваемым примером (`mediaExampleValue`: media `example/examples`, иначе черновик по схеме) с кнопкой копирования.
+Дерево схемы (`SchemaTree.vue`) показывает ограничения и примеры полей: `describeSchemaNode` в `schema-doc.ts` отдаёт `constraints`, `default`, `example`, `readOnly` (поля схемы — в `openapi-types.ts`), подписи чипов — в словаре `docs.constraint*`. Поля идут двухколоночными строками (слева имя + `required` + описание, справа тип + чипы) с разделителями между соседями; в `rootless`-режиме панели схем узкая ширина — поля складываются в одну колонку. Ответы рисуются карточками с цветом статуса (2xx/3xx/4xx/5xx) и сворачиваемым примером (`mediaExampleValue`: media `example/examples`, иначе черновик по схеме) с кнопкой копирования.
 
 Параметры сгруппированы по `in` (path, query, header, cookie) в отдельные секции со своими таблицами «Имя / Тип / описание» — колонки «Где» нет; блок рисуется только для непустых локаций.
 

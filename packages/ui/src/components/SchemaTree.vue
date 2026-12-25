@@ -111,11 +111,23 @@ function childKey(child: SchemaDocChild): string {
 </script>
 
 <template>
-  <div class="node" :class="{ 'node--root': isRoot, 'node--rootless': rootless }">
-    <div v-if="!rootless" class="row-line">
-      <!-- Корень сворачивается такой же кнопкой, как пример: крупная цель клика и сразу
-           видно, что дерево можно свернуть. Листья и вложенные узлы остаются со стрелкой. -->
-      <template v-if="isRoot">
+  <div class="node" :class="{ 'node--root': isRoot, 'node--rootless': rootless, 'node--field': !isRoot }">
+    <!-- Встроенный в панель корень: без своей шапки, сразу поля -->
+    <template v-if="rootless">
+      <span v-if="doc.description" class="desc">{{ doc.description }}</span>
+      <div v-if="chips.length" class="chips">
+        <span v-for="(chip, index) in chips" :key="index" class="chip">{{ chip }}</span>
+      </div>
+      <ul v-if="doc.children.length" class="children">
+        <li v-for="child in doc.children" :key="childKey(child)">
+          <SchemaTree :schema="child.schema" :spec="spec" :ancestors="doc.ancestors" :node="child" />
+        </li>
+      </ul>
+    </template>
+
+    <!-- Корень: пилюля «Схема»; имя схемы прячем внутрь раскрытого дерева -->
+    <template v-else-if="isRoot">
+      <div class="row-line">
         <button
           v-if="doc.children.length"
           class="schema-toggle"
@@ -127,60 +139,64 @@ function childKey(child: SchemaDocChild): string {
         >
           {{ t('docs.schema') }}
         </button>
-        <span v-else class="schema-toggle schema-toggle--static">{{ t('docs.schema') }}</span>
-      </template>
-      <template v-else>
-        <!-- Раскрывает только стрелка: имя, тип и описание остаются обычным текстом,
-             чтобы их можно было выделить и скопировать, не свернув поле -->
-        <button
-          v-if="doc.children.length"
-          class="caret"
-          type="button"
-          :aria-expanded="open"
-          :aria-label="t('docs.toggleSchemaNode')"
-          @click="open = !open"
-        >
-          {{ open ? '▾' : '▸' }}
-        </button>
-        <!-- Лист без интерактивного элемента: раскрывать нечего — пустая кнопка врала бы об этом -->
-        <span v-else class="caret-gap" aria-hidden="true"></span>
-      </template>
-      <!-- Имя корневой схемы прячем внутрь: снаружи только кнопка «Схема», а у листа — имя -->
-      <span v-if="!isRoot || !doc.children.length" class="row">
-        <!-- Звёздочка вместо слова: в плотном дереве слово съедало строку -->
-        <span v-if="!isRoot" class="key" :class="{ 'key--service': isService }">
-          {{ rowLabel }}<span
-            v-if="required"
-            class="required"
-            role="img"
-            :aria-label="t('docs.required')"
-            :title="t('docs.required')"
-          >*</span>
-        </span>
-        <code class="type">{{ doc.label }}</code>
-        <span v-if="issueText" class="issue">{{ issueText }}</span>
-      </span>
-    </div>
-    <span v-if="doc.description" class="desc">{{ doc.description }}</span>
-    <div v-if="chips.length" class="chips">
-      <span v-for="(chip, index) in chips" :key="index" class="chip">{{ chip }}</span>
-    </div>
+        <template v-else>
+          <span class="schema-toggle schema-toggle--static">{{ t('docs.schema') }}</span>
+          <span class="row">
+            <code class="type">{{ doc.label }}</code>
+            <span v-if="issueText" class="issue">{{ issueText }}</span>
+          </span>
+        </template>
+      </div>
+      <span v-if="doc.description" class="desc">{{ doc.description }}</span>
+      <div v-if="chips.length" class="chips">
+        <span v-for="(chip, index) in chips" :key="index" class="chip">{{ chip }}</span>
+      </div>
+      <ul v-if="doc.children.length && open" class="children">
+        <li class="root-label">
+          <code class="type">{{ doc.label }}</code>
+          <span v-if="issueText" class="issue">{{ issueText }}</span>
+        </li>
+        <li v-for="child in doc.children" :key="childKey(child)">
+          <SchemaTree :schema="child.schema" :spec="spec" :ancestors="doc.ancestors" :node="child" />
+        </li>
+      </ul>
+    </template>
 
-    <!-- Дети монтируются только пока раскрыто: у закрытого узла их не обходит никто -->
-    <ul v-if="doc.children.length && (open || rootless)" class="children">
-      <li v-if="isRoot && !rootless" class="root-label">
-        <code class="type">{{ doc.label }}</code>
-        <span v-if="issueText" class="issue">{{ issueText }}</span>
-      </li>
-      <li v-for="child in doc.children" :key="childKey(child)">
-        <SchemaTree
-          :schema="child.schema"
-          :spec="spec"
-          :ancestors="doc.ancestors"
-          :node="child"
-        />
-      </li>
-    </ul>
+    <!-- Поле: слева имя + required + описание, справа тип + ограничения -->
+    <template v-else>
+      <div class="field-row">
+        <div class="field-left">
+          <div class="field-name">
+            <button
+              v-if="doc.children.length"
+              class="caret"
+              type="button"
+              :aria-expanded="open"
+              :aria-label="t('docs.toggleSchemaNode')"
+              @click="open = !open"
+            >
+              {{ open ? '▾' : '▸' }}
+            </button>
+            <span v-else class="caret-gap" aria-hidden="true"></span>
+            <span class="key" :class="{ 'key--service': isService }">{{ rowLabel }}</span>
+            <span v-if="required" class="req">{{ t('docs.required') }}</span>
+          </div>
+          <span v-if="doc.description" class="desc">{{ doc.description }}</span>
+        </div>
+        <div class="field-right">
+          <code class="type">{{ doc.label }}</code>
+          <span v-if="issueText" class="issue">{{ issueText }}</span>
+          <div v-if="chips.length" class="chips">
+            <span v-for="(chip, index) in chips" :key="index" class="chip">{{ chip }}</span>
+          </div>
+        </div>
+      </div>
+      <ul v-if="doc.children.length && open" class="children">
+        <li v-for="child in doc.children" :key="childKey(child)">
+          <SchemaTree :schema="child.schema" :spec="spec" :ancestors="doc.ancestors" :node="child" />
+        </li>
+      </ul>
+    </template>
   </div>
 </template>
 
@@ -258,6 +274,8 @@ function childKey(child: SchemaDocChild): string {
   color: var(--text);
   font-weight: 600;
 }
+.node--root > .desc,
+.node--root > .chips,
 .node--rootless > .desc,
 .node--rootless > .chips {
   padding-left: 0;
@@ -266,6 +284,48 @@ function childKey(child: SchemaDocChild): string {
   margin-left: 0;
   padding-left: 6px;
   border-left: 0;
+}
+/* В узкой панели схем две колонки не помещаются — поля идут столбиком */
+.node--rootless .field-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+.node--rootless .field-right {
+  margin-top: 2px;
+}
+.node--rootless .chip {
+  max-width: 100%;
+}
+/* Строка поля как в Kurlo: имя + описание слева, тип + ограничения справа */
+.field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 2px 12px;
+  align-items: start;
+  padding: 5px 0;
+}
+.field-left,
+.field-right {
+  min-width: 0;
+}
+.field-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.field-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.field-left .desc {
+  margin: 3px 0 0;
+}
+.field-right .chips {
+  margin: 0;
+  padding-left: 0;
 }
 .root-label {
   display: flex;
@@ -321,11 +381,12 @@ function childKey(child: SchemaDocChild): string {
 .schema-toggle--static::before {
   display: none;
 }
-.required {
-  margin-left: 3px;
+.req {
+  flex: none;
   color: var(--danger);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 .issue {
   color: var(--warning);
@@ -362,6 +423,6 @@ function childKey(child: SchemaDocChild): string {
   list-style: none;
 }
 .children > li + li {
-  margin-top: 1px;
+  border-top: 1px solid var(--border);
 }
 </style>

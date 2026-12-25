@@ -81,6 +81,7 @@ const parameterGroups = computed(() => {
 
 const responses = computed(() => Object.entries(props.entry?.operation.responses ?? {}));
 const serverUrl = computed(() => props.spec?.servers?.[0]?.url);
+const endpointUrl = computed(() => `${serverUrl.value ?? ''}${props.entry?.path ?? ''}`);
 
 const SCHEMA_PANEL_KEY = 'openapi-parser:schema-panel-open';
 const schemaPanelOpen = ref(hostStorage.get(SCHEMA_PANEL_KEY) !== '0');
@@ -375,11 +376,14 @@ async function copy(text: string, key: string) {
         от того, что сейчас показано. Путь копируется целиком, вместе с {параметрами}.
       -->
       <header class="head">
+        <div v-if="entry.tags.length" class="op-tag">{{ entry.tags[0] }}</div>
         <h2 v-if="entry.summary" class="op-title" :title="entry.summary">{{ entry.summary }}</h2>
-        <div class="head-line">
+        <div class="endpoint-bar">
           <span class="method-badge" :data-method="entry.method">{{ entry.method }}</span>
-          <span v-if="serverUrl" class="server-url" :title="serverUrl">{{ serverUrl }}</span>
-          <code class="path" :title="entry.path">{{ entry.path }}</code>
+          <span class="endpoint-url" :title="endpointUrl">
+            <span v-if="serverUrl" class="server-url">{{ serverUrl }}</span>
+            <code class="path">{{ entry.path }}</code>
+          </span>
           <button
             class="path-copy"
             type="button"
@@ -517,13 +521,8 @@ async function copy(text: string, key: string) {
           <section v-if="overviewContentTypes.length || bodyUnresolved" class="docs-section">
             <h3>
               {{ t('docs.requestBody')
-              }}<span
-                v-if="overviewRequestBody?.required"
-                class="required"
-                role="img"
-                :aria-label="t('docs.required')"
-                :title="t('docs.required')"
-                >*</span
+              }}<span v-if="overviewRequestBody?.required" class="section-meta">
+                · {{ t('docs.required') }}</span
               >
             </h3>
             <p v-if="bodyUnresolved" class="hint">
@@ -738,18 +737,39 @@ async function copy(text: string, key: string) {
   padding: 12px 16px 10px;
   border-bottom: 1px solid var(--border);
 }
+.op-tag {
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
 .op-title {
-  margin: 0 0 6px;
-  font-size: 17px;
+  margin: 0 0 8px;
+  font-size: 18px;
   font-weight: 600;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
-.head-line {
+/* Method + URL + действия — одной скруглённой плашкой, как в API reference Kurlo */
+.endpoint-bar {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  padding: 5px 6px 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.endpoint-url {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
 }
 .server-url {
   flex: 0 1 auto;
@@ -767,7 +787,7 @@ async function copy(text: string, key: string) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 600 14px/1.5 ui-monospace, Consolas, monospace;
+  font: 600 13px/1.5 ui-monospace, Consolas, monospace;
 }
 /* иконка рисуется currentColor, поэтому color обязателен — иначе чёрная в тёмной теме */
 .path-copy {
@@ -985,10 +1005,17 @@ async function copy(text: string, key: string) {
   overflow: auto;
   font-size: 12px;
 }
+/* Подписи секций — мелким капсом, как в API reference Kurlo: заметно, но не спорит с контентом */
 .docs-section h3 {
-  margin: 0 0 6px;
-  font-size: 13px;
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 10.5px;
   font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.section-meta {
+  font-weight: 500;
 }
 .table-wrap {
   overflow-x: auto;
