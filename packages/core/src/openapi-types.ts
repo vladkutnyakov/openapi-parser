@@ -89,6 +89,8 @@ export interface OpenApiSpec {
   info?: { title?: string; version?: string };
   /** Базовый URL для Try it; больше нигде не читается. */
   servers?: Array<{ url?: string; description?: string }>;
+  /** Корневые теги спеки: задают порядок секций в списке эндпоинтов. */
+  tags?: Array<{ name?: string; description?: string }>;
   paths?: Record<string, PathItem>;
   components?: {
     schemas?: Record<string, SchemaObject>;

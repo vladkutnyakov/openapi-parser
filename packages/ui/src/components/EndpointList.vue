@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { computeVirtualWindow, scrollTopForIndex, type EndpointEntry } from '@openapi-parser/core';
+import {
+  computeVirtualWindow,
+  endpointSectionTitle,
+  groupEndpointsBySection,
+  scrollTopForIndex,
+  type EndpointEntry,
+} from '@openapi-parser/core';
 import { t } from '../i18n';
 
 const props = defineProps<{
   endpoints: EndpointEntry[];
   selectedId: string;
   loading: boolean;
+  /** Теги из корня спеки: задают порядок секций */
+  tagOrder?: string[];
 }>();
 
 const emit = defineEmits<{ select: [entry: EndpointEntry]; collapse: [] }>();
@@ -30,6 +38,39 @@ const filtered = computed(() => {
   });
 });
 
+const collapsedSections = ref<Set<string>>(new Set());
+
+function toggleSection(title: string) {
+  const next = new Set(collapsedSections.value);
+  if (next.has(title)) next.delete(title);
+  else next.add(title);
+  collapsedSections.value = next;
+}
+
+type ListRow =
+  | { type: 'section'; key: string; title: string; count: number; collapsed: boolean }
+  | { type: 'item'; key: string; entry: EndpointEntry };
+
+const rows = computed<ListRow[]>(() => {
+  const sections = groupEndpointsBySection(filtered.value, props.tagOrder);
+  const out: ListRow[] = [];
+  for (const section of sections) {
+    const collapsed = collapsedSections.value.has(section.title);
+    out.push({
+      type: 'section',
+      key: `section:${section.title}`,
+      title: section.title,
+      count: section.endpoints.length,
+      collapsed,
+    });
+    if (collapsed) continue;
+    for (const entry of section.endpoints) {
+      out.push({ type: 'item', key: entry.id, entry });
+    }
+  }
+  return out;
+});
+
 const listRef = ref<HTMLElement | null>(null);
 
 // ------------------------------------------------------------- виртуализация
@@ -50,7 +91,7 @@ const windowRef = ref<HTMLElement | null>(null);
 
 const visibleWindow = computed(() =>
   computeVirtualWindow({
-    count: filtered.value.length,
+    count: rows.value.length,
     itemHeight: itemHeight.value,
     viewportHeight: viewportHeight.value,
     scrollTop: scrollTop.value,
@@ -58,12 +99,18 @@ const visibleWindow = computed(() =>
 );
 
 // Пока строка не измерена, окно пустое — и мерить было бы нечего: замкнутый круг.
-// Поэтому первым кадром рисуем одну строку, по ней снимаем высоту, и со следующего
-// кадра список уже виртуализирован.
+// Поэтому первым кадром рисуем заголовок секции и первую строку, по строке снимаем
+// высоту, и со следующего кадра список уже виртуализирован.
 const visible = computed(() =>
   itemHeight.value > 0
-    ? filtered.value.slice(visibleWindow.value.start, visibleWindow.value.end)
-    : filtered.value.slice(0, 1),
+    ? rows.value.slice(visibleWindow.value.start, visibleWindow.value.end)
+    : rows.value.slice(0, 2),
+);
+
+// Заголовки секций получают ту же высоту, что и строки эндпоинтов, — тогда
+// виртуализация остаётся арифметикой с одной высотой строки.
+const rowStyle = computed(() =>
+  itemHeight.value > 0 ? { '--endpoint-row-h': `${itemHeight.value}px` } : {},
 );
 
 function onScroll() {
@@ -73,7 +120,10 @@ function onScroll() {
 function measure() {
   if (listRef.value) viewportHeight.value = listRef.value.clientHeight;
   // Строку меряем по реальному узлу: так учитываются и падинги, и шрифт темы.
-  const row = windowRef.value?.firstElementChild;
+  // Первым в окне теперь идёт заголовок секции, поэтому ищем именно строку эндпоинта.
+  const windowEl = windowRef.value;
+  if (!windowEl) return;
+  const row = windowEl.querySelector<HTMLElement>('[data-row="item"]') ?? windowEl.firstElementChild;
   if (row) {
     const h = row.getBoundingClientRect().height;
     if (h > 0) itemHeight.value = h;
@@ -97,7 +147,7 @@ onBeforeUnmount(() => observer?.disconnect());
 // Список появляется не сразу (сначала «Загружаем спеку…»), поэтому меряем ещё и в
 // момент, когда он впервые оказался в DOM: до этого listRef пуст и замер дал бы нули.
 watch(
-  () => filtered.value.length > 0,
+  () => rows.value.length > 0,
   async (has) => {
     if (!has) return;
     await nextTick();
@@ -121,10 +171,19 @@ watch(
   [() => props.selectedId, () => props.endpoints, itemHeight],
   async () => {
     if (!props.selectedId || !itemHeight.value) return;
+    const target = props.endpoints.find((e) => e.id === props.selectedId);
+    if (target) {
+      const title = endpointSectionTitle(target);
+      if (collapsedSections.value.has(title)) {
+        const next = new Set(collapsedSections.value);
+        next.delete(title);
+        collapsedSections.value = next;
+      }
+    }
     await nextTick();
     const el = listRef.value;
     if (!el) return;
-    const index = filtered.value.findIndex((e) => e.id === props.selectedId);
+    const index = rows.value.findIndex((row) => row.type === 'item' && row.entry.id === props.selectedId);
     if (index < 0) return;
     el.scrollTop = scrollTopForIndex(index, itemHeight.value, el.clientHeight, el.scrollTop);
     onScroll();
@@ -179,19 +238,45 @@ watch(
       неотрисованных строк. Строки внутри окна — обычные: сдвигается контейнер целиком,
       а не каждая по отдельности.
     -->
-    <div v-else ref="listRef" class="items" :class="{ 'items--stale': loading }" @scroll.passive="onScroll">
+    <div
+      v-else
+      ref="listRef"
+      class="items"
+      :class="{ 'items--stale': loading }"
+      :style="rowStyle"
+      @scroll.passive="onScroll"
+    >
       <div class="sizer" :style="{ height: `${visibleWindow.totalHeight}px` }">
         <ul ref="windowRef" class="window" :style="{ transform: `translateY(${visibleWindow.offsetTop}px)` }">
-          <li v-for="e in visible" :key="e.id">
+          <li v-for="row in visible" :key="row.key" :data-row="row.type">
             <button
-              class="item"
-              :class="{ 'item--selected': e.id === selectedId }"
-              :data-selected="e.id === selectedId"
-              :title="e.summary"
-              @click="emit('select', e)"
+              v-if="row.type === 'section'"
+              class="section-head"
+              type="button"
+              :aria-expanded="!row.collapsed"
+              @click="toggleSection(row.title)"
             >
-              <span class="method-badge" :data-method="e.method">{{ e.method }}</span>
-              <span class="path">{{ e.path }}</span>
+              <svg
+                class="chevron"
+                :class="{ 'chevron--collapsed': row.collapsed }"
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+              >
+                <path d="M4.5 6l3.5 4 3.5-4" />
+              </svg>
+              <span class="section-title">{{ row.title }}</span>
+              <span class="section-count">{{ row.count }}</span>
+            </button>
+            <button
+              v-else
+              class="item"
+              :class="{ 'item--selected': row.entry.id === selectedId }"
+              :data-selected="row.entry.id === selectedId"
+              :title="row.entry.summary"
+              @click="emit('select', row.entry)"
+            >
+              <span class="method-badge" :data-method="row.entry.method">{{ row.entry.method }}</span>
+              <span class="path">{{ row.entry.path }}</span>
             </button>
           </li>
         </ul>
@@ -339,6 +424,61 @@ watch(
   .items {
     transition: none;
   }
+  .chevron {
+    transition: none;
+  }
+}
+/* заголовок секции занимает ту же высоту, что и строка эндпоинта */
+.window li[data-row='section'] {
+  height: var(--endpoint-row-h, auto);
+}
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+}
+.section-head:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.chevron {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s;
+}
+.chevron--collapsed {
+  transform: rotate(-90deg);
+}
+.section-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.section-count {
+  flex: none;
+  color: var(--muted);
+  font-size: 10px;
 }
 .item {
   display: flex;

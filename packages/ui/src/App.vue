@@ -90,6 +90,10 @@ const tabEntries = computed(() =>
 
 const selected = computed<EndpointEntry | null>(() => endpointsById.value.get(selectedId.value) ?? null);
 
+const tagOrder = computed(() =>
+  (spec.value?.tags ?? []).map((tag) => tag.name).filter((name): name is string => Boolean(name)),
+);
+
 // правила генерации задаёт пользователь (пресеты хуков)
 const { hooks } = useHooks();
 // открытость редактора правил лежит в composable: о ней знает и TypeOutput — он не
@@ -257,6 +261,7 @@ const columns = computed(() => `${columnWidth.value}px ${props.docs ? 'minmax(0,
         :endpoints="endpoints"
         :selected-id="selectedId"
         :loading="loading"
+        :tag-order="tagOrder"
         @select="(e) => selectEndpoint(e.id)"
         @collapse="setSidebarCollapsed(true)"
       />
