@@ -24,5 +24,6 @@ export * from './parameters';
 export * from './markdown';
 export * from './schema-summary';
 export * from './schema-doc';
+export * from './request-examples';
 export * from './ts-reference';
 export * from './request-sender';

@@ -2,13 +2,15 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import {
   buildQueryString,
-  buildSchemaDraft,
   collectParameters,
+  mediaExampleValue,
+  parameterExampleValue,
   renderMarkdown,
   resolveDocumentedObject,
   schemaSummary,
   substitutePath,
   type EndpointEntry,
+  type ExampleObject,
   type GeneratedBlock,
   type MediaTypeObject,
   type OpenApiSpec,
@@ -16,6 +18,7 @@ import {
 } from '@openapi-parser/core';
 import { getHost, type HostRequestResult } from '../host';
 import { t } from '../i18n';
+import { getRequestMemory, setRequestMemory } from '../composables/useRequestMemory';
 import type { MessageKey } from '../i18n/types';
 import SchemaTree from './SchemaTree.vue';
 import TypeOutput from './TypeOutput.vue';
@@ -68,6 +71,8 @@ interface OverviewMedia {
   type: string;
   /** undefined — схемы нет вовсе; `false` — валидная схема, поэтому сравниваем с undefined */
   schema?: SchemaObject | boolean;
+  example?: unknown;
+  examples?: Record<string, ExampleObject>;
 }
 
 function overviewMedia(content: Record<string, MediaTypeObject> | undefined): OverviewMedia[] {
@@ -79,6 +84,8 @@ function overviewMedia(content: Record<string, MediaTypeObject> | undefined): Ov
         typeof schema === 'boolean' || (typeof schema === 'object' && schema !== null && !Array.isArray(schema))
           ? schema
           : undefined,
+      example: media.example,
+      examples: media.examples,
     };
   });
 }
@@ -124,23 +131,49 @@ const result = ref<HostRequestResult | null>(null);
 const copied = ref<'path' | 'body' | null>(null);
 let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
-function reset() {
-  values.value = {};
+/** Начальные значения формы из примеров спеки: параметр заполняется, только если пример задан. */
+function exampleValues(spec: OpenApiSpec | null): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!spec) return out;
+  for (const p of parameters.value) {
+    const example = parameterExampleValue(p, spec);
+    if (example !== undefined && example !== '') out[`${p.in}:${p.name}`] = example;
+  }
+  return out;
+}
+
+function restoreState(spec: OpenApiSpec | null, id: string | undefined) {
+  const saved = getRequestMemory(spec, id);
+  values.value = saved ? { ...saved.values } : exampleValues(spec);
   drafts.clear();
-  result.value = null;
-  contentType.value = overviewContentTypes.value[0]?.type ?? '';
+  if (saved) for (const [key, value] of saved.drafts) drafts.set(key, value);
+  const savedType = saved?.contentType;
+  contentType.value =
+    savedType && overviewContentTypes.value.some((m) => m.type === savedType)
+      ? savedType
+      : (overviewContentTypes.value[0]?.type ?? '');
+  result.value = saved?.result ?? null;
   copied.value = null;
   clearTimeout(copiedTimer);
 }
 
+function saveState(spec: OpenApiSpec | null, id: string | undefined) {
+  if (!spec || !id) return;
+  setRequestMemory(spec, id, {
+    values: { ...values.value },
+    drafts: new Map(drafts),
+    contentType: contentType.value,
+    result: result.value,
+  });
+}
+
 /**
- * Черновик тела для выбранного формата: JSON и text/plain получают пример структуры,
- * остальные форматы (multipart, binary, form-urlencoded) — только ручной ввод. Подменять
- * их JSON под чужим заголовком нельзя.
+ * Черновик тела для выбранного формата: example/examples медиатипа или пример
+ * структуры по схеме для JSON и text/plain; остальные форматы (multipart, binary,
+ * form-urlencoded) — только ручной ввод, подменять их JSON под чужим заголовком нельзя.
  */
 function draftBody(): string {
-  if (selectedMedia.value?.schema === undefined) return '';
-  const value = buildSchemaDraft(selectedMedia.value.schema, props.spec ?? {});
+  const value = mediaExampleValue(selectedMedia.value, props.spec ?? {});
   if (value === undefined) return '';
   if (jsonBody.value) return JSON.stringify(value, null, 2);
   if (
@@ -171,7 +204,18 @@ const bodyText = computed<string>({
 });
 
 // Форма относится к эндпоинту: чужие значения при смене выбора отправлялись бы молча.
-watch([() => props.entry?.id, () => props.spec], reset, { immediate: true });
+// Перед сменой запоминаем введённое и последний ответ — при возврате на эндпоинт
+// форма и результат восстанавливаются (в памяти до перезагрузки страницы).
+watch(
+  [() => props.entry?.id, () => props.spec],
+  ([id, spec], previous) => {
+    const oldId = previous?.[0];
+    const oldSpec = previous?.[1];
+    if (oldId && oldSpec) saveState(oldSpec, oldId);
+    restoreState(spec, id);
+  },
+  { immediate: true },
+);
 
 onBeforeUnmount(() => clearTimeout(copiedTimer));
 
@@ -221,6 +265,7 @@ function onFormKeydown(event: KeyboardEvent) {
 
 async function sendRequest() {
   if (!props.entry || !serverUrl.value || !send || sending.value) return;
+  const targetId = props.entry.id;
   const method = props.entry.method;
   const withBody = method !== 'GET' && method !== 'HEAD' && bodyText.value !== '';
   const headers = valuesOf('header');
@@ -229,7 +274,7 @@ async function sendRequest() {
   sending.value = true;
   result.value = null;
   try {
-    result.value = await send(
+    const response = await send(
       {
         url:
           serverUrl.value +
@@ -241,6 +286,8 @@ async function sendRequest() {
       },
       props.sessionSource,
     );
+    // пока запрос летел, пользователь мог переключить эндпоинт — чужой ответ не показываем
+    if (props.entry?.id === targetId) result.value = response;
   } finally {
     sending.value = false;
   }

@@ -1,6 +1,6 @@
 import { resolveJsonPointer } from './resolver';
 import type { EndpointEntry } from './endpoint-index';
-import type { OpenApiSpec, ParameterObject, SchemaObject } from './openapi-types';
+import type { ExampleObject, OpenApiSpec, ParameterObject, SchemaObject } from './openapi-types';
 
 /** Параметр эндпоинта после разрешения $ref — без служебных полей спеки. */
 export interface ResolvedParameter {
@@ -10,6 +10,8 @@ export interface ResolvedParameter {
   required: boolean;
   description?: string;
   schema?: SchemaObject;
+  example?: unknown;
+  examples?: Record<string, ExampleObject>;
 }
 
 /**
@@ -36,6 +38,8 @@ function normalizeAll(list: ParameterObject[] | undefined, spec: OpenApiSpec): R
       required: param.in === 'path' ? true : param.required === true,
       description: param.description,
       schema: param.schema,
+      ...(param.example !== undefined ? { example: param.example } : {}),
+      ...(param.examples !== undefined ? { examples: param.examples } : {}),
     });
   }
   return result;

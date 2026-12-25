@@ -22,6 +22,14 @@ export interface SchemaObject {
   anyOf?: SchemaObject[];
 }
 
+export interface ExampleObject {
+  $ref?: string;
+  value?: unknown;
+  summary?: string;
+  description?: string;
+  externalValue?: string;
+}
+
 export interface ParameterObject {
   $ref?: string;
   name?: string;
@@ -29,10 +37,14 @@ export interface ParameterObject {
   required?: boolean;
   description?: string;
   schema?: SchemaObject;
+  example?: unknown;
+  examples?: Record<string, ExampleObject>;
 }
 
 export interface MediaTypeObject {
   schema?: SchemaObject;
+  example?: unknown;
+  examples?: Record<string, ExampleObject>;
 }
 
 export interface RequestBodyObject {
