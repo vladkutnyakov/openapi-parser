@@ -42,8 +42,9 @@ export function createElectronHost(): HostBridge {
       }
     },
 
-    saveAuthCookie: api.saveAuthCookie,
-    sendRequest: api.sendRequest,
+    saveAuthCookie: (origin, cookie, source = '') => api.saveAuthCookie(origin, cookie, source),
+    sendRequest: (req, source = '') => api.sendRequest(req, source),
+    requestSession: { login: api.login, logout: api.logout },
     copyText: api.copyText,
     openExternal: api.openExternal,
     pickTextFile: api.pickTextFile,

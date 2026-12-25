@@ -6,19 +6,28 @@ import { loadSpecFromSource, type LoadOutcome } from '@openapi-parser/core/node'
 import { sendHttpRequest, type HttpRequestInput } from '@openapi-parser/core/request-sender';
 import type { SpecLoadResult } from '@openapi-parser/ui';
 import { CHANNELS } from './ipc';
+import { clearLogin, openLogin, sessionFetch } from './request-sessions';
 
 // Имя до любого обращения к путям: от него зависит папка состояния (userData),
 // и без этого она называлась бы по имени npm-пакета — @openapi-parser/desktop.
 app.setName('OpenAPI Types Tools');
 
-/** Кука на origin живёт в памяти процесса — как Map у middleware дев-сервера веб-версии. */
-const authCookies = new Map<string, string>();
+/** Ручной ввод для закрытой спеки: не делится между спеками с одним origin. */
+const authCookies = new Map<string, { origin: string; value: string }>();
 /** Отменяемые загрузки: id приходит от страницы, AbortSignal через IPC не переносится. */
 const inflight = new Map<string, AbortController>();
 
+function sourceKey(source: string): string {
+  const value = source.trim();
+  if (!/^https?:\/\//i.test(value)) return resolve(value);
+  const url = new URL(value);
+  url.hash = '';
+  return url.href;
+}
+
 /** Исход загрузчика → результат для UI. Тот же перевод делает middleware в вебе. */
-function toSpecResult(outcome: LoadOutcome): SpecLoadResult {
-  if (outcome.kind === 'ok') return { ok: true, spec: outcome.spec };
+function toSpecResult(outcome: LoadOutcome, source: string): SpecLoadResult {
+  if (outcome.kind === 'ok') return { ok: true, spec: outcome.spec, sessionSource: source };
   if (outcome.kind === 'needs-auth') {
     return {
       ok: false,
@@ -37,13 +46,15 @@ function registerIpc() {
     const controller = new AbortController();
     inflight.set(id, controller);
     try {
-      // путь резолвится здесь: загрузчик ждёт готовый абсолютный путь
-      const target = /^https?:\/\//i.test(source.trim()) ? source.trim() : resolve(source.trim());
+      const target = sourceKey(source);
+      const manualCookie = authCookies.get(target);
       return toSpecResult(
         await loadSpecFromSource(target, {
-          getCookie: (origin) => authCookies.get(origin),
+          getCookie: (origin) => manualCookie?.origin === origin ? manualCookie.value : undefined,
+          fetchImpl: manualCookie ? undefined : sessionFetch(target),
           signal: controller.signal,
         }),
+        target,
       );
     } catch (e) {
       return { ok: false, ...technicalError(e) } satisfies SpecLoadResult;
@@ -54,17 +65,32 @@ function registerIpc() {
 
   ipcMain.on(CHANNELS.cancel, (_event, id: string) => inflight.get(id)?.abort());
 
-  ipcMain.handle(CHANNELS.saveAuthCookie, async (_event, origin: string, cookie: string) => {
+  ipcMain.handle(CHANNELS.saveAuthCookie, (_event, origin: string, cookie: string, source: string) => {
+    if (!source || !URL.canParse(origin)) return { ok: false, code: 'source.cookieSaveFailed' };
+    const key = sourceKey(source);
+    // У HTTP-источника спеки запросы загрузчика всегда идут на один origin.
     const value = cookie.trim();
-    if (value) authCookies.set(origin, value);
-    else authCookies.delete(origin);
+    if (value) authCookies.set(key, { origin: new URL(origin).origin, value });
+    else authCookies.delete(key);
     return { ok: true };
   });
 
-  ipcMain.handle(CHANNELS.sendRequest, async (_event, req: HttpRequestInput) => {
+  ipcMain.handle(CHANNELS.login, (event, source: string, url: string) => openLogin(source, url, event.sender));
+  ipcMain.handle(CHANNELS.logout, async (_event, source: string) => {
+    authCookies.delete(source);
+    await clearLogin(source);
+  });
+
+  ipcMain.handle(CHANNELS.sendRequest, async (_event, req: HttpRequestInput, source: string) => {
     try {
-      // та же Map, что у загрузки: кука сохранена один раз на origin
-      return await sendHttpRequest(req, { getCookie: (origin) => authCookies.get(origin) });
+      const fetch = sessionFetch(source);
+      const manualCookie = authCookies.get(source);
+      const result = await sendHttpRequest(req, {
+        fetch,
+        getCookie: (origin) => !fetch && manualCookie?.origin === origin ? manualCookie.value : undefined,
+      });
+      if (result.ok) delete result.headers['set-cookie'];
+      return result;
     } catch (e) {
       return {
         ok: false,

@@ -16,6 +16,8 @@ import type { Locale } from '../i18n/types';
 export interface SpecLoadResult {
   ok: boolean;
   spec?: unknown;
+  /** Канонический источник загруженной спеки для изолированной сессии Electron. */
+  sessionSource?: string;
   code?: SpecErrorCode;
   params?: ErrorParams;
   needsAuth?: boolean;
@@ -78,12 +80,17 @@ export interface HostBridge {
   saveAuthCookie(
     origin: string,
     cookie: string,
+    source?: string,
   ): Promise<{ ok: boolean; code?: SpecErrorCode; params?: ErrorParams }>;
   /**
    * Try it: отправить запрос на целевой сервер через оболочку (браузеру мешает CORS).
    * Необязателен: панель VSCode документацию не показывает, и метод ей не нужен.
    */
-  sendRequest?(req: HostRequest): Promise<HostRequestResult>;
+  sendRequest?(req: HostRequest, sessionSource?: string): Promise<HostRequestResult>;
+  requestSession?: {
+    login(source: string, url: string): Promise<boolean>;
+    logout(source: string): Promise<void>;
+  };
   copyText(text: string): Promise<void>;
   openExternal(url: string): void;
   /**

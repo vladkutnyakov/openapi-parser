@@ -25,6 +25,7 @@ useLocale();
 const {
   source,
   spec,
+  sessionSource,
   endpoints,
   loading,
   error,
@@ -188,7 +189,7 @@ const columns = computed(() => `${columnWidth.value}px ${props.docs ? 'minmax(0,
         :title="t('output.resize')"
         @pointerdown.prevent="startResize"
       />
-      <OperationView v-if="docs" :spec="spec" :entry="selected" :blocks="blocks" />
+      <OperationView v-if="docs" :spec="spec" :entry="selected" :blocks="blocks" :session-source="sessionSource" />
       <TypeOutput v-else :blocks="blocks" />
     </div>
     <HooksEditor v-if="hooksEditorOpen" :spec="spec" :entry="selected" @close="hooksEditorOpen = false" />

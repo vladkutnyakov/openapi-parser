@@ -21,7 +21,7 @@ const STORAGE_KEY = 'openapi-parser:spec-source';
 const RECENT_KEY = 'openapi-parser:recent-sources';
 
 /** Источник закрыт авторизацией: показываем ссылку на вход и поле для куки. */
-export type AuthPrompt = { loginUrl: string; origin: string };
+export type AuthPrompt = { loginUrl: string; origin: string; source: string };
 
 /**
  * Единственное место, где код ошибки превращается в текст: ключи словаря
@@ -40,6 +40,7 @@ function messageOf(payload: SpecErrorPayload): string {
 export function useSpec() {
   const source = ref(readSavedSource());
   const spec = ref<OpenApiSpec | null>(null);
+  const sessionSource = ref<string>();
   const endpoints = ref<EndpointEntry[]>([]);
   const loading = ref(false);
   // Храним код, а не готовую строку: иначе ошибка, уже показанная на экране,
@@ -90,7 +91,7 @@ export function useSpec() {
       if (stale()) return;
       if (!result.ok) {
         if (result.needsAuth && result.loginUrl) {
-          authPrompt.value = { loginUrl: result.loginUrl, origin: result.origin ?? '' };
+          authPrompt.value = { loginUrl: result.loginUrl, origin: result.origin ?? '', source: target };
         }
         // код едет полем, а не через message: Error здесь только транспорт до catch
         throw new SpecError(result.code ?? 'technical', result.params);
@@ -98,6 +99,7 @@ export function useSpec() {
       const parsed = result.spec as OpenApiSpec;
       endpoints.value = buildEndpointIndex(parsed); // бросит понятную ошибку, если это не OpenAPI 3.x
       spec.value = parsed;
+      sessionSource.value = result.sessionSource;
       hostStorage.set(STORAGE_KEY, target);
       // в историю пишем только то, что реально загрузилось: опечатки в ней не нужны
       saveRecent(addRecentSource(recent.value, target));
@@ -107,6 +109,7 @@ export function useSpec() {
       // затёрла бы его результат.
       if (stale()) return;
       spec.value = null;
+      sessionSource.value = undefined;
       endpoints.value = [];
       // сюда же приходит SpecError из buildEndpointIndex — форма payload у них общая
       errorPayload.value =
@@ -123,7 +126,8 @@ export function useSpec() {
   async function saveCookieAndRetry(cookie: string) {
     const prompt = authPrompt.value;
     if (!prompt) return;
-    const saved = await getHost().saveAuthCookie(prompt.origin || prompt.loginUrl, cookie);
+    const saved = await getHost().saveAuthCookie(prompt.origin || prompt.loginUrl, cookie, prompt.source);
+    if (authPrompt.value !== prompt || source.value.trim() !== prompt.source) return;
     if (!saved.ok) {
       errorPayload.value = { code: saved.code ?? 'source.cookieSaveFailed', params: saved.params };
       return;
@@ -148,6 +152,7 @@ export function useSpec() {
   return {
     source,
     spec,
+    sessionSource,
     endpoints,
     loading,
     error,

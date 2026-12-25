@@ -20,11 +20,13 @@ import type { MessageKey } from '../i18n/types';
 import SchemaTree from './SchemaTree.vue';
 import TypeOutput from './TypeOutput.vue';
 import RequestJsonEditor from './RequestJsonEditor.vue';
+import RequestSession from './RequestSession.vue';
 
 const props = defineProps<{
   spec: OpenApiSpec | null;
   entry: EndpointEntry | null;
   blocks: GeneratedBlock[];
+  sessionSource?: string;
 }>();
 
 // Один раз на setup: без метода в хосте (панель VSCode) Try it не рисуется вовсе.
@@ -227,15 +229,18 @@ async function sendRequest() {
   sending.value = true;
   result.value = null;
   try {
-    result.value = await send({
-      url:
-        serverUrl.value +
-        substitutePath(props.entry.path, valuesOf('path')) +
-        buildQueryString(valuesOf('query')),
-      method,
-      headers,
-      body: withBody ? bodyText.value : undefined,
-    });
+    result.value = await send(
+      {
+        url:
+          serverUrl.value +
+          substitutePath(props.entry.path, valuesOf('path')) +
+          buildQueryString(valuesOf('query')),
+        method,
+        headers,
+        body: withBody ? bodyText.value : undefined,
+      },
+      props.sessionSource,
+    );
   } finally {
     sending.value = false;
   }
@@ -436,6 +441,7 @@ async function copy(text: string, key: 'path' | 'body') {
       <div v-show="mode === 'request'" class="pane">
         <div class="pane-inner pane-inner--form" @keydown="onFormKeydown">
           <section v-if="serverUrl" class="docs-section">
+            <RequestSession v-if="sessionSource" :key="sessionSource" :source="sessionSource" />
             <div v-for="p in orderedParameters" :key="`f-${p.in}:${p.name}`" class="field">
               <label>
                 <span class="field-name">{{ p.in }} · {{ p.name }}</span>

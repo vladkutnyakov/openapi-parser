@@ -6,9 +6,11 @@ import { CHANNELS } from './ipc';
 contextBridge.exposeInMainWorld('desktop', {
   loadSpec: (id: string, source: string) => ipcRenderer.invoke(CHANNELS.loadSpec, id, source),
   cancel: (id: string) => ipcRenderer.send(CHANNELS.cancel, id),
-  saveAuthCookie: (origin: string, cookie: string) =>
-    ipcRenderer.invoke(CHANNELS.saveAuthCookie, origin, cookie),
-  sendRequest: (req: unknown) => ipcRenderer.invoke(CHANNELS.sendRequest, req),
+  saveAuthCookie: (origin: string, cookie: string, source: string) =>
+    ipcRenderer.invoke(CHANNELS.saveAuthCookie, origin, cookie, source),
+  sendRequest: (req: unknown, source: string) => ipcRenderer.invoke(CHANNELS.sendRequest, req, source),
+  login: (source: string, url: string) => ipcRenderer.invoke(CHANNELS.login, source, url),
+  logout: (source: string) => ipcRenderer.invoke(CHANNELS.logout, source),
   copyText: (text: string) => ipcRenderer.invoke(CHANNELS.copyText, text),
   openExternal: (url: string) => ipcRenderer.invoke(CHANNELS.openExternal, url),
   pickTextFile: () => ipcRenderer.invoke(CHANNELS.pickTextFile),

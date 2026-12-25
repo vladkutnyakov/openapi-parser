@@ -12,8 +12,11 @@ export interface DesktopApi {
   saveAuthCookie(
     origin: string,
     cookie: string,
+    source: string,
   ): Promise<{ ok: boolean; code?: SpecErrorCode; params?: ErrorParams }>;
-  sendRequest(req: HostRequest): Promise<HostRequestResult>;
+  sendRequest(req: HostRequest, source: string): Promise<HostRequestResult>;
+  login(source: string, url: string): Promise<boolean>;
+  logout(source: string): Promise<void>;
   copyText(text: string): Promise<void>;
   openExternal(url: string): void;
   pickTextFile(): Promise<PickedFile | null>;
@@ -25,6 +28,8 @@ export const CHANNELS = {
   cancel: 'desktop:cancel',
   saveAuthCookie: 'desktop:saveAuthCookie',
   sendRequest: 'desktop:sendRequest',
+  login: 'desktop:login',
+  logout: 'desktop:logout',
   copyText: 'desktop:copyText',
   openExternal: 'desktop:openExternal',
   pickTextFile: 'desktop:pickTextFile',
