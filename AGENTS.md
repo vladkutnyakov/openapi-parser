@@ -322,6 +322,8 @@ CLI — `apps/cli/src/cli.ts`: `openapi-parser check <spec> <types.ts> [--hooks 
 
 Дерево схемы (`SchemaTree.vue`) показывает ограничения и примеры полей: `describeSchemaNode` в `schema-doc.ts` отдаёт `constraints`, `default`, `example`, `readOnly` (поля схемы — в `openapi-types.ts`), подписи чипов — в словаре `docs.constraint*`. Ответы рисуются карточками с цветом статуса (2xx/3xx/4xx/5xx) и сворачиваемым примером (`mediaExampleValue`: media `example/examples`, иначе черновик по схеме) с кнопкой копирования.
 
+Параметры сгруппированы по `in` (path, query, header, cookie) в отдельные секции со своими таблицами «Имя / Тип / описание» — колонки «Где» нет; блок рисуется только для непустых локаций.
+
 ### Try it (выполнение запроса)
 
 Экран — `OperationView.vue`, режим `request`. Начальные значения формы:

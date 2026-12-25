@@ -56,6 +56,28 @@ const orderedParameters = computed(() =>
   [...parameters.value].sort((a, b) => (GROUP_ORDER[a.in] ?? 4) - (GROUP_ORDER[b.in] ?? 4)),
 );
 
+const PARAM_GROUPS: Record<string, MessageKey> = {
+  path: 'docs.pathParams',
+  query: 'docs.queryParams',
+  header: 'docs.headerParams',
+  cookie: 'docs.cookieParams',
+};
+
+/** Параметры по местам: у OpenAPI это path, query, header и cookie. */
+const parameterGroups = computed(() => {
+  const groups = new Map<string, typeof orderedParameters.value>();
+  for (const p of orderedParameters.value) {
+    const list = groups.get(p.in);
+    if (list) list.push(p);
+    else groups.set(p.in, [p]);
+  }
+  return [...groups].map(([in_, params]) => ({
+    in: in_,
+    title: PARAM_GROUPS[in_] ? t(PARAM_GROUPS[in_]) : in_,
+    params,
+  }));
+});
+
 const responses = computed(() => Object.entries(props.entry?.operation.responses ?? {}));
 const serverUrl = computed(() => props.spec?.servers?.[0]?.url);
 
@@ -432,21 +454,20 @@ async function copy(text: string, key: string) {
             v-html="renderMarkdown(entry.operation.description)"
           ></div>
 
-          <section v-if="orderedParameters.length" class="docs-section">
-            <h3>{{ t('docs.parameters') }}</h3>
+          <section v-for="group in parameterGroups" :key="group.in" class="docs-section">
+            <h3>{{ group.title }}</h3>
             <!-- Своя полоса прокрутки: широкая таблица не должна тянуть за собой всю панель -->
             <div class="table-wrap">
               <table class="table">
                 <thead>
                   <tr>
                     <th>{{ t('docs.columnName') }}</th>
-                    <th>{{ t('docs.columnIn') }}</th>
                     <th>{{ t('docs.columnType') }}</th>
                     <th></th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="p in orderedParameters" :key="`${p.in}:${p.name}`">
+                  <tr v-for="p in group.params" :key="`${p.in}:${p.name}`">
                     <td>
                       <code>{{ p.name }}</code>
                       <span
@@ -458,7 +479,6 @@ async function copy(text: string, key: string) {
                         >*</span
                       >
                     </td>
-                    <td>{{ p.in }}</td>
                     <td><code>{{ schemaSummary(p.schema, spec ?? {}) }}</code></td>
                     <!--
                       Описание — одной строкой с многоточием: блочный Markdown делал строку
@@ -958,9 +978,9 @@ async function copy(text: string, key: string) {
   color: var(--muted);
   font-weight: 500;
 }
-/* Три постоянные колонки жмутся под содержимое, описание забирает остаток */
-.table th:nth-child(-n + 3),
-.table td:nth-child(-n + 3) {
+/* Две постоянные колонки (имя, тип) жмутся под содержимое, описание забирает остаток */
+.table th:nth-child(-n + 2),
+.table td:nth-child(-n + 2) {
   width: 1%;
 }
 .table th:last-child,
