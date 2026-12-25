@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import SpecSourceBar from './components/SpecSourceBar.vue';
 import EndpointList from './components/EndpointList.vue';
+import EndpointTabs from './components/EndpointTabs.vue';
 import TypeOutput from './components/TypeOutput.vue';
 import OperationView from './components/OperationView.vue';
 import HooksEditor from './components/HooksEditor.vue';
@@ -11,7 +12,16 @@ import { useUrlState } from './composables/useUrlState';
 import { useHooks } from './composables/useHooks';
 import { useHooksEditor } from './composables/useHooksEditor';
 import { useLocale } from './composables/useLocale';
-import { generateBlocksWithErrors, type EndpointEntry, type GeneratedBlock } from '@openapi-parser/core';
+import {
+  closeEndpointTab,
+  generateBlocksWithErrors,
+  openEndpointTab,
+  parseOpenTabs,
+  pruneEndpointTabs,
+  serializeOpenTabs,
+  type EndpointEntry,
+  type GeneratedBlock,
+} from '@openapi-parser/core';
 import { hostStorage } from './host';
 import { t } from './i18n';
 
@@ -42,9 +52,43 @@ const {
 // выбранный эндпоинт и фильтры списка живут в URL — переживают F5 и шарятся ссылкой
 const { endpointId: selectedId, search, method } = useUrlState();
 
-const selected = computed<EndpointEntry | null>(
-  () => endpoints.value.find((e) => e.id === selectedId.value) ?? null,
+const TABS_KEY = 'openapi-parser:endpoint-tabs';
+const tabs = ref<string[]>(parseOpenTabs(hostStorage.get(TABS_KEY)));
+
+function saveTabs() {
+  hostStorage.set(TABS_KEY, serializeOpenTabs(tabs.value));
+}
+
+function reorderTabs(ids: string[]) {
+  tabs.value = ids;
+  saveTabs();
+}
+
+function selectEndpoint(id: string) {
+  if (!id) return;
+  if (!tabs.value.includes(id)) {
+    tabs.value = openEndpointTab(tabs.value, id);
+    saveTabs();
+  }
+  selectedId.value = id;
+}
+
+function closeTab(id: string) {
+  const next = closeEndpointTab(tabs.value, id, selectedId.value);
+  tabs.value = next.ids;
+  saveTabs();
+  if (selectedId.value !== next.activeId) selectedId.value = next.activeId;
+}
+
+const endpointsById = computed(() => new Map(endpoints.value.map((e) => [e.id, e])));
+
+const tabEntries = computed(() =>
+  tabs.value
+    .map((id) => endpointsById.value.get(id))
+    .filter((e): e is EndpointEntry => Boolean(e)),
 );
+
+const selected = computed<EndpointEntry | null>(() => endpointsById.value.get(selectedId.value) ?? null);
 
 // правила генерации задаёт пользователь (пресеты хуков)
 const { hooks } = useHooks();
@@ -70,10 +114,32 @@ const blocks = computed<GeneratedBlock[]>(() => {
   }
 });
 
-// после перезагрузки спеки выбранный эндпоинт мог исчезнуть.
-// Сбрасываем только когда список непустой, иначе затёрли бы id из URL до загрузки спеки
+// после перезагрузки спеки выбранный эндпоинт мог исчезнуть, а вкладки — устареть.
+// Чистим только когда список непустой, иначе затёрли бы восстановленные id до загрузки спеки
 watch(endpoints, (list) => {
-  if (list.length && !list.some((e) => e.id === selectedId.value)) selectedId.value = '';
+  if (!list.length) return;
+  const known = list.map((e) => e.id);
+  const pruned = pruneEndpointTabs(tabs.value, known);
+  if (pruned.length !== tabs.value.length) {
+    tabs.value = pruned;
+    saveTabs();
+  }
+  if (selectedId.value && !known.includes(selectedId.value)) selectedId.value = '';
+  if (selectedId.value) {
+    if (!tabs.value.includes(selectedId.value)) {
+      tabs.value = openEndpointTab(tabs.value, selectedId.value);
+      saveTabs();
+    }
+  } else if (tabs.value.length) {
+    selectedId.value = tabs.value[0];
+  }
+});
+
+// переход по hash/истории на эндпоинт, которого ещё нет во вкладках, открывает её
+watch(selectedId, (id) => {
+  if (!id || tabs.value.includes(id) || !endpointsById.value.has(id)) return;
+  tabs.value = openEndpointTab(tabs.value, id);
+  saveTabs();
 });
 
 onMounted(() => {
@@ -191,7 +257,7 @@ const columns = computed(() => `${columnWidth.value}px ${props.docs ? 'minmax(0,
         :endpoints="endpoints"
         :selected-id="selectedId"
         :loading="loading"
-        @select="(e) => (selectedId = e.id)"
+        @select="(e) => selectEndpoint(e.id)"
         @collapse="setSidebarCollapsed(true)"
       />
       <div
@@ -200,8 +266,17 @@ const columns = computed(() => `${columnWidth.value}px ${props.docs ? 'minmax(0,
         :title="t('output.resize')"
         @pointerdown.prevent="startResize"
       />
-      <OperationView v-if="docs" :spec="spec" :entry="selected" :blocks="blocks" :session-source="sessionSource" />
-      <TypeOutput v-else :blocks="blocks" />
+      <div class="main">
+        <EndpointTabs
+          :tabs="tabEntries"
+          :active-id="selectedId"
+          @select="selectEndpoint"
+          @close="closeTab"
+          @reorder="reorderTabs"
+        />
+        <OperationView v-if="docs" :spec="spec" :entry="selected" :blocks="blocks" :session-source="sessionSource" />
+        <TypeOutput v-else :blocks="blocks" />
+      </div>
     </div>
     <HooksEditor v-if="hooksEditorOpen" :spec="spec" :entry="selected" @close="hooksEditorOpen = false" />
   </div>
@@ -330,12 +405,24 @@ body {
 }
 
 /*
- * Бейдж HTTP-метода — общий для сайдбара и шапки вывода, поэтому глобальный:
- * цвет метода обязан совпадать в обоих местах. От темы он намеренно не зависит —
- * цвет здесь несёт смысл метода, а не палитру, и белый текст читается на любом фоне.
+ * Бейдж HTTP-метода — общий для сайдбара, вкладок и шапок вывода, поэтому глобальный:
+ * геометрия и цвет обязаны совпадать везде. Ширина фиксированная, чтобы GET и DELETE
+ * занимали одинаковое место и столбцы методов выравнивались. От темы цвет намеренно
+ * не зависит — он несёт смысл метода, и белый текст читается на любом фоне.
  */
 .method-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 17px;
+  border-radius: 3px;
   color: #fff;
+  font: 700 9.5px/1 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
   background: #6b7280;
 }
 .method-badge[data-method='GET'] {
@@ -366,6 +453,23 @@ body {
   position: relative;
   flex: 1;
   min-height: 0;
+}
+/* правая колонка: полоса вкладок сверху, экран под ней забирает остаток высоты */
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.main > :last-child {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+/* OperationView задаёт height: 100% для одиночной колонки — во flex-строке с вкладками мешает */
+.main > .operation {
+  height: auto;
 }
 /*
  * Ручка — накладка поверх границы сайдбара, а не своя колонка грида: колонка

@@ -612,14 +612,6 @@ async function copy(text: string, key: 'path' | 'body') {
   gap: 8px;
   min-width: 0;
 }
-.method-badge {
-  flex: none;
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-}
 /* Путь крупнее текста: {фигурные скобки} и слеши читаются только моноширинным */
 .path {
   flex: 0 1 auto;

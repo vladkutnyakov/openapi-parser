@@ -190,7 +190,7 @@ watch(
               :title="e.summary"
               @click="emit('select', e)"
             >
-              <span class="badge method-badge" :data-method="e.method">{{ e.method }}</span>
+              <span class="method-badge" :data-method="e.method">{{ e.method }}</span>
               <span class="path">{{ e.path }}</span>
             </button>
           </li>
@@ -358,15 +358,6 @@ watch(
 }
 .item--selected {
   background: var(--selected);
-}
-.badge {
-  flex-shrink: 0;
-  min-width: 52px;
-  padding: 2px 0;
-  border-radius: 4px;
-  font: 700 10px/1.4 ui-monospace, Consolas, monospace;
-  text-align: center;
-  /* цвета — в глобальном .method-badge (App.vue), общие с шапкой вывода */
 }
 .path {
   overflow: hidden;

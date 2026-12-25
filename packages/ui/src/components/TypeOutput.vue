@@ -867,7 +867,7 @@ onBeforeUnmount(() => {
             при переносе длинный путь уезжал бы под метод целиком вместо многоточия.
           -->
           <div class="endpoint-line">
-            <span class="endpoint-method method-badge" :data-method="header.method">{{ header.method }}</span>
+            <span class="method-badge" :data-method="header.method">{{ header.method }}</span>
             <!--
               Путь — кнопка, а не span с @click: по нему кликают, значит он должен
               доставаться с клавиатуры и называть себя скринридеру. Копируется голый
@@ -1318,13 +1318,6 @@ onBeforeUnmount(() => {
   align-items: baseline;
   gap: 8px;
   min-width: 0;
-}
-.endpoint-method {
-  flex: none;
-  padding: 1px 6px;
-  border-radius: 4px;
-  font: 700 11px/1.5 ui-monospace, Consolas, monospace;
-  letter-spacing: 0.04em;
 }
 /*
  * Кнопка, но выглядит как текст: рамка и фон появляются только на hover/focus,

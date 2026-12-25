@@ -42,6 +42,10 @@ export const en: Messages = {
   'endpoints.collapse': 'Collapse the endpoint list',
   'endpoints.expand': 'Show the endpoint list',
 
+  // ---------------------------------------------------------------- вкладки эндпоинтов
+  'tabs.label': 'Endpoint tabs',
+  'tabs.close': 'Close tab',
+
   // ---------------------------------------------------------------- вывод типов
   'output.empty': 'Pick an endpoint on the left — the TS types will show up here',
   'output.noTypes': 'No TS types for this endpoint',

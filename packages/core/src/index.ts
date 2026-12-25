@@ -6,6 +6,7 @@
 export * from './openapi-types';
 export * from './errors';
 export * from './endpoint-index';
+export * from './endpoint-tabs';
 export * from './resolver';
 export * from './generator';
 export * from './hooks';
