@@ -16,7 +16,7 @@ import {
   type OpenApiSpec,
   type SchemaObject,
 } from '@openapi-parser/core';
-import { getHost, type HostRequestResult } from '../host';
+import { getHost, hostStorage, type HostRequestResult } from '../host';
 import { t } from '../i18n';
 import { getRequestMemory, setRequestMemory } from '../composables/useRequestMemory';
 import type { MessageKey } from '../i18n/types';
@@ -24,6 +24,7 @@ import SchemaTree from './SchemaTree.vue';
 import TypeOutput from './TypeOutput.vue';
 import RequestJsonEditor from './RequestJsonEditor.vue';
 import RequestSession from './RequestSession.vue';
+import SchemaPanel from './SchemaPanel.vue';
 
 const props = defineProps<{
   spec: OpenApiSpec | null;
@@ -80,6 +81,15 @@ const parameterGroups = computed(() => {
 
 const responses = computed(() => Object.entries(props.entry?.operation.responses ?? {}));
 const serverUrl = computed(() => props.spec?.servers?.[0]?.url);
+
+const SCHEMA_PANEL_KEY = 'openapi-parser:schema-panel-open';
+const schemaPanelOpen = ref(hostStorage.get(SCHEMA_PANEL_KEY) !== '0');
+const hasSchemas = computed(() => Object.keys(props.spec?.components?.schemas ?? {}).length > 0);
+
+function setSchemaPanel(open: boolean) {
+  schemaPanelOpen.value = open;
+  hostStorage.set(SCHEMA_PANEL_KEY, open ? '1' : '0');
+}
 
 // Обзор и форма берут тело из одного разрешённого описания: ссылка на requestBody
 // не должна оставлять форму без Content-Type и без схемы для черновика.
@@ -443,10 +453,21 @@ async function copy(text: string, key: string) {
         >
           {{ t('request.title') }}
         </button>
+        <button
+          v-if="mode === 'overview' && hasSchemas"
+          class="mode mode--end"
+          :class="{ 'mode--active': schemaPanelOpen }"
+          type="button"
+          :aria-pressed="schemaPanelOpen"
+          @click="setSchemaPanel(!schemaPanelOpen)"
+        >
+          {{ t('docs.schemas') }}
+        </button>
       </div>
 
-      <div v-show="mode === 'overview'" class="pane">
-        <div class="pane-inner">
+      <div v-show="mode === 'overview'" class="overview-layout">
+        <div class="pane">
+          <div class="pane-inner">
           <!-- description из спеки — чужой текст; HTML в нём экранирован рендерером -->
           <div
             v-if="entry.operation.description"
@@ -591,7 +612,9 @@ async function copy(text: string, key: string) {
           </section>
 
           <p v-if="overviewEmpty" class="muted">{{ t('docs.emptyOverview') }}</p>
+          </div>
         </div>
+        <SchemaPanel v-if="schemaPanelOpen && hasSchemas && spec" :spec="spec" @close="setSchemaPanel(false)" />
       </div>
 
       <div v-show="mode === 'request'" class="pane">
@@ -869,8 +892,23 @@ async function copy(text: string, key: string) {
   border-bottom-color: var(--accent);
   color: var(--text);
 }
+/* Переключатель панели схем — у правого края полосы режимов */
+.mode--end {
+  margin-left: auto;
+}
+/* Обзор + панель схем справа: панель не скроллится вместе с обзором */
+.overview-layout {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.overview-layout > .pane {
+  min-width: 0;
+}
 .pane {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow: auto;
 }

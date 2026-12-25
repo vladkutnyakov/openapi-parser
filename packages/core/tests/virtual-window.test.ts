@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { computeVirtualWindow, scrollTopForIndex } from '../src/virtual-window';
+import {
+  computeVirtualWindow,
+  computeVirtualWindowForHeights,
+  scrollTopForIndex,
+} from '../src/virtual-window';
 
 const ITEM = 30;
 const VIEWPORT = 300;
@@ -97,6 +101,66 @@ describe('computeVirtualWindow', () => {
     });
     expect(padded.start).toBe(plain.start - 5);
     expect(padded.end).toBe(plain.end + 5);
+  });
+});
+
+describe('computeVirtualWindowForHeights', () => {
+  it('пустой список и нулевые высоты дают пустое окно', () => {
+    expect(computeVirtualWindowForHeights({ heights: [], viewportHeight: 100, scrollTop: 0 })).toEqual({
+      start: 0,
+      end: 0,
+      totalHeight: 0,
+      offsetTop: 0,
+    });
+    expect(
+      computeVirtualWindowForHeights({ heights: [0, -5, 0], viewportHeight: 100, scrollTop: 10 }),
+    ).toEqual({ start: 0, end: 0, totalHeight: 0, offsetTop: 0 });
+  });
+
+  it('учитывает разную высоту строк и смещение', () => {
+    const w = computeVirtualWindowForHeights({
+      heights: [20, 100, 30, 40],
+      viewportHeight: 50,
+      scrollTop: 20,
+      overscan: 0,
+    });
+    expect(w.totalHeight).toBe(190);
+    expect(w.start).toBe(1);
+    expect(w.end).toBe(2);
+    expect(w.offsetTop).toBe(20);
+  });
+
+  it('на любой прокрутке все видимые строки попадают в окно', () => {
+    const heights = [24, 180, 24, 24, 80, 24, 24, 140, 24, 24];
+    const viewport = 120;
+    const total = heights.reduce((s, h) => s + h, 0);
+    for (let scrollTop = 0; scrollTop <= total; scrollTop += 5) {
+      const w = computeVirtualWindowForHeights({ heights, viewportHeight: viewport, scrollTop, overscan: 0 });
+      const top = Math.min(scrollTop, Math.max(total - viewport, 0));
+      let offset = 0;
+      for (let i = 0; i < heights.length; i++) {
+        const bottom = offset + heights[i];
+        const visible = bottom > top && offset < top + viewport;
+        if (visible) {
+          expect(w.start).toBeLessThanOrEqual(i);
+          expect(w.end).toBeGreaterThan(i);
+        }
+        offset = bottom;
+      }
+    }
+  });
+
+  it('смещение и общая высота согласованы с суммой высот', () => {
+    const w = computeVirtualWindowForHeights({
+      heights: [30, 30, 200, 30, 30],
+      viewportHeight: 60,
+      scrollTop: 60,
+      overscan: 0,
+    });
+    expect(w.start).toBe(2);
+    expect(w.end).toBe(3);
+    expect(w.offsetTop).toBe(60);
+    expect(w.totalHeight).toBe(320);
   });
 });
 

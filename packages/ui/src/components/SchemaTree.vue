@@ -15,10 +15,13 @@ const props = defineProps<{
   ancestors?: readonly object[];
   /** Описание ребёнка; без него компонент — корень дерева. */
   node?: SchemaDocChild;
+  /** Встроенный в панель корень: без своей шапки и без кнопки «Схема». */
+  rootless?: boolean;
 }>();
 
 const doc = computed(() => describeSchemaNode(props.schema, props.spec, props.ancestors ?? []));
 const isRoot = computed(() => props.node === undefined);
+const rootless = computed(() => isRoot.value && props.rootless === true);
 
 // Корень раскрыт, вложенные узлы закрыты: иначе десяток DTO — простыня на весь экран.
 const open = ref(isRoot.value);
@@ -108,8 +111,8 @@ function childKey(child: SchemaDocChild): string {
 </script>
 
 <template>
-  <div class="node" :class="{ 'node--root': isRoot }">
-    <div class="row-line">
+  <div class="node" :class="{ 'node--root': isRoot, 'node--rootless': rootless }">
+    <div v-if="!rootless" class="row-line">
       <!-- Корень сворачивается такой же кнопкой, как пример: крупная цель клика и сразу
            видно, что дерево можно свернуть. Листья и вложенные узлы остаются со стрелкой. -->
       <template v-if="isRoot">
@@ -164,8 +167,8 @@ function childKey(child: SchemaDocChild): string {
     </div>
 
     <!-- Дети монтируются только пока раскрыто: у закрытого узла их не обходит никто -->
-    <ul v-if="doc.children.length && open" class="children">
-      <li v-if="isRoot" class="root-label">
+    <ul v-if="doc.children.length && (open || rootless)" class="children">
+      <li v-if="isRoot && !rootless" class="root-label">
         <code class="type">{{ doc.label }}</code>
         <span v-if="issueText" class="issue">{{ issueText }}</span>
       </li>
@@ -254,6 +257,15 @@ function childKey(child: SchemaDocChild): string {
 .node--root > .row-line .type {
   color: var(--text);
   font-weight: 600;
+}
+.node--rootless > .desc,
+.node--rootless > .chips {
+  padding-left: 0;
+}
+.node--rootless > .children {
+  margin-left: 0;
+  padding-left: 6px;
+  border-left: 0;
 }
 .root-label {
   display: flex;
