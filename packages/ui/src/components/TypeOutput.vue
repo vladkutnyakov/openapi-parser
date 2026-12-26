@@ -16,6 +16,9 @@ import { getHost, hostStorage } from '../host';
 import { t, type MessageKey } from '../i18n';
 import { useFindInTypes } from '../composables/useFindInTypes';
 import { useHooksEditor } from '../composables/useHooksEditor';
+import { usePlugins } from '../composables/usePlugins';
+import { useBuiltin } from '../composables/useBuiltin';
+import { invoke, typeActions, type PluginUi } from '../composables/pluginUi';
 import FindBar from './FindBar.vue';
 import TypeDiffPanel from './TypeDiffPanel.vue';
 import TypeOutline, { type OutlineEntry } from './TypeOutline.vue';
@@ -470,6 +473,19 @@ const {
   step,
 } = useFindInTypes();
 const { open: hooksEditorOpen } = useHooksEditor();
+const { managerOpen: pluginsOpen } = usePlugins();
+const compareId = 'builtin:compare';
+useBuiltin(compareId, () => t('output.compare'), {
+  inject: ['ui'],
+  apply(ctx) {
+    ctx.get<PluginUi>('ui')!.registerTypeAction({
+      id: compareId,
+      get title() { return t('output.compareTitle'); },
+      run(type) { compare.value = type; },
+    });
+    ctx.effect(() => () => { compare.value = null; });
+  },
+});
 
 const scrollArea = ref<HTMLElement | null>(null);
 const blocksRoot = ref<HTMLElement | null>(null);
@@ -747,7 +763,7 @@ function onDocKeydown(e: KeyboardEvent) {
   // и поиск молча перестал бы открываться ровно там, где им пользуются.
   if (e.code !== 'KeyF' || !(e.ctrlKey || e.metaKey) || e.altKey) return;
   if (!supported) return; // без CSS.highlights пусть откроется штатный поиск браузера
-  if (hooksEditorOpen.value) return; // модалка правил поверх всего — перехват был бы кражей
+  if (hooksEditorOpen.value || pluginsOpen.value) return; // модалка поверх всего — перехват был бы кражей
   if (isTextEntry(e.target)) return;
   e.preventDefault(); // иначе поверх виджета встанет строка поиска браузера
   // область задаётся и при открытом виджете: повторный Ctrl+F после клика
@@ -1087,17 +1103,20 @@ onBeforeUnmount(() => {
                       </svg>
                     </button>
                     <button
-                      class="copy-btn copy-btn--icon"
-                      :class="{ 'copy-btn--active': compare?.name === b.name }"
-                      :title="t('output.compareTitle')"
-                      :aria-label="t('output.compare')"
-                      :aria-pressed="compare?.name === b.name"
-                      @click="compare = { name: b.name!, code: b.copy }"
+                      v-for="action in typeActions"
+                      :key="action.id"
+                      class="copy-btn"
+                      :class="{ 'copy-btn--icon': action.id === compareId, 'copy-btn--active': action.id === compareId && compare?.name === b.name }"
+                      :title="action.title"
+                      :aria-label="action.id === compareId ? t('output.compare') : action.title"
+                      :aria-pressed="action.id === compareId ? compare?.name === b.name : undefined"
+                      @click="invoke(() => action.run({ name: b.name!, code: b.copy }))"
                     >
-                      <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+                      <svg v-if="action.id === compareId" class="icon" viewBox="0 0 16 16" aria-hidden="true">
                         <path d="M6.5 3.5h-3v9h3M9.5 3.5h3v9h-3" />
                         <path d="M8 1.5v13" />
                       </svg>
+                      <template v-else>{{ action.title }}</template>
                     </button>
                   </div>
                   <!-- v-show по той же причине, что у секций: поиск обходит pre.code в DOM -->

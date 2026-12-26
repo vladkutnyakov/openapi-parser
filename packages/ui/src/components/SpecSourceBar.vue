@@ -19,12 +19,13 @@ const props = defineProps<{
   spec: OpenApiSpec | null;
   authPrompt: AuthPrompt | null;
   recent: RecentSource[];
+  actions: readonly { id: string; title: string; icon: string; run: () => unknown }[];
 }>();
 
 const emit = defineEmits<{
   load: [];
-  openRules: [];
-  openDiff: [];
+  run: [action: () => unknown];
+  openPlugins: [];
   submitCookie: [cookie: string];
   pickRecent: [source: string];
   forgetRecent: [source: string];
@@ -295,14 +296,18 @@ function highlight(text: string): { text: string; match: boolean }[] {
         </svg>
       </button>
       <button
+        v-for="action in actions"
+        :key="action.id"
         class="theme-btn"
-        :title="t('specdiff.open')"
-        :aria-label="t('specdiff.open')"
-        @click="emit('openDiff')"
+        :title="action.title"
+        :aria-label="action.title"
+        @click="emit('run', action.run)"
       >
-        ⇄
+        {{ action.icon }}
       </button>
-      <button class="theme-btn" :title="t('rules.open')" @click="emit('openRules')">⚙</button>
+      <button class="theme-btn plugins-btn" :title="t('plugins.open')" @click="emit('openPlugins')">
+        {{ t('plugins.open') }}
+      </button>
       <!--
         Язык переключается в обеих оболочках, в отличие от темы: язык интерфейса
         VSCode может не совпадать с тем, на котором человек хочет читать типы.
@@ -523,8 +528,9 @@ function highlight(text: string): { text: string; match: boolean }[] {
   opacity: 0.5;
   cursor: default;
 }
-/* текстовая подпись вместо символа: флаг для языка был бы неверен */
-.lang-btn {
+ /* текстовая подпись вместо символа: флаг для языка был бы неверен */
+.lang-btn,
+.plugins-btn {
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.03em;

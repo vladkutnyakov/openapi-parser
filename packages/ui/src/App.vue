@@ -1,22 +1,35 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import SpecSourceBar from './components/SpecSourceBar.vue';
 import EndpointList from './components/EndpointList.vue';
 import EndpointTabs from './components/EndpointTabs.vue';
 import TypeOutput from './components/TypeOutput.vue';
 import OperationView from './components/OperationView.vue';
 import HooksEditor from './components/HooksEditor.vue';
+import PluginManager from './components/PluginManager.vue';
 import SpecDiffView from './components/SpecDiffView.vue';
 import SchemaPanel from './components/SchemaPanel.vue';
+import PluginSurfaces from './components/PluginSurfaces.vue';
+import PluginFeedback from './components/PluginFeedback.vue';
+import { invoke, notificationsService, toolbar, uiService, type PluginUi } from './composables/pluginUi';
+import { activePanel, activePanelId, visiblePanels } from './composables/pluginTabs';
+import { useOperationPlugins } from './composables/useOperationPlugins';
+import { requestService } from './composables/pluginRequest';
+import { settingsService, themeService } from './composables/pluginPreferences';
 import { useSpec } from './composables/useSpec';
 import { useUrlState } from './composables/useUrlState';
 import { useHooks } from './composables/useHooks';
 import { useHooksEditor } from './composables/useHooksEditor';
 import { useLocale } from './composables/useLocale';
+import { usePlugins } from './composables/usePlugins';
+import { builtins, useBuiltin } from './composables/useBuiltin';
 import {
   closeEndpointTab,
   closeEndpointTabs,
   generateBlocksWithErrors,
+  resolveJsonPointer,
+  ScopedService,
+  stripComments,
   openEndpointTab,
   orderEndpointTabs,
   parseOpenTabs,
@@ -26,7 +39,7 @@ import {
   type EndpointTabAction,
   type GeneratedBlock,
 } from '@openapi-parser/core';
-import { hostStorage } from './host';
+import { getHost, hostStorage } from './host';
 import { t } from './i18n';
 
 // Веб-версия показывает документацию операции, панель VSCode — прежний экран типов.
@@ -147,20 +160,30 @@ const tagOrder = computed(() =>
 
 // правила генерации задаёт пользователь (пресеты хуков)
 const { hooks } = useHooks();
-// открытость редактора правил лежит в composable: о ней знает и TypeOutput — он не
-// должен перехватывать Ctrl+F, пока модалка поверх всего
+// открытость редактора правил и менеджера плагинов лежит в composable: о них знает
+// и TypeOutput — он не должен перехватывать Ctrl+F, пока модалка поверх всего
 const { open: hooksEditorOpen } = useHooksEditor();
-
+const { emit: emitPluginEvent, managerOpen, runtime, runCommand, startPlugins } = usePlugins();
 const diffOpen = ref(false);
 
 const SCHEMA_PANEL_KEY = 'openapi-parser:schema-panel-open';
-const schemaPanelOpen = ref(hostStorage.get(SCHEMA_PANEL_KEY) !== '0');
-const hasSchemas = computed(() => Object.keys(spec.value?.components?.schemas ?? {}).length > 0);
+const schemaId = 'builtin:schemas';
 
-function setSchemaPanel(open: boolean) {
-  schemaPanelOpen.value = open;
-  hostStorage.set(SCHEMA_PANEL_KEY, open ? '1' : '0');
+function closePanel() {
+  setPanel('');
 }
+
+function setPanel(id: string) {
+  activePanelId.value = id;
+  hostStorage.set(SCHEMA_PANEL_KEY, id === schemaId ? '1' : '0');
+}
+
+watch(spec, (current) => {
+  if (current) emitPluginEvent('spec/loaded', { spec: current, source: source.value });
+  else emitPluginEvent('spec/cleared', { source: source.value });
+});
+
+watch(selected, (endpoint) => emitPluginEvent('endpoint/selected', { endpoint }));
 
 const blocks = computed<GeneratedBlock[]>(() => {
   if (!spec.value || !selected.value) return [];
@@ -176,6 +199,97 @@ const blocks = computed<GeneratedBlock[]>(() => {
       },
     ];
   }
+});
+
+const host = getHost();
+const services = {
+  spec: {
+    get current() { return spec.value; },
+    get source() { return source.value; },
+    get schemas() { return spec.value?.components?.schemas ?? {}; },
+    resolve: (pointer: string) => resolveJsonPointer(spec.value, pointer),
+    reload: load,
+  },
+  endpoint: {
+    get current() { return selected.value; },
+    get list() { return endpoints.value; },
+    select(id: string) {
+      if (!endpointsById.value.has(id)) return false;
+      selectEndpoint(id);
+      return true;
+    },
+  },
+  generator: {
+    get blocks() { return blocks.value; },
+    generate(id = selectedId.value) {
+      const entry = endpointsById.value.get(id);
+      if (!entry || !spec.value) throw new Error(`Unknown endpoint: ${id}`);
+      return generateBlocksWithErrors(spec.value, entry, hooks.value);
+    },
+    stripComments,
+  },
+  clipboard: { writeText: (text: string) => host.copyText(text) },
+  files: {
+    open: () => host.pickTextFile(),
+    save: (name: string, text: string) => host.saveTextFile(name, text),
+  },
+  ui: new ScopedService(uiService),
+  notifications: new ScopedService(notificationsService),
+  settings: new ScopedService(settingsService),
+  theme: new ScopedService(themeService),
+  ...(host.sendRequest ? { request: new ScopedService(requestService) } : {}),
+};
+
+for (const [name, service] of Object.entries(services)) {
+  runtime.load(`builtin:${name}`, {
+    inject: [],
+    apply: ctx => ctx.provide(name, service),
+  });
+}
+
+const appActions = [
+  { id: 'builtin:diff', title: 'specdiff.open', icon: '⇄', run() { diffOpen.value = true; } },
+  { id: 'builtin:rules', title: 'rules.open', icon: '⚙', run() { hooksEditorOpen.value = true; } },
+] as const;
+for (const action of appActions) {
+  useBuiltin(action.id, () => t(action.title), {
+    inject: ['commands', 'ui'],
+    apply(ctx) {
+      ctx.commands!.register(action);
+      ctx.effect(() => () => {
+        if (action.id === 'builtin:diff') diffOpen.value = false;
+        else hooksEditorOpen.value = false;
+      });
+      ctx.get<PluginUi>('ui')!.registerButton({
+        id: action.id, icon: action.icon,
+        get title() { return t(action.title); },
+        run: () => runCommand(action.id),
+      });
+    },
+  });
+}
+
+if (props.docs) useOperationPlugins();
+
+useBuiltin(schemaId, () => t('docs.schemas'), {
+  inject: ['ui', 'spec'],
+  apply(ctx) {
+    ctx.get<PluginUi>('ui')!.registerPanel({
+      id: schemaId,
+      get title() { return t('docs.schemas'); },
+      visible: () => Object.keys(services.spec.schemas).length > 0,
+      frameless: true,
+      render: ({ spec, close }) => h(SchemaPanel, { spec: spec!, onClose: close }),
+    });
+  },
+});
+if (hostStorage.get(SCHEMA_PANEL_KEY) !== '0') activePanelId.value = schemaId;
+
+// Сначала регистрируем сервисы и встроенные действия, затем пользовательский код.
+const stopPlugins = startPlugins();
+onBeforeUnmount(() => {
+  stopPlugins();
+  for (const name of Object.keys(services)) runtime.unload(`builtin:${name}`);
 });
 
 // после перезагрузки спеки выбранный эндпоинт мог исчезнуть, а вкладки — устареть.
@@ -286,8 +400,9 @@ const columns = computed(() => `${columnWidth.value}px ${props.docs ? 'minmax(0,
       @forget-recent="forgetRecent"
       @rename-recent="renameRecent"
       @submit-cookie="saveCookieAndRetry"
-      @open-rules="hooksEditorOpen = true"
-      @open-diff="diffOpen = true"
+      :actions="toolbar"
+      @run="invoke"
+      @open-plugins="managerOpen = true"
     />
     <SpecDiffView
       v-if="diffOpen"
@@ -344,27 +459,58 @@ const columns = computed(() => `${columnWidth.value}px ${props.docs ? 'minmax(0,
             @reorder="reorderTabs"
             @action="onTabAction"
           />
-          <div v-if="hasSchemas" class="schemas-bar">
+          <div v-if="visiblePanels.length" class="schemas-bar">
             <button
+              v-for="panel in visiblePanels"
+              :key="panel.id"
               class="schemas-toggle"
-              :class="{ 'schemas-toggle--active': schemaPanelOpen }"
+              :class="{ 'schemas-toggle--active': activePanel === panel }"
               type="button"
-              :aria-pressed="schemaPanelOpen"
-              :title="t('docs.schemas')"
-              @click="setSchemaPanel(!schemaPanelOpen)"
+              :aria-pressed="activePanel === panel"
+              :title="panel.title"
+              @click="setPanel(activePanel === panel ? '' : panel.id)"
             >
-              {{ t('docs.schemas') }}
+              {{ panel.title }}
             </button>
           </div>
         </div>
         <div class="workspace">
           <OperationView v-if="docs" :spec="spec" :entry="selected" :blocks="blocks" :session-source="sessionSource" />
           <TypeOutput v-else :blocks="blocks" />
-          <SchemaPanel v-if="schemaPanelOpen && hasSchemas && spec" :spec="spec" @close="setSchemaPanel(false)" />
+          <div
+            v-if="activePanel"
+            :key="activePanel.key"
+            :class="activePanel.frameless ? 'panel-contents' : 'plugin-panel'"
+          >
+            <header v-if="!activePanel.frameless">
+              <strong>{{ activePanel.title }}</strong>
+              <button type="button" :aria-label="t('docs.closePanel')" @click="setPanel('')">×</button>
+            </header>
+            <PluginSurfaces
+              :view="activePanel"
+              :spec="spec"
+              :endpoint="selected"
+              :blocks="blocks"
+              :active="true"
+              :close="closePanel"
+            />
+          </div>
         </div>
       </div>
     </div>
     <HooksEditor v-if="hooksEditorOpen" :spec="spec" :entry="selected" @close="hooksEditorOpen = false" />
+    <PluginManager v-if="managerOpen" @close="managerOpen = false">
+      <template #builtin>
+        <details class="builtin-plugins">
+          <summary>{{ t('plugins.builtin') }}</summary>
+          <label v-for="item in builtins" :key="item.id">
+            <input type="checkbox" :checked="item.enabled" @change="item.toggle()" />
+            {{ item.title() }}
+          </label>
+        </details>
+      </template>
+    </PluginManager>
+    <PluginFeedback />
   </div>
 </template>
 
@@ -557,9 +703,19 @@ body {
   background: var(--panel);
 }
 /* Кнопка панели схем — отдельной строкой под вкладками, с горизонтальной линией и отступом */
+.builtin-plugins {
+  padding: 8px;
+  color: var(--text);
+  font-size: 12px;
+}
+.builtin-plugins summary, .builtin-plugins label { cursor: pointer; }
+.builtin-plugins label { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.builtin-plugins input { accent-color: var(--accent); }
 .schemas-bar {
   display: flex;
-  justify-content: flex-end;
+  gap: 6px;
+  overflow-x: auto;
+  justify-content: safe flex-end;
   padding: 6px 8px;
   border-top: 1px solid var(--border);
 }
@@ -583,6 +739,18 @@ body {
 .schemas-toggle--active {
   background: var(--selected);
 }
+.panel-contents { display: contents; }
+.plugin-panel {
+  width: min(360px, 42%);
+  overflow: auto;
+  padding: 12px;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.plugin-panel > header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.plugin-panel > header button { color: var(--text); background: transparent; border: none; cursor: pointer; font-size: 18px; }
+.plugin-panel > pre { white-space: pre-wrap; }
 .workspace {
   display: flex;
   flex: 1;

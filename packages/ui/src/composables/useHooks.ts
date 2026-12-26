@@ -2,6 +2,7 @@ import { computed, ref, watch } from 'vue';
 import {
   builtinPresets,
   compileHooks,
+  composeHooks,
   createPreset,
   DEFAULT_PRESET_ID,
   type Preset,
@@ -10,6 +11,7 @@ import { hostStorage } from '../host';
 import { t } from '../i18n';
 import type { MessageKey } from '../i18n/types';
 import { locale } from './useLocale';
+import { usePlugins } from './usePlugins';
 
 const PRESETS_KEY = 'openapi-parser:presets';
 const ACTIVE_KEY = 'openapi-parser:active-preset';
@@ -59,6 +61,7 @@ const compiled = computed(() => compileHooks(active.value.code));
 
 export function useHooks() {
   init();
+  const { pluginHooks } = usePlugins();
 
   function selectPreset(id: string) {
     activeId.value = id;
@@ -118,7 +121,9 @@ export function useHooks() {
     presets: allPresets,
     active,
     presetName,
-    hooks: computed(() => compiled.value.hooks),
+    // плагины идут раньше активного пресета: плагин может переопределить его,
+    // а вернув undefined — передать решение пресету и дефолтам генератора
+    hooks: computed(() => composeHooks([pluginHooks.value, compiled.value.hooks])),
     compileError: computed(() => compiled.value.error),
     runtimeErrors,
     selectPreset,

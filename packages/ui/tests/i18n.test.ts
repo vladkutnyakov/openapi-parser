@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_HOOK_ERROR_CODES, ALL_REQUEST_ERROR_CODES, ALL_SPEC_ERROR_CODES } from '@openapi-parser/core';
+import {
+  ALL_HOOK_ERROR_CODES,
+  ALL_PLUGIN_COMPILE_ERROR_CODES,
+  ALL_REQUEST_ERROR_CODES,
+  ALL_SPEC_ERROR_CODES,
+} from '@openapi-parser/core';
 import { en } from '../src/i18n/en';
 import { ru } from '../src/i18n/ru';
 
@@ -47,6 +52,13 @@ describe('покрытие кодов ошибок', () => {
 
   it('на каждый код ошибки компиляции хуков есть ключ в обеих локалях', () => {
     for (const code of ALL_HOOK_ERROR_CODES) {
+      expect(ru, code).toHaveProperty(code);
+      expect(en, code).toHaveProperty(code);
+    }
+  });
+
+  it('на каждый код ошибки компиляции плагинов есть ключ в обеих локалях', () => {
+    for (const code of ALL_PLUGIN_COMPILE_ERROR_CODES) {
       expect(ru, code).toHaveProperty(code);
       expect(en, code).toHaveProperty(code);
     }

@@ -11,6 +11,7 @@ export * from './endpoint-sections';
 export * from './resolver';
 export * from './generator';
 export * from './hooks';
+export * from './plugins';
 export * from './presets';
 export * from './ts-parser';
 export * from './type-diff';
