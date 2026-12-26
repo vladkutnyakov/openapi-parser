@@ -334,7 +334,7 @@ const columns = computed(() => `${columnWidth.value}px ${props.docs ? 'minmax(0,
       />
       <div class="main">
         <!-- Вкладки эндпоинтов; панель схем — спековая, поэтому её кнопка вынесена в отдельную строку с линией и отступом -->
-        <div v-if="hasSchemas || tabEntries.length" class="main-head">
+        <div class="main-head">
           <EndpointTabs
             :tabs="tabEntries"
             :active-id="selectedId"
@@ -344,11 +344,7 @@ const columns = computed(() => `${columnWidth.value}px ${props.docs ? 'minmax(0,
             @reorder="reorderTabs"
             @action="onTabAction"
           />
-          <div
-            v-if="hasSchemas"
-            class="schemas-bar"
-            :class="{ 'schemas-bar--separated': tabEntries.length }"
-          >
+          <div v-if="hasSchemas" class="schemas-bar">
             <button
               class="schemas-toggle"
               :class="{ 'schemas-toggle--active': schemaPanelOpen }"
@@ -565,8 +561,6 @@ body {
   display: flex;
   justify-content: flex-end;
   padding: 6px 8px;
-}
-.schemas-bar--separated {
   border-top: 1px solid var(--border);
 }
 .schemas-toggle {

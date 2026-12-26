@@ -168,7 +168,6 @@ watch(
 
 <template>
   <nav
-    v-if="tabs.length"
     ref="scroller"
     class="tabs"
     :aria-label="t('tabs.label')"
@@ -177,6 +176,7 @@ watch(
     @drop="onDrop"
     @wheel="onWheel"
   >
+    <div v-if="!tabs.length" class="tab tab--placeholder" aria-hidden="true"></div>
     <div
       v-for="(tab, index) in tabs"
       :key="tab.id"
@@ -325,6 +325,32 @@ watch(
 .tab:hover {
   background: var(--hover);
   color: var(--text);
+}
+/* Пустой квадратик-заглушка: та же высота, что у вкладки эндпоинта (17px бейдж + 12px паддинги + 2px линия) */
+.tab--placeholder,
+.tab--placeholder:hover {
+  width: 31px;
+  height: 31px;
+  padding: 0;
+  /* рамки как у обычной вкладки: только справа и снизу, без утолщения слева/сверху */
+  border-right: 1px solid var(--border);
+  border-bottom: 2px solid var(--border);
+  background: var(--bg);
+  overflow: hidden;
+  cursor: default;
+}
+/* Косая черта из нижнего левого угла в правый верхний — «по умолчанию пусто» */
+.tab--placeholder::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 0.5px;
+  background: var(--muted);
+  opacity: 0.5;
+  transform: translate(-50%, -50%) rotate(-45deg);
+  pointer-events: none;
 }
 .tab--active {
   border-bottom-color: var(--accent);
