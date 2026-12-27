@@ -27,7 +27,6 @@ export const ru = {
   // пользователя, переводится только рамка вокруг него.
   'load.status': (p: { source: string }) => `Загрузка ${p.source}…`,
   'load.progress': 'Идёт загрузка спеки',
-  'rules.open': 'Правила генерации типов',
   'theme.light': 'Светлая тема',
   'theme.dark': 'Тёмная тема',
   'locale.switch': 'Сменить язык интерфейса',
@@ -62,121 +61,13 @@ export const ru = {
   'tabs.closeRight': 'Закрыть справа',
   'tabs.closeAll': 'Закрыть все',
 
-  // ---------------------------------------------------------------- вывод типов
-  'output.empty': 'Выберите эндпоинт слева — здесь появятся TS-типы',
-  // Есть блоки, но кода в них нет: у эндпоинта одни ответы без тела
-  'output.noTypes': 'Нет TS-типов для этого эндпоинта',
-  'output.copyAllTitle': 'Копирует весь код без комментариев',
-  'output.copyAll': 'Копировать всё',
+  // ---------------------------------------------------------------- общие подписи вывода
+  // Эти ключи остались в приложении и используются документацией операции,
+  // вкладками плагинов и боковым списком эндпоинтов.
   'output.copied': 'Скопировано ✓',
-  'output.copyOneTitle': 'Копирует этот тип без комментариев',
   'output.copy': 'Копировать',
-  'output.compareTitle': 'Сравнить с вашим типом из кода',
-  'output.compare': 'Сравнить',
-  // Названия секций вывода. Ключи резолвятся через карту SECTION_KEY в TypeOutput —
-  // забытая категория ловится tsc, а не пустым заголовком в интерфейсе.
-  'output.sectionPath': 'Path-параметры',
-  'output.sectionQuery': 'Query-параметры',
-  'output.sectionBody': 'Тело запроса',
-  'output.sectionResponse': 'Ответы',
-  'output.sectionDto': 'DTO',
-  // Подписи к метаданным блока. Сами значения (статус, описание, тип контента)
-  // приходят из спеки и не переводятся — переводится только рамка вокруг них.
   'output.copyPathTitle': 'Скопировать путь эндпоинта',
-  'output.noResponseBody': 'без тела',
-  'output.contentType': 'Тип контента, по которому сгенерирован тип',
-  'output.contentTypeOthers': (p: { list: string }) =>
-    `Тип сгенерирован по этому типу контента. Также объявлены: ${p.list}`,
-  'output.contentTypeMore': (p: { count: number }) => `+${p.count}`,
-  'output.copySection': 'Копировать секцию',
-  'output.copySectionTitle': 'Копирует все типы секции без комментариев',
-  'output.toggleSection': 'Свернуть / развернуть секцию',
-  'output.toggleBlock': 'Свернуть / развернуть тип',
-  'outline.toggle': 'Карта типов',
-  'outline.filter': 'Фильтр по имени типа',
-  'outline.notFound': 'Нет типов',
   'output.resize': 'Потяните, чтобы изменить ширину; до упора влево — свернуть',
-  'output.findPlaceholder': 'Найти в типах',
-  'output.findPrev': 'Предыдущее совпадение (Shift+Enter)',
-  'output.findNext': 'Следующее совпадение (Enter)',
-  'output.findClose': 'Закрыть поиск (Esc)',
-  'output.findNoResults': 'Нет совпадений',
-  'output.findScopeClear': 'Искать во всём выводе',
-  'output.findScope': (p: { name: string }) => `в ${p.name}`,
-  // Параметризован, хотя «3 / 17» выглядит нейтрально: захардкоженный формат в
-  // шаблоне был бы пользовательской строкой в компоненте, а перевод может захотеть «3 из 17».
-  'output.findCounter': (p: { current: number; total: number }) => `${p.current} / ${p.total}`,
-  'output.generationError': (p: { message: string }) => `// Ошибка генерации: ${p.message}`,
-
-  // ---------------------------------------------------------------- сравнение типов
-  'diff.copyName': 'Скопировать название типа',
-  'diff.resize': 'Потяните, чтобы изменить ширину',
-  'diff.modeFields': 'По полям',
-  'diff.modeLines': 'Diff',
-  'diff.close': 'Закрыть',
-  'diff.inputPlaceholder': 'Вставьте сюда ваш тип из кода (interface или type)',
-  'diff.hintEmpty': 'Слева — ваш тип, здесь появится дифф',
-  'diff.hintUnparsed': 'Не удалось распознать тип — вставьте interface, type или объектный литерал',
-  'diff.hintSpecUnparsed': 'Тип из спеки не удалось разобрать для сравнения',
-  'diff.equal': 'Типы совпадают',
-  'diff.different': 'Есть отличия',
-  'diff.missing': 'есть в спеке, отсутствует у вас',
-  'diff.extra': 'есть у вас, нет в спеке',
-  'diff.optional': 'необязательное (?)',
-  'diff.required': 'обязательное',
-  'diff.typeMismatch': (p: { expected: string; actual: string }) =>
-    `в спеке: ${p.expected} · у вас: ${p.actual}`,
-  'diff.optionalityMismatch': (p: { expected: string; actual: string }) =>
-    `в спеке ${p.expected}, у вас ${p.actual}`,
-
-  // ---------------------------------------------------------------- сравнение версий спеки
-  'specdiff.open': 'Сравнить две версии спеки',
-  'specdiff.title': 'Сравнение версий спеки',
-  'specdiff.old': 'Было (A)',
-  'specdiff.new': 'Стало (B)',
-  'specdiff.compare': 'Сравнить',
-  'specdiff.comparing': 'Сравниваем…',
-  'specdiff.close': 'Закрыть',
-  'specdiff.required': 'Укажите обе версии спеки',
-  'specdiff.hintEmpty': 'Укажите две версии спеки и нажмите «Сравнить»',
-  'specdiff.noChanges': 'Изменений типов нет',
-  'specdiff.added': 'Добавлено',
-  'specdiff.removed': 'Удалено',
-  'specdiff.changed': 'Изменено',
-  'specdiff.unchanged': 'Без изменений',
-
-  // ---------------------------------------------------------------- редактор правил
-  'hooks.duplicate': 'Дублировать',
-  'hooks.duplicateTitle': 'Дублировать пресет',
-  'hooks.rename': 'Переименовать',
-  'hooks.delete': 'Удалить',
-  'hooks.deleteTitle': 'Удалить пресет',
-  'hooks.close': 'Закрыть',
-  'hooks.title': 'Правила генерации (JavaScript)',
-  'hooks.loadFile': 'Из файла',
-  'hooks.loadFileTitle': 'Загрузить правила из .js-файла новым пресетом',
-  'hooks.saveFile': 'В файл',
-  'hooks.saveFileTitle': 'Сохранить код пресета в .js-файл',
-  'hooks.presetFromFile': 'Правила из файла',
-  'hooks.codePlaceholder':
-    'Пусто — работают правила по умолчанию. Доступные хуки: field, scalar, typeName, declaration, docs.',
-  'hooks.builtinNote': 'Встроенный пресет: первая правка создаст вашу копию.',
-  'hooks.preview': 'Предпросмотр',
-  'hooks.previewEmpty': 'Выберите эндпоинт в списке — здесь появится результат с вашими правилами',
-  'hooks.copy': 'Копировать',
-
-  // ---------------------------------------------------------------- имена пресетов
-  'preset.classic.name': 'Классический TS (по умолчанию)',
-  'preset.minimal.name': 'Без комментариев',
-  'preset.modifiedSuffix': (p: { name: string }) => `${p.name} (изменённый)`,
-  'preset.copySuffix': (p: { name: string }) => `${p.name} (копия)`,
-
-  // ---------------------------------------------------------------- ошибки компиляции хуков
-  'hooks.compileFailed': (p: { message: string }) => `Ошибка в коде: ${p.message}`,
-  'hooks.notAnObject': 'Код должен возвращать объект с методами-хуками',
-  'hooks.notAFunction': (p: { name: string }) => `Хук "${p.name}" должен быть функцией`,
-  'hooks.unknownKeys': (p: { keys: string; known: string }) =>
-    `Неизвестные хуки: ${p.keys}. Доступны: ${p.known}`,
 
   // ---------------------------------------------------------------- плагины
   'plugins.open': 'Плагины',
@@ -184,6 +75,7 @@ export const ru = {
   'plugins.title': 'Плагины приложения',
   'plugins.close': 'Закрыть',
   'plugins.new': 'Новый плагин',
+  'plugins.import': 'Импорт из файла',
   'plugins.untitled': 'Без названия',
   'plugins.namePlaceholder': 'Название плагина',
   'plugins.code': 'Код плагина (JavaScript)',
@@ -221,7 +113,6 @@ export const ru = {
   // ---------------------------------------------------------------- документация операции
   'docs.views': 'Режим просмотра',
   'docs.overview': 'Обзор',
-  'docs.types': 'TS-типы',
   'docs.empty': 'Выберите эндпоинт в списке слева',
   'docs.emptyOverview': 'Для эндпоинта нет описания контракта',
   'docs.pathParams': 'Path-параметры',

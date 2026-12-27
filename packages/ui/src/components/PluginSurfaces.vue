@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { h, isVNode, onErrorCaptured, ref, watch } from 'vue';
-import type { EndpointEntry, GeneratedBlock, OpenApiSpec } from '@openapi-parser/core';
+import type { EndpointEntry, OpenApiSpec } from '@openapi-parser/core';
 import type { Panel, Tab, ViewData } from '../composables/pluginTabs';
 import { t } from '../i18n';
 import PluginTabView from './PluginTabView.vue';
@@ -9,7 +9,7 @@ const props = defineProps<{
   view: Panel | Tab;
   spec: OpenApiSpec | null;
   endpoint: EndpointEntry | null;
-  blocks: GeneratedBlock[];
+  blocks: unknown[];
   active: boolean;
   sessionSource?: string;
   close?: () => void;

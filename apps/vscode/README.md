@@ -12,8 +12,8 @@ Built so you don't have to retype types from Swagger UI by hand, or eyeball cont
    - the `{→}` button in the editor title bar — opens the panel beside the current tab and loads that file as the spec;
    - or the **OpenAPI Types Tools: Open panel** command (Ctrl+Shift+P) — opens it with your last used source.
 2. In the top field, enter the spec source — a file path (`C:\specs\api.json`) or a URL (`http://backend-host/v3/api-docs`).
-3. Pick an endpoint on the left — its types appear on the right.
-4. Copy a single type with the button on its block, or everything at once from the toolbar.
+3. For TypeScript generation, select **Plugins → Import from file**, choose the trusted `openapi-types.js` bundle from `openapi-types-plugin`, and click **Create and apply**.
+4. Pick an endpoint and open **TS types**. Copy a single type or everything at once.
 
 ## Features
 

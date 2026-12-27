@@ -1,5 +1,4 @@
 import type { EndpointEntry } from './endpoint-index';
-import type { GeneratorHooks } from './hooks';
 import type { OpenApiSpec } from './openapi-types';
 
 /**
@@ -34,99 +33,6 @@ export interface PluginCommand {
   title: string;
   description?: string;
   run: () => void | Promise<void>;
-}
-
-const HOOK_NAMES: readonly (keyof GeneratorHooks)[] = [
-  'field',
-  'scalar',
-  'typeName',
-  'declaration',
-  'docs',
-];
-
-/**
- * Собирает несколько наборов хуков в один. Порядок источников — приоритет:
- * первый вернувший не `undefined` побеждает.
- */
-export function composeHooks(sources: readonly GeneratorHooks[]): GeneratorHooks {
-  const result: Record<string, (arg: never) => unknown> = {};
-
-  for (const name of HOOK_NAMES) {
-    const callbacks = sources
-      .map((source) => source[name])
-      .filter((fn): fn is NonNullable<typeof fn> => typeof fn === 'function');
-    if (!callbacks.length) continue;
-
-    result[name] = (arg: never) => {
-      for (const callback of callbacks) {
-        const value = (callback as (value: never) => unknown)(arg);
-        if (value !== undefined) return value;
-      }
-      return undefined;
-    };
-  }
-
-  return result as GeneratorHooks;
-}
-
-/**
- * Сервис `hooks`: плагины регистрируют свои правила генерации.
- * Возвращённая функция отзывают регистрацию — при выгрузке плагина это делает runtime.
- */
-export class HookRegistry {
-  private sources: { hooks: GeneratorHooks }[] = [];
-  private listeners = new Set<() => void>();
-  private composed: GeneratorHooks | null = null;
-
-  register(hooks: GeneratorHooks): () => void {
-    if (!hooks || typeof hooks !== 'object') {
-      throw new TypeError('Hooks must be an object');
-    }
-
-    const copy: GeneratorHooks = {};
-    for (const name of HOOK_NAMES) {
-      const value = hooks[name];
-      if (value === undefined) continue;
-      if (typeof value !== 'function') {
-        throw new TypeError(`Hook "${name}" must be a function`);
-      }
-      (copy as Record<string, unknown>)[name] = value;
-    }
-
-    const source = { hooks: copy };
-    this.sources.push(source);
-    this.changed();
-
-    return () => {
-      const at = this.sources.indexOf(source);
-      if (at < 0) return;
-      this.sources.splice(at, 1);
-      this.changed();
-    };
-  }
-
-  snapshot(): GeneratorHooks {
-    if (!this.composed) {
-      this.composed = composeHooks(this.sources.map((source) => source.hooks));
-    }
-    return this.composed;
-  }
-
-  subscribe(listener: () => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  }
-
-  private changed(): void {
-    this.composed = null;
-    for (const listener of [...this.listeners]) {
-      try {
-        listener();
-      } catch {
-        // подписчик интерфейса не должен ломать регистрацию хука
-      }
-    }
-  }
 }
 
 /** Сервис `commands`: именованные действия, которые плагин показывает пользователю. */
@@ -196,12 +102,12 @@ export class CommandRegistry {
 export interface PluginContext {
   readonly pluginId: string;
   readonly storage: PluginStorage;
-  readonly hooks?: Pick<HookRegistry, 'register'>;
   readonly commands?: Pick<CommandRegistry, 'register'>;
   effect(setup: () => void | (() => void)): () => void;
   on<K extends string>(name: K, listener: PluginListener<K>): () => void;
   emit<K extends string>(name: K, payload?: PluginEventPayload<K>): void;
   provide(name: string, value: unknown): () => void;
+  provideScoped(name: string, create: (consumer: PluginContext) => unknown): () => void;
   get<T = unknown>(name: string): T | undefined;
   [service: string]: unknown;
 }
@@ -662,14 +568,14 @@ export class PluginRuntime {
         if (!scopedServices.has(value)) scopedServices.set(value, value.create(context));
         return scopedServices.get(value);
       }
-      if (!(value instanceof HookRegistry) && !(value instanceof CommandRegistry)) return value;
+      if (!(value instanceof CommandRegistry)) return value;
       const cached = scopedServices.get(value);
       if (cached) return cached;
 
       const scoped = {
-        register: (item: GeneratorHooks & PluginCommand) => {
+        register: (item: PluginCommand) => {
           if (!live()) return () => {};
-          if (value instanceof CommandRegistry && item?.id?.startsWith('builtin:') && !record.id.startsWith('builtin:')) {
+          if (item?.id?.startsWith('builtin:') && !record.id.startsWith('builtin:')) {
             throw new Error('Reserved command id');
           }
           return addCleanup(value.register(item));
@@ -722,6 +628,8 @@ export class PluginRuntime {
       emit: <K extends string>(name: K, payload?: PluginEventPayload<K>): void => {
         if (live()) this.emit(name, payload);
       },
+      provideScoped: (name: string, create: (consumer: PluginContext) => unknown) =>
+        context.provide(name, new ScopedService(create)),
       provide: (name: string, value: unknown): (() => void) => {
         if (!live()) return () => {};
         if (typeof name !== 'string' || !name.trim()) {
@@ -767,25 +675,11 @@ export class PluginRuntime {
   }
 }
 
-/** Готовый код для кнопки «Новый плагин»: показывает оба основных расширения. */
+/** Работает на чистой установке, без внешних сервисов. */
 export const PLUGIN_EXAMPLE = `({
-  // Add a service name here to wait for it before apply(ctx) runs.
-  // Services: ui, spec, endpoint, generator, hooks, commands, settings,
-  // theme, files, clipboard, notifications and (with Try it) request.
-  inject: ['hooks'],
-
+  inject: ['ui'],
   apply(ctx) {
-    // Hide JSDoc in generated types.
-    ctx.hooks.register({ docs() { return []; } });
-
-    // Subscribe to app events; listeners are removed when the plugin unloads.
-    // Events: spec/loaded, spec/cleared, endpoint/selected.
-    ctx.on('endpoint/selected', ({ endpoint }) => {
-      if (endpoint) ctx.storage.set('lastEndpoint', endpoint.id);
-    });
-
-    // Add a view next to Overview and Types in the web app.
-    ctx.ui?.registerTab({
+    ctx.ui.registerTab({
       id: ctx.pluginId + '/operation',
       title: 'OpenAPI JSON',
       render({ endpoint }) {

@@ -1,27 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import sampleSpec from './fixtures/sample-spec.json';
-import { buildEndpointIndex } from '../src/endpoint-index';
-import { generateBlocksWithErrors } from '../src/generator';
-import type { OpenApiSpec } from '../src/openapi-types';
 import {
   CommandRegistry,
   compilePlugin,
-  composeHooks,
-  HookRegistry,
   PLUGIN_EXAMPLE,
   PluginRuntime,
   ScopedService,
   type PluginStorage,
 } from '../src/plugins';
-
-const spec = sampleSpec as unknown as OpenApiSpec;
-const index = buildEndpointIndex(spec);
-
-function entry(id: string) {
-  const found = index.find((item) => item.id === id);
-  if (!found) throw new Error(`endpoint not found: ${id}`);
-  return found;
-}
 
 function compiled(code: string) {
   const result = compilePlugin(code);
@@ -92,72 +77,6 @@ describe('compilePlugin', () => {
   });
 });
 
-describe('HookRegistry', () => {
-  it('хуки плагинов имеют приоритет над пресетом, undefined передаёт ход дальше', () => {
-    const combined = composeHooks([
-      {
-        scalar(s) {
-          return s.type === 'integer' ? 'bigint' : undefined;
-        },
-      },
-      {
-        scalar() {
-          return 'number';
-        },
-      },
-    ]);
-    const scalar = combined.scalar;
-    if (!scalar) throw new Error('scalar hook missing');
-
-    expect(scalar({ type: 'integer', source: 'response', schema: {} })).toBe('bigint');
-    expect(scalar({ type: 'string', source: 'response', schema: {} })).toBe('number');
-  });
-
-  it('регистрация проверяет хуки и отзывается', () => {
-    const registry = new HookRegistry();
-    let changes = 0;
-    registry.subscribe(() => changes++);
-
-    expect(() => registry.register({ field: 'nope' } as never)).toThrow(/field/);
-
-    const dispose = registry.register({ docs: () => [] });
-    expect(changes).toBe(1);
-    expect(registry.snapshot().docs).toBeTypeOf('function');
-
-    dispose();
-    expect(changes).toBe(2);
-    expect(registry.snapshot()).toEqual({});
-  });
-
-  it('плагин через сервис hooks меняет генерацию, выгрузка возвращает дефолт', () => {
-    const hooks = new HookRegistry();
-    const runtime = new PluginRuntime();
-    runtime.provide('hooks', hooks);
-    runtime.load(
-      'no-docs',
-      compiled(`({
-        inject: ['hooks'],
-        apply(ctx) {
-          ctx.hooks.register({ docs() { return [] } });
-        },
-      })`),
-    );
-
-    const target = entry('get /users/{id}');
-    const withPlugin = generateBlocksWithErrors(spec, target, hooks.snapshot()).blocks
-      .map((block) => block.code)
-      .join('\n');
-    expect(withPlugin).not.toContain('/**');
-    expect(withPlugin).toContain('export interface UserResponseDto {');
-
-    runtime.unload('no-docs');
-    const withoutPlugin = generateBlocksWithErrors(spec, target, hooks.snapshot()).blocks
-      .map((block) => block.code)
-      .join('\n');
-    expect(withoutPlugin).toContain('/**');
-  });
-});
-
 describe('CommandRegistry', () => {
   it('регистрирует, запускает и снимает команду', async () => {
     const registry = new CommandRegistry();
@@ -187,16 +106,25 @@ describe('CommandRegistry', () => {
 
 describe('PLUGIN_EXAMPLE', () => {
   it('пример из окна плагинов компилируется и стартует со всеми сервисами', () => {
-    const hooks = new HookRegistry();
-    const commands = new CommandRegistry();
     const runtime = new PluginRuntime();
-    runtime.provide('hooks', hooks);
-    runtime.provide('commands', commands);
+    const tabs = new Set<string>();
+    runtime.load('host', {
+      inject: [],
+      apply(ctx) {
+        ctx.provideScoped('ui', consumer => ({
+          registerTab({ id }: { id: string }) {
+            consumer.effect(() => {
+              tabs.add(id);
+              return () => { tabs.delete(id); };
+            });
+          },
+        }));
+      },
+    });
     runtime.load('example', compiled(PLUGIN_EXAMPLE));
-    expect(runtime.getStatus('example')).toEqual({ state: 'active', missing: [] });
-    expect(hooks.snapshot().docs).toBeTypeOf('function');
+    expect([...tabs]).toEqual(['example/operation']);
     runtime.unload('example');
-    expect(hooks.snapshot()).toEqual({});
+    expect(tabs.size).toBe(0);
   });
 });
 

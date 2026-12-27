@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { PLUGIN_EXAMPLE, type PluginCompileError } from '@openapi-parser/core';
+import { getHost } from '../host';
 import { usePlugins, type StoredPlugin } from '../composables/usePlugins';
 import {
   pluginSettingsSections,
@@ -150,6 +151,15 @@ function startNew(): void {
   draftCode.value = PLUGIN_EXAMPLE;
 }
 
+// Чтение файла не исполняет его: пользователь видит код до явного применения.
+async function importPlugin() {
+  const file = await getHost().pickTextFile();
+  if (!file) return;
+  startNew();
+  draftName.value = file.name.replace(/\.(?:m?js|txt)$/i, '');
+  draftCode.value = file.text;
+}
+
 function save(): void {
   const name = draftName.value.trim() || t('plugins.untitled');
   if (adding.value) {
@@ -222,6 +232,7 @@ function onTab(event: KeyboardEvent): void {
       <div class="body">
         <aside class="sidebar">
           <button class="new-btn" type="button" @click="startNew">＋ {{ t('plugins.new') }}</button>
+          <button class="new-btn" type="button" @click="importPlugin">{{ t('plugins.import') }}</button>
 
           <p v-if="!rows.length && !adding" class="note">{{ t('plugins.empty') }}</p>
           <ul v-if="rows.length" class="list">

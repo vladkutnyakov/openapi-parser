@@ -1,10 +1,10 @@
 import { computed, shallowRef, type Component, type VNode } from 'vue';
-import type { EndpointEntry, GeneratedBlock, OpenApiSpec, PluginContext } from '@openapi-parser/core';
+import type { EndpointEntry, OpenApiSpec, PluginContext } from '@openapi-parser/core';
 
 export interface ViewData {
   spec: OpenApiSpec | null;
   endpoint: EndpointEntry | null;
-  blocks: GeneratedBlock[];
+  blocks: unknown[];
   active: boolean;
   sessionSource?: string;
   close?: () => void;
@@ -70,5 +70,6 @@ function views<T extends Tab | Panel>(autoSelect: boolean) {
 
 export const tabs = views<Tab>(true);
 export const panels = views<Panel>(false);
+export const overlays = views<Panel>(false);
 export const { active: activeTab, visible: visibleTabs, open: openTab } = tabs;
 export const { active: activePanel, visible: visiblePanels, selected: activePanelId } = panels;

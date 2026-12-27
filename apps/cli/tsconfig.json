@@ -2,7 +2,12 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2021"],
-    "types": ["node"]
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@openapi-parser/core": ["../../packages/core/src/index.ts"],
+      "@openapi-parser/types-plugin": ["../../../openapi-types-plugin/src/core/index.ts", "./src/core-contract.d.ts"]
+    }
   },
   "include": ["src"]
 }

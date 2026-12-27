@@ -3,33 +3,26 @@ import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import SpecSourceBar from './components/SpecSourceBar.vue';
 import EndpointList from './components/EndpointList.vue';
 import EndpointTabs from './components/EndpointTabs.vue';
-import TypeOutput from './components/TypeOutput.vue';
 import OperationView from './components/OperationView.vue';
-import HooksEditor from './components/HooksEditor.vue';
 import PluginManager from './components/PluginManager.vue';
-import SpecDiffView from './components/SpecDiffView.vue';
 import SchemaPanel from './components/SchemaPanel.vue';
 import PluginSurfaces from './components/PluginSurfaces.vue';
 import PluginFeedback from './components/PluginFeedback.vue';
-import { invoke, notificationsService, toolbar, uiService, type PluginUi } from './composables/pluginUi';
-import { activePanel, activePanelId, visiblePanels } from './composables/pluginTabs';
+import { blocks, invoke, notificationsService, toolbar, typeActions, uiService, type PluginUi } from './composables/pluginUi';
+import { activePanel, activePanelId, overlays, visiblePanels } from './composables/pluginTabs';
 import { useOperationPlugins } from './composables/useOperationPlugins';
 import { requestService } from './composables/pluginRequest';
 import { settingsService, themeService } from './composables/pluginPreferences';
-import { useSpec } from './composables/useSpec';
+import { specErrorMessage, useSpec } from './composables/useSpec';
 import { useUrlState } from './composables/useUrlState';
-import { useHooks } from './composables/useHooks';
-import { useHooksEditor } from './composables/useHooksEditor';
 import { useLocale } from './composables/useLocale';
 import { usePlugins } from './composables/usePlugins';
 import { builtins, useBuiltin } from './composables/useBuiltin';
 import {
   closeEndpointTab,
   closeEndpointTabs,
-  generateBlocksWithErrors,
   resolveJsonPointer,
   ScopedService,
-  stripComments,
   openEndpointTab,
   orderEndpointTabs,
   parseOpenTabs,
@@ -37,18 +30,11 @@ import {
   serializeOpenTabs,
   type EndpointEntry,
   type EndpointTabAction,
-  type GeneratedBlock,
 } from '@openapi-parser/core';
 import { getHost, hostStorage } from './host';
 import { t } from './i18n';
 
-// Веб-версия показывает документацию операции, панель VSCode — прежний экран типов.
-const props = defineProps<{ docs?: boolean }>();
-
-// Корень зовёт useLocale первым, хотя тоггл рисует SpecSourceBar: ленивая
-// инициализация должна отработать до того, как кто-то позовёт t() — в том числе
-// computed blocks ниже.
-useLocale();
+const { locale } = useLocale();
 
 const {
   source,
@@ -158,13 +144,7 @@ const tagOrder = computed(() =>
   (spec.value?.tags ?? []).map((tag) => tag.name).filter((name): name is string => Boolean(name)),
 );
 
-// правила генерации задаёт пользователь (пресеты хуков)
-const { hooks } = useHooks();
-// открытость редактора правил и менеджера плагинов лежит в composable: о них знает
-// и TypeOutput — он не должен перехватывать Ctrl+F, пока модалка поверх всего
-const { open: hooksEditorOpen } = useHooksEditor();
-const { emit: emitPluginEvent, managerOpen, runtime, runCommand, startPlugins } = usePlugins();
-const diffOpen = ref(false);
+const { emit: emitPluginEvent, managerOpen, runtime, startPlugins } = usePlugins();
 
 const SCHEMA_PANEL_KEY = 'openapi-parser:schema-panel-open';
 const schemaId = 'builtin:schemas';
@@ -185,27 +165,21 @@ watch(spec, (current) => {
 
 watch(selected, (endpoint) => emitPluginEvent('endpoint/selected', { endpoint }));
 
-const blocks = computed<GeneratedBlock[]>(() => {
-  if (!spec.value || !selected.value) return [];
-  try {
-    return generateBlocksWithErrors(spec.value, selected.value, hooks.value).blocks;
-  } catch (e) {
-    // В отличие от комментариев в сгенерированном коде, это сообщение никуда
-    // из панели не уезжает — поэтому переводится вместе с интерфейсом.
-    return [
-      {
-        name: null,
-        code: t('output.generationError', { message: e instanceof Error ? e.message : String(e) }),
-      },
-    ];
-  }
-});
-
 const host = getHost();
 const services = {
+  app: {
+    get locale() { return locale.value; },
+    get managerOpen() { return managerOpen.value; },
+    get typeActions() { return typeActions.value; },
+    storage: hostStorage,
+    invoke,
+  },
   spec: {
     get current() { return spec.value; },
     get source() { return source.value; },
+    get recent() { return recent.value; },
+    load: (path: string, signal?: AbortSignal) => host.loadSpec(path, signal),
+    errorMessage: specErrorMessage,
     get schemas() { return spec.value?.components?.schemas ?? {}; },
     resolve: (pointer: string) => resolveJsonPointer(spec.value, pointer),
     reload: load,
@@ -218,15 +192,6 @@ const services = {
       selectEndpoint(id);
       return true;
     },
-  },
-  generator: {
-    get blocks() { return blocks.value; },
-    generate(id = selectedId.value) {
-      const entry = endpointsById.value.get(id);
-      if (!entry || !spec.value) throw new Error(`Unknown endpoint: ${id}`);
-      return generateBlocksWithErrors(spec.value, entry, hooks.value);
-    },
-    stripComments,
   },
   clipboard: { writeText: (text: string) => host.copyText(text) },
   files: {
@@ -247,29 +212,7 @@ for (const [name, service] of Object.entries(services)) {
   });
 }
 
-const appActions = [
-  { id: 'builtin:diff', title: 'specdiff.open', icon: '⇄', run() { diffOpen.value = true; } },
-  { id: 'builtin:rules', title: 'rules.open', icon: '⚙', run() { hooksEditorOpen.value = true; } },
-] as const;
-for (const action of appActions) {
-  useBuiltin(action.id, () => t(action.title), {
-    inject: ['commands', 'ui'],
-    apply(ctx) {
-      ctx.commands!.register(action);
-      ctx.effect(() => () => {
-        if (action.id === 'builtin:diff') diffOpen.value = false;
-        else hooksEditorOpen.value = false;
-      });
-      ctx.get<PluginUi>('ui')!.registerButton({
-        id: action.id, icon: action.icon,
-        get title() { return t(action.title); },
-        run: () => runCommand(action.id),
-      });
-    },
-  });
-}
-
-if (props.docs) useOperationPlugins();
+useOperationPlugins();
 
 useBuiltin(schemaId, () => t('docs.schemas'), {
   inject: ['ui', 'spec'],
@@ -382,8 +325,8 @@ function startResize(e: PointerEvent) {
 }
 
 // Экран операции живёт в правой колонке: max-content широкого кода иначе распирал бы
-// сетку, и прокручивался бы не он, а страница. Экран типов VSCode не трогаем.
-const columns = computed(() => `${columnWidth.value}px ${props.docs ? 'minmax(0, 1fr)' : '1fr'}`);
+// сетку, и прокручивался бы не он, а страница.
+const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
 </script>
 
 <template>
@@ -404,14 +347,7 @@ const columns = computed(() => `${columnWidth.value}px ${props.docs ? 'minmax(0,
       @run="invoke"
       @open-plugins="managerOpen = true"
     />
-    <SpecDiffView
-      v-if="diffOpen"
-      :source="source"
-      :recent="recent"
-      :hooks="hooks"
-      @close="diffOpen = false"
-    />
-    <div v-else class="content" :style="{ gridTemplateColumns: columns }">
+    <div class="content" :style="{ gridTemplateColumns: columns }">
       <!--
         Свёрнутый список — полоса с кнопкой, а не нулевая колонка: вернуть его надо
         и тогда, когда эндпоинт не выбран и шапки вывода с кнопками нет вовсе.
@@ -475,8 +411,7 @@ const columns = computed(() => `${columnWidth.value}px ${props.docs ? 'minmax(0,
           </div>
         </div>
         <div class="workspace">
-          <OperationView v-if="docs" :spec="spec" :entry="selected" :blocks="blocks" :session-source="sessionSource" />
-          <TypeOutput v-else :blocks="blocks" />
+          <OperationView :spec="spec" :entry="selected" :blocks="blocks" :session-source="sessionSource" />
           <div
             v-if="activePanel"
             :key="activePanel.key"
@@ -498,7 +433,15 @@ const columns = computed(() => `${columnWidth.value}px ${props.docs ? 'minmax(0,
         </div>
       </div>
     </div>
-    <HooksEditor v-if="hooksEditorOpen" :spec="spec" :entry="selected" @close="hooksEditorOpen = false" />
+    <PluginSurfaces
+      v-for="overlay in overlays.visible.value"
+      :key="overlay.key"
+      :view="overlay"
+      :spec="spec"
+      :endpoint="selected"
+      :blocks="blocks"
+      :active="true"
+    />
     <PluginManager v-if="managerOpen" @close="managerOpen = false">
       <template #builtin>
         <details class="builtin-plugins">
@@ -615,25 +558,6 @@ body {
 }
 .hljs-built_in {
   color: var(--hl-builtin);
-}
-/*
- * Подсветка совпадений поиска по типам. Рисуется CSS Custom Highlight API поверх
- * существующих текстовых узлов, поэтому разметка hljs не трогается вовсе и
- * совпадение спокойно пересекает границы <span> токенов.
- *
- * Правила обязаны жить в глобальном блоке: scoped-стили работают через дописывание
- * атрибута [data-v-*], а подсветка — не элемент, дописывать не к чему, и такое
- * правило не совпало бы никогда.
- *
- * Только background-color: ::highlight() поддерживает узкий набор свойств, и
- * text-decoration с text-shadow из него Firefox игнорирует — различие активного
- * совпадения и остальных должно держаться на фоне.
- */
-::highlight(openapi-find) {
-  background-color: var(--find-match-bg);
-}
-::highlight(openapi-find-active) {
-  background-color: var(--find-match-active-bg);
 }
 
 /*

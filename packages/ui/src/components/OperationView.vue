@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue';
-import type { EndpointEntry, GeneratedBlock, OpenApiSpec } from '@openapi-parser/core';
+import type { EndpointEntry, OpenApiSpec } from '@openapi-parser/core';
 import { t } from '../i18n';
 import { activeTab, openTab, visibleTabs } from '../composables/pluginTabs';
 import { useOperationCopy } from '../composables/useOperationCopy';
@@ -9,7 +9,7 @@ import PluginSurfaces from './PluginSurfaces.vue';
 const props = defineProps<{
   spec: OpenApiSpec | null;
   entry: EndpointEntry | null;
-  blocks: GeneratedBlock[];
+  blocks: unknown[];
   sessionSource?: string;
 }>();
 

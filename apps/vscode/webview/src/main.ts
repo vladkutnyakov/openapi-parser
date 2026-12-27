@@ -6,7 +6,7 @@ import { installCopyShortcut } from './copy-shortcut';
 import './vscode-theme.css';
 
 const host = createVscodeHost();
-// setHost до createApp: useHooks и useTheme читают хранилище при первом вызове
+// Хост нужен до первого обращения к настройкам приложения.
 setHost(host);
 installCopyShortcut(host);
 

@@ -2,7 +2,7 @@ import { createApp } from 'vue';
 import { App, setHost } from '@openapi-parser/ui';
 import { createWebHost } from './host-web';
 
-// setHost до createApp: useHooks и useTheme читают хранилище на этапе выполнения модуля
+// Хост нужен до первого обращения к настройкам приложения.
 setHost(createWebHost());
 
-createApp(App, { docs: true }).mount('#app');
+createApp(App).mount('#app');

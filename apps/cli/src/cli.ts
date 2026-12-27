@@ -1,14 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import {
-  checkTypesAgainstSpec,
-  compileHooks,
-  SpecError,
-  type ErrorParams,
-  type FieldDiff,
-  type GeneratorHooks,
-  type OpenApiSpec,
-} from '@openapi-parser/core';
+import { SpecError, type ErrorParams, type OpenApiSpec } from '@openapi-parser/core';
+import { checkTypesAgainstSpec, compileHooks, type FieldDiff, type GeneratorHooks } from '@openapi-parser/types-plugin';
 import { loadSpecFromSource } from '@openapi-parser/core/node';
 
 const USAGE = `Usage: openapi-parser check <spec> <types.ts> [--hooks <hooks.js>]

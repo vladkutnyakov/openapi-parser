@@ -1,11 +1,9 @@
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import {
   CommandRegistry,
   compilePlugin,
-  HookRegistry,
   PluginRuntime,
   type CompiledPlugin,
-  type GeneratorHooks,
   type PluginCommand,
   type PluginCompileError,
   type PluginEvents,
@@ -24,7 +22,6 @@ export interface StoredPlugin {
 const PLUGINS_KEY = 'openapi-parser:plugins';
 const PLUGIN_DATA_PREFIX = 'openapi-parser:plugin-data:';
 
-const hooksRegistry = new HookRegistry();
 const commandRegistry = new CommandRegistry();
 
 const plugins = ref<StoredPlugin[]>([]);
@@ -33,15 +30,9 @@ const compileErrors = ref<Record<string, PluginCompileError>>({});
 const commands = ref<PluginCommand[]>([]);
 const runtimeErrors = ref<string[]>([]);
 const managerOpen = ref(false);
-const hooksRevision = ref(0);
 
 let runtime: PluginRuntime | null = null;
 let initialized = false;
-
-const pluginHooks = computed<GeneratorHooks>(() => {
-  void hooksRevision.value;
-  return hooksRegistry.snapshot();
-});
 
 function setRuntimeStatus(id: string, status: PluginStatus | null): void {
   if (status) {
@@ -92,18 +83,11 @@ function init(): void {
       runtimeErrors.value = [...runtimeErrors.value.slice(-19), `${pluginId}: ${message}`];
     },
   });
-  runtime.load('builtin:hooks', {
-    inject: [],
-    apply: (ctx) => ctx.provide('hooks', hooksRegistry),
-  });
   runtime.load('builtin:commands', {
     inject: [],
     apply: (ctx) => ctx.provide('commands', commandRegistry),
   });
 
-  hooksRegistry.subscribe(() => {
-    hooksRevision.value++;
-  });
   commandRegistry.subscribe(() => {
     commands.value = commandRegistry.list().filter((command) => !command.id.startsWith('builtin:'));
   });
@@ -269,7 +253,6 @@ export function usePlugins() {
 
   return {
     plugins,
-    pluginHooks,
     runtimeStatuses,
     compileErrors,
     commands,

@@ -1,9 +1,11 @@
-import { computed, defineComponent, h, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from 'vue';
+import * as vue from 'vue';
+import { computed, shallowRef } from 'vue';
 import type { PluginContext } from '@openapi-parser/core';
-import { panels, tabs, type Panel, type Tab } from './pluginTabs';
+import { overlays, panels, tabs, type Panel, type Tab } from './pluginTabs';
 
-// Тот же экземпляр Vue, что у оболочки: хуки жизненного цикла работают внутри setup.
-const vue = Object.freeze({ h, ref, shallowRef, reactive, computed, watch, watchEffect, onMounted, onUnmounted, nextTick, defineComponent });
+// Скомпилированные SFC используют и внутренние хелперы Vue. Экземпляр общий с оболочкой.
+const blockProvider = shallowRef<() => unknown[]>();
+export const blocks = computed(() => blockProvider.value?.() ?? []);
 
 interface Contribution {
   id: string;
@@ -73,6 +75,8 @@ export interface PluginUi {
   showDialog(title: string, text: string): void;
   registerButton(item: Button): () => void;
   registerPanel(item: Panel): () => void;
+  registerOverlay(item: Panel): () => void;
+  provideBlocks(provider: () => unknown[]): () => void;
   registerTypeAction(item: TypeAction): () => void;
 }
 
@@ -87,6 +91,14 @@ export function uiService(ctx: PluginContext): PluginUi {
     registerTab: item => tabs.register(ctx, item),
     openTab: tabs.open,
     registerPanel: item => panels.register(ctx, item),
+    registerOverlay: item => overlays.register(ctx, item),
+    provideBlocks(provider) {
+      if (typeof provider !== 'function' || blockProvider.value) throw new Error('Expected a unique block provider');
+      return ctx.effect(() => {
+        blockProvider.value = provider;
+        return () => { blockProvider.value = undefined; };
+      });
+    },
     openPanel: panels.open,
     registerButton(item: Button) {
       if (typeof item?.icon !== 'string' || !item.icon.trim()) throw new TypeError('Expected button icon');
