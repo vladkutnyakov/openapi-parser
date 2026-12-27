@@ -24,7 +24,7 @@ End Function
 If Not PortListening() Then
   ' dist собирается npm run build; без него vite preview умирает молча в скрытом окне.
   If Not fs.FileExists(repo & "\apps\web\dist\index.html") Then
-    MsgBox "dist отсутствует — сначала выполните npm run build в корне репозитория.", 48, "OpenAPI Types Tools"
+    MsgBox "dist отсутствует — сначала выполните npm run build в корне репозитория.", 48, "Qapi"
     WScript.Quit
   End If
   sh.CurrentDirectory = repo
@@ -35,7 +35,7 @@ If Not PortListening() Then
   Next
   ' Скрипт стартовал молча — без этой подсказки провал выглядел бы как «ничего не произошло».
   If Not PortListening() Then
-    MsgBox "Сервер не поднялся за 10 с. Проверьте, что npm run build проходит, и запустите npm run preview в терминале для диагностики.", 48, "OpenAPI Types Tools"
+    MsgBox "Сервер не поднялся за 10 с. Проверьте, что npm run build проходит, и запустите npm run preview в терминале для диагностики.", 48, "Qapi"
     WScript.Quit
   End If
 End If
@@ -49,7 +49,7 @@ chrome = sh.RegRead("HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\ch
 On Error GoTo 0
 If chrome = "" Then chrome = sh.ExpandEnvironmentStrings("%ProgramFiles%") & "\Google\Chrome\Application\chrome.exe"
 If Not fs.FileExists(chrome) Then
-  MsgBox "Chrome не найден — установите Chrome или поправьте путь в scripts\serve-preview.vbs.", 48, "OpenAPI Types Tools"
+  MsgBox "Chrome не найден — установите Chrome или поправьте путь в scripts\serve-preview.vbs.", 48, "Qapi"
   WScript.Quit
 End If
 sh.Run """" & chrome & """ --app=http://localhost:4173", 0, False

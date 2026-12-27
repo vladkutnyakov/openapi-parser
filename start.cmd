@@ -26,10 +26,10 @@ netstat -ano | findstr /c:":4173 " | findstr /i "LISTENING" >nul
 if not errorlevel 1 goto open
 
 rem The server lives in a minimized window: closing it stops the app.
-start "openapi-parser" /min cmd /c "npm run preview"
+start "Qapi" /min cmd /c "npm run preview"
 powershell -NoProfile -Command "for($i=0;$i -lt 60;$i++){try{$c=New-Object Net.Sockets.TcpClient;$c.Connect('127.0.0.1',4173);$c.Close();exit 0}catch{Start-Sleep -Milliseconds 250}};exit 1"
 if errorlevel 1 (
-  echo Server did not start - check the "openapi-parser" window.
+  echo Server did not start - check the "Qapi" window.
   pause
   exit /b 1
 )

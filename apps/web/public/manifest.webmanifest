@@ -1,6 +1,6 @@
 {
-  "name": "OpenAPI Parser TS",
-  "short_name": "OpenAPI Parser",
+  "name": "Qapi",
+  "short_name": "Qapi",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

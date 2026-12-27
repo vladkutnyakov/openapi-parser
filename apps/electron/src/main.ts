@@ -1,4 +1,5 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron';
+import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { technicalError } from '@openapi-parser/core';
@@ -8,9 +9,13 @@ import type { SpecLoadResult } from '@openapi-parser/ui';
 import { CHANNELS } from './ipc';
 import { clearLogin, openLogin, sessionFetch } from './request-sessions';
 
-// Имя до любого обращения к путям: от него зависит папка состояния (userData),
-// и без этого она называлась бы по имени npm-пакета — @openapi-parser/desktop.
-app.setName('OpenAPI Types Tools');
+app.setName('Qapi');
+// Сохраняем плагины, историю и сессии Chromium при обновлении без копирования профиля.
+const previousProfile = join(app.getPath('appData'), 'OpenAPI Types Tools');
+if (existsSync(previousProfile)) {
+  app.setPath('userData', previousProfile);
+  app.setPath('sessionData', previousProfile);
+}
 
 /** Ручной ввод для закрытой спеки: не делится между спеками с одним origin. */
 const authCookies = new Map<string, { origin: string; value: string }>();
@@ -137,7 +142,7 @@ function createWindow() {
     height: 860,
     minWidth: 720,
     minHeight: 480,
-    title: 'OpenAPI Types Tools',
+    title: app.getName(),
     // иконка окна и панели задач: тот же файл, что vite кладёт из public/ в dist/
     icon: join(__dirname, '..', 'dist', 'icon.png'),
     autoHideMenuBar: true, // меню нужно редко; Alt возвращает его обратно

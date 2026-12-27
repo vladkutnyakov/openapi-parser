@@ -12,7 +12,7 @@ import { join, resolve } from 'node:path';
  * В stage/ симлинков нет, а бандл самодостаточен — класть туда больше нечего.
  */
 const STAGE = 'stage';
-const OUT = 'openapi-parser.vsix';
+const OUT = 'qapi.vsix';
 
 // vsce ругается на отсутствие .vscodeignore в stage/ — предупреждение ожидаемо и
 // безвредно: в stage/ кладётся ровно то, что должно уехать в пакет, игнорировать нечего.

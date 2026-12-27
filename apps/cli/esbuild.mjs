@@ -25,7 +25,7 @@ if (!existsSync(pluginEntry)) {
 // воркспейса, а CLI должен запускаться обычным `node` без сборщика.
 await build({
   entryPoints: ['src/cli.ts'],
-  outfile: 'dist/openapi-parser.mjs',
+  outfile: 'dist/qapi.mjs',
   bundle: true,
   platform: 'node',
   format: 'esm',

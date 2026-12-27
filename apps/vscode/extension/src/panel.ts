@@ -26,7 +26,7 @@ export class SpecPanel {
 
     const panel = vscode.window.createWebviewPanel(
       'openapiParser',
-      'OpenAPI Parser TS',
+      'Qapi',
       // Active: панель открывают из Activity Bar как самостоятельный инструмент,
       // а не «рядом с файлом», — ей нужна обычная вкладка в текущей группе
       vscode.ViewColumn.Active,
@@ -215,7 +215,7 @@ export class SpecPanel {
                font-src ${webview.cspSource};"
     />
     <link rel="stylesheet" href="${styles}" />
-    <title>OpenAPI Parser TS</title>
+    <title>Qapi</title>
     ${highlight}
   </head>
   <body>

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "OpenAPI Types Tools — типы и документация эндпоинта из OpenAPI 3 в отдельном окне",
+  "description": "Qapi — просмотр OpenAPI, выполнение запросов и подключение плагинов",
   "author": {
     "name": "Vlad Kutnyakov",
     "email": "kutnyakov1@yandex.ru"
@@ -25,7 +25,7 @@
   },
   "build": {
     "appId": "com.vladkutnyakov.openapi-types-tools",
-    "productName": "OpenAPI Types Tools",
+    "productName": "Qapi",
     "electronVersion": "33.4.11",
     "directories": {
       "output": "release"

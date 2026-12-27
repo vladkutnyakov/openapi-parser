@@ -1,16 +1,14 @@
 **English** · [Русский](https://github.com/vladkutnyakov/openapi-parser/blob/master/apps/vscode/README-RU.md)
 
-# OpenAPI Types Tools
+# Qapi — Quick API
 
-Pick an endpoint from an OpenAPI 3.x spec and get ready-to-paste TypeScript types: path and query parameters, the request body, every response, and all referenced DTOs — under the names your backend actually uses.
-
-Built so you don't have to retype types from Swagger UI by hand, or eyeball contracts every time the backend changes them.
+Explore OpenAPI 3.x endpoints, inspect schemas and send requests in VS Code. Install the optional TypeScript plugin to generate types and compare contracts.
 
 ## Getting started
 
 1. Open the panel:
-   - the `{→}` button in the editor title bar — opens the panel beside the current tab and loads that file as the spec;
-   - or the **OpenAPI Types Tools: Open panel** command (Ctrl+Shift+P) — opens it with your last used source.
+   - select the capybara in the Activity Bar and click **Open panel**;
+   - or run **Qapi: Open panel** (Ctrl+Shift+P).
 2. In the top field, enter the spec source — a file path (`C:\specs\api.json`) or a URL (`http://backend-host/v3/api-docs`).
 3. For TypeScript generation, select **Plugins → Import from file**, choose the trusted `openapi-types.js` bundle from `openapi-types-plugin`, and click **Create and apply**.
 4. Pick an endpoint and open **TS types**. Copy a single type or everything at once.

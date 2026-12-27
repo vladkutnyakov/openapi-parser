@@ -5,7 +5,7 @@
   "type": "module",
   "description": "CLI: проверяет сохранённые TS-типы на соответствие OpenAPI 3 спеке",
   "bin": {
-    "openapi-parser": "./dist/openapi-parser.mjs"
+    "qapi": "./dist/qapi.mjs"
   },
   "scripts": {
     "build": "node esbuild.mjs"
