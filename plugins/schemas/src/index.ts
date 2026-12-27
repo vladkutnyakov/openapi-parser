@@ -5,6 +5,10 @@ import SchemaPanel from './SchemaPanel.vue';
 
 export const schemasPlugin = definePlugin({
   id: 'builtin:schemas',
+  manifest: {
+    name: 'Schemas', author: 'Qapi', version: '0.1.0', engines: { qapi: '^1.0.0' },
+    permissions: ['ui', 'spec', 'app'], dependencies: {},
+  },
   title: () => t('docs.schemas'),
   inject: ['ui', 'spec', 'app'],
   apply(ctx) {

@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { resolveJsonPointer, type EndpointEntry } from '@qapi/core';
 import { ScopedService } from '@qapi/plugin-runtime';
-import type { QapiPlugin, QapiServices } from '@qapi/plugin-sdk';
+import { SDK_VERSION, type QapiPlugin, type QapiServices } from '@qapi/plugin-sdk';
 import { overviewPlugin } from '@qapi/overview';
 import { requestPlugin } from '@qapi/request';
 import { schemasPlugin } from '@qapi/schemas';
@@ -153,6 +153,7 @@ export function useWorkspace(extraPlugins: readonly QapiPlugin[] = []) {
   const host = getHost();
   const services = {
     app: {
+      sdkVersion: SDK_VERSION,
       get locale() { return locale.value; },
       get managerOpen() { return managerOpen.value; },
       get typeActions() { return typeActions.value; },
@@ -199,7 +200,7 @@ export function useWorkspace(extraPlugins: readonly QapiPlugin[] = []) {
 
   const bundled = host.sendRequest ? [overviewPlugin, requestPlugin, schemasPlugin] : [overviewPlugin, schemasPlugin];
   for (const plugin of [...bundled, ...extraPlugins]) {
-    useBuiltin(plugin.id, plugin.title, plugin);
+    useBuiltin(plugin);
   }
 
   // Сначала регистрируем сервисы и встроенные действия, затем пользовательский код.

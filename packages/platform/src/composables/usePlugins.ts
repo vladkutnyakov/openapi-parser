@@ -3,7 +3,6 @@ import {
   ScopedService,
   compilePlugin,
   PluginRuntime,
-  type CompiledPlugin,
   type PluginCompileError,
   type PluginEvents,
   type PluginStatus,
@@ -12,12 +11,7 @@ import {
 import { CommandRegistry, type PluginCommand } from '@qapi/plugin-sdk';
 import { hostStorage } from '../host';
 
-export interface StoredPlugin {
-  id: string;
-  name: string;
-  code: string;
-  enabled: boolean;
-}
+import { inspectPackage, runtimeId, withManifest, type StoredPlugin } from '../plugin-package';
 
 const PLUGINS_KEY = 'openapi-parser:plugins';
 const PLUGIN_DATA_PREFIX = 'openapi-parser:plugin-data:';
@@ -29,6 +23,7 @@ const runtimeStatuses = ref<Record<string, PluginStatus>>({});
 const compileErrors = ref<Record<string, PluginCompileError>>({});
 const commands = ref<PluginCommand[]>([]);
 const runtimeErrors = ref<string[]>([]);
+const updates = ref<Record<string, string>>({});
 const managerOpen = ref(false);
 
 let runtime: PluginRuntime | null = null;
@@ -56,22 +51,22 @@ function setCompileError(id: string, error: PluginCompileError | null): void {
   compileErrors.value = next;
 }
 
-function compileFor(plugin: StoredPlugin): CompiledPlugin | null {
-  const result = compilePlugin(plugin.code);
-  setCompileError(plugin.id, result.error);
-  return result.plugin;
-}
-
 function loadPlugin(plugin: StoredPlugin): void {
-  const compiled = compileFor(plugin);
-  if (!compiled) {
-    runtime?.unload(plugin.id);
+  const { issue, manifest } = inspectPackage(plugin.code, plugins.value, plugin);
+  if (issue) {
+    runtime!.unload(plugin.id);
     setRuntimeStatus(plugin.id, null);
     return;
   }
-  runtime!.load(plugin.id, compiled);
+  const result = compilePlugin(plugin.code);
+  setCompileError(plugin.id, result.error);
+  if (!result.plugin) {
+    runtime!.unload(plugin.id);
+    setRuntimeStatus(plugin.id, null);
+    return;
+  }
+  runtime!.load(plugin.id, withManifest(result.plugin, manifest));
 }
-
 
 function init(): void {
   if (initialized) return;
@@ -135,7 +130,12 @@ function readPlugins(): StoredPlugin[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isStoredPlugin);
+    const seen = new Set<string>();
+    return parsed.filter(isStoredPlugin).filter(plugin => {
+      if (seen.has(plugin.id)) return false;
+      seen.add(plugin.id);
+      return true;
+    });
   } catch {
     return [];
   }
@@ -182,35 +182,40 @@ function pluginStorage(pluginId: string): PluginStorage {
 export function usePlugins() {
   init();
 
-  function createPlugin(name: string, code: string, enabled = true): StoredPlugin {
-    const plugin: StoredPlugin = {
-      id: newPluginId(),
-      name: name.trim(),
-      code,
-      enabled,
+  const updateError = ref<PluginCompileError | null>(null);
+
+  function savePlugin(name: string, code: string, editingId?: string): StoredPlugin | null {
+    const current = plugins.value.find(item => item.id === editingId);
+    const { issue, manifest, update } = inspectPackage(code, plugins.value, current);
+    if (issue || update || (editingId && !current)) return null;
+    updateError.value = null;
+    // Не заменяем рабочую версию повреждённым бандлом. Отключённый код не вычисляем.
+    const checked = current?.enabled && updates.value[current.id] === code ? compilePlugin(code) : null;
+    if (checked?.error) {
+      updateError.value = checked.error;
+      return null;
+    }
+    const next = {
+      id: current?.id ?? (manifest ? runtimeId(manifest.id) : newPluginId()),
+      name: manifest?.name ?? name.trim(), code, enabled: current?.enabled ?? true,
     };
-    plugins.value = [...plugins.value, plugin];
+    plugins.value = current ? plugins.value.map(item => item === current ? next : item) : [...plugins.value, next];
     persist();
-    if (enabled) loadPlugin(plugin);
-    return plugin;
+    if (checked?.plugin) runtime!.load(next.id, withManifest(checked.plugin, manifest));
+    else if (next.enabled && current?.code !== code) loadPlugin(next);
+    return next;
   }
 
-  function updatePlugin(id: string, patch: { name?: string; code?: string }): void {
-    const index = plugins.value.findIndex((plugin) => plugin.id === id);
-    if (index < 0) return;
-    const current = plugins.value[index];
-    const next: StoredPlugin = {
-      ...current,
-      name: patch.name !== undefined ? patch.name : current.name,
-      code: patch.code !== undefined ? patch.code : current.code,
-    };
-    const list = [...plugins.value];
-    list[index] = next;
-    plugins.value = list;
-    persist();
+  // Непроверенный JS не попадает в постоянное хранилище до явного принятия обновления.
+  function stageUpdate(code: string): string | null {
+    const { update, manifest } = inspectPackage(code, plugins.value);
+    if (!update || !manifest) return null;
+    updates.value = { ...updates.value, [update.id]: code };
+    return update.id;
+  }
 
-    const codeChanged = next.code !== current.code;
-    if (next.enabled && codeChanged) loadPlugin(next);
+  function dismissUpdate(id: string) {
+    delete updates.value[id];
   }
 
   function setEnabled(id: string, enabled: boolean): void {
@@ -235,6 +240,7 @@ export function usePlugins() {
   }
 
   function deletePlugin(id: string): void {
+    dismissUpdate(id);
     runtime?.unload(id);
     setRuntimeStatus(id, null);
     setCompileError(id, null);
@@ -259,8 +265,7 @@ export function usePlugins() {
     runtimeErrors,
     managerOpen,
     startPlugins,
-    createPlugin,
-    updatePlugin,
+    savePlugin, updateError, updates, stageUpdate, dismissUpdate,
     setEnabled,
     deletePlugin,
     runCommand,

@@ -8,7 +8,7 @@ import PluginManager from './components/PluginManager.vue';
 import PluginSurfaces from './components/PluginSurfaces.vue';
 import PluginFeedback from './components/PluginFeedback.vue';
 import {
-  activePanel, blocks, builtins, hostStorage, invoke, overlays, toolbar, useWorkspace, visiblePanels,
+  activePanel, blocks, hostStorage, invoke, overlays, toolbar, useWorkspace, visiblePanels,
 } from '@qapi/platform';
 import type { QapiPlugin } from '@qapi/plugin-sdk';
 import { t } from '@qapi/plugin-sdk/i18n';
@@ -195,17 +195,7 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
       :blocks="blocks"
       :active="true"
     />
-    <PluginManager v-if="managerOpen" @close="managerOpen = false">
-      <template #builtin>
-        <details class="builtin-plugins">
-          <summary>{{ t('plugins.builtin') }}</summary>
-          <label v-for="item in builtins" :key="item.id">
-            <input type="checkbox" :checked="item.enabled" @change="item.toggle()" />
-            {{ item.title() }}
-          </label>
-        </details>
-      </template>
-    </PluginManager>
+    <PluginManager v-if="managerOpen" @close="managerOpen = false" />
     <PluginFeedback />
   </div>
 </template>
@@ -380,14 +370,6 @@ body {
   background: var(--panel);
 }
 /* Кнопка панели схем — отдельной строкой под вкладками, с горизонтальной линией и отступом */
-.builtin-plugins {
-  padding: 8px;
-  color: var(--text);
-  font-size: 12px;
-}
-.builtin-plugins summary, .builtin-plugins label { cursor: pointer; }
-.builtin-plugins label { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
-.builtin-plugins input { accent-color: var(--accent); }
 .schemas-bar {
   display: flex;
   gap: 6px;

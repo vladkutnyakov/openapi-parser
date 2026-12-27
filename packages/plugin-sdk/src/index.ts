@@ -8,6 +8,9 @@ import type { RecentSource } from './recent-sources';
 import type { RequestService } from './request';
 import type { PluginUi, TypeAction } from './ui';
 import './events';
+import type { PluginManifest } from './manifest';
+
+export * from './manifest';
 
 export * from './commands';
 export * from './host';
@@ -22,6 +25,7 @@ export interface QapiServices {
   ui: PluginUi;
   app: {
     readonly locale: Locale;
+    readonly sdkVersion: string;
     readonly managerOpen: boolean;
     readonly typeActions: TypeAction[];
     readonly storage: HostStorage;
@@ -54,6 +58,7 @@ export interface QapiServices {
 export type QapiContext<K extends keyof QapiServices> = PluginContext & Pick<QapiServices, K>;
 
 export interface QapiPlugin extends CompiledPlugin {
+  manifest?: PluginManifest;
   id: string;
   title(): string;
 }
@@ -63,12 +68,14 @@ export function definePlugin<K extends keyof QapiServices = never>(definition: {
   id: string;
   title(): string;
   inject: K[];
+  manifest?: Omit<PluginManifest, 'id' | 'main'>;
   apply(ctx: QapiContext<K>): unknown;
 }): QapiPlugin {
   return {
     id: definition.id,
     title: definition.title,
     inject: definition.inject,
+    manifest: definition.manifest && { ...definition.manifest, id: definition.id, main: 'index.js' },
     apply: ctx => definition.apply(ctx as QapiContext<K>),
   };
 }

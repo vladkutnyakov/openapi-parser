@@ -7,7 +7,7 @@ import App from './App.vue';
 export function createQapiApp({ host, plugins }: { host: HostBridge; plugins?: readonly QapiPlugin[] }) {
   const ids = new Set<string>();
   for (const { id } of plugins ?? []) {
-    if (!id.trim() || id.startsWith('builtin:') || ids.has(id)) throw new Error(`Invalid plugin id: ${id}`);
+    if (!id.trim() || /^(?:builtin|plugin):/.test(id) || ids.has(id)) throw new Error(`Invalid plugin id: ${id}`);
     ids.add(id);
   }
   setHost(host);

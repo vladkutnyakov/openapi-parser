@@ -5,6 +5,10 @@ import OperationRequest from './OperationRequest.vue';
 
 export const requestPlugin = definePlugin({
   id: 'builtin:tab-request',
+  manifest: {
+    name: 'Request', author: 'Qapi', version: '0.1.0', engines: { qapi: '^1.0.0' },
+    permissions: ['ui', 'spec', 'request', 'clipboard', 'app'], dependencies: {},
+  },
   title: () => t('request.title'),
   inject: ['ui', 'request', 'clipboard', 'app'],
   apply(ctx) {

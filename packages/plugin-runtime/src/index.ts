@@ -1,3 +1,6 @@
+import { satisfiesVersion } from './versions';
+export * from './versions';
+
 /**
  * Плагинная подсистема в духе Cordis из DeepSeek Harness: плагин объявляет
  * зависимости через `inject`, получает `ctx` с сервисами, событиями и эффектами,
@@ -45,6 +48,10 @@ export class ScopedService<T> {
 export interface CompiledPlugin {
   inject: string[];
   apply: (ctx: PluginContext) => unknown;
+  /** Версия плагина для проверки зависимостей других плагинов. */
+  version?: string;
+  /** Зависимости от других плагинов: runtime id -> диапазон версий. */
+  dependencies?: Record<string, string>;
 }
 
 export const ALL_PLUGIN_COMPILE_ERROR_CODES = [
@@ -131,6 +138,10 @@ export interface PluginStatus {
   state: PluginState;
   missing: string[];
   error?: string;
+  /** Отсутствующие или несовместимые плагины (их runtime id). */
+  missingPlugins?: string[];
+  /** Runtime id плагинов, образующих цикл зависимостей. */
+  cycle?: string[];
 }
 
 export interface PluginRuntimeOptions {
@@ -173,6 +184,13 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
     return false;
   }
   return 'then' in value && typeof value.then === 'function';
+}
+
+function sameStatusList(left: string[] | undefined, right: string[] | undefined): boolean {
+  if (left === right) return true;
+  const a = left ?? [];
+  const b = right ?? [];
+  return a.length === b.length && a.every((item, index) => item === b[index]);
 }
 
 /**
@@ -324,7 +342,12 @@ export class PluginRuntime {
       stopped = false;
       for (const record of [...this.records.values()]) {
         if (record.phase !== 'active' && record.phase !== 'starting') continue;
-        if (!this.missingDeps(record).length) continue;
+        if (
+          !this.missingServiceDeps(record).length &&
+          !this.missingPluginDeps(record).length
+        ) {
+          continue;
+        }
         this.stop(record);
         stopped = true;
       }
@@ -332,9 +355,10 @@ export class PluginRuntime {
 
     for (const record of [...this.records.values()]) {
       if (record.phase !== 'idle') continue;
-      const missing = this.missingDeps(record);
-      if (missing.length) {
-        this.setStatus(record, { state: 'waiting', missing });
+      const missing = this.missingServiceDeps(record);
+      const missingPlugins = this.missingPluginDeps(record);
+      if (missing.length || missingPlugins.length) {
+        this.setStatus(record, this.waitingStatus(record, missing, missingPlugins));
         continue;
       }
       this.start(record);
@@ -393,10 +417,13 @@ export class PluginRuntime {
     record.phase = 'idle';
     record.token++;
     this.cleanup(record);
-    const missing = this.missingDeps(record);
+    const missing = this.missingServiceDeps(record);
+    const missingPlugins = this.missingPluginDeps(record);
     this.setStatus(
       record,
-      missing.length ? { state: 'waiting', missing } : { state: 'idle', missing: [] },
+      missing.length || missingPlugins.length
+        ? this.waitingStatus(record, missing, missingPlugins)
+        : { state: 'idle', missing: [] },
     );
   }
 
@@ -414,8 +441,88 @@ export class PluginRuntime {
     record.cleanups.length = 0;
   }
 
-  private missingDeps(record: PluginRecord): string[] {
+  private missingServiceDeps(record: PluginRecord): string[] {
     return record.plugin.inject.filter((name) => !this.services.has(name));
+  }
+
+  private versionMatches(provider: PluginRecord, range: string): boolean {
+    const version = provider.plugin.version;
+    return version === undefined ? range === '*' : satisfiesVersion(version, range);
+  }
+
+  private missingPluginDeps(record: PluginRecord): string[] {
+    const dependencies = record.plugin.dependencies;
+    if (!dependencies) return [];
+    const missing: string[] = [];
+    for (const [id, range] of Object.entries(dependencies)) {
+      const provider = this.records.get(id);
+      if (!provider || provider.phase !== 'active' || !this.versionMatches(provider, range)) {
+        missing.push(id);
+      }
+    }
+    return missing;
+  }
+
+  /** Плагины, которые одновременно достижимы из record и могут вернуться к нему. */
+  private findCycle(record: PluginRecord): string[] | undefined {
+    if (record.phase !== 'idle') return undefined;
+    const graph = new Map<string, string[]>();
+    for (const current of this.records.values()) {
+      if (current.phase !== 'idle' || !current.plugin.dependencies) continue;
+      const edges: string[] = [];
+      for (const id of Object.keys(current.plugin.dependencies)) {
+        const target = this.records.get(id);
+        if (target && target.phase === 'idle') edges.push(id);
+      }
+      if (edges.length) graph.set(current.id, edges);
+    }
+    if (!graph.has(record.id)) return undefined;
+
+    const forward = new Set<string>();
+    const forwardStack = [...(graph.get(record.id) ?? [])];
+    while (forwardStack.length) {
+      const id = forwardStack.pop()!;
+      if (forward.has(id)) continue;
+      forward.add(id);
+      if (id === record.id) continue;
+      const next = graph.get(id);
+      if (next) forwardStack.push(...next);
+    }
+    if (!forward.has(record.id)) return undefined;
+
+    const reverse = new Map<string, string[]>();
+    for (const [from, edges] of graph) {
+      for (const to of edges) {
+        let list = reverse.get(to);
+        if (!list) {
+          list = [];
+          reverse.set(to, list);
+        }
+        list.push(from);
+      }
+    }
+    const backward = new Set<string>();
+    const backwardStack = [...(reverse.get(record.id) ?? [])];
+    while (backwardStack.length) {
+      const id = backwardStack.pop()!;
+      if (id === record.id || backward.has(id)) continue;
+      backward.add(id);
+      const prev = reverse.get(id);
+      if (prev) backwardStack.push(...prev);
+    }
+
+    const members = [...forward].filter((id) => id === record.id || backward.has(id));
+    return members.sort();
+  }
+
+  private waitingStatus(record: PluginRecord, missing: string[], missingPlugins: string[]): PluginStatus {
+    const status: PluginStatus = { state: 'waiting', missing };
+    if (missingPlugins.length) {
+      status.missingPlugins = missingPlugins;
+      const cycle = this.findCycle(record);
+      if (cycle) status.cycle = cycle;
+    }
+    return status;
   }
 
   private setStatus(record: PluginRecord, next: PluginStatus): void {
@@ -423,8 +530,9 @@ export class PluginRuntime {
     const same =
       prev.state === next.state &&
       prev.error === next.error &&
-      prev.missing.length === next.missing.length &&
-      prev.missing.every((item, index) => item === next.missing[index]);
+      sameStatusList(prev.missing, next.missing) &&
+      sameStatusList(prev.missingPlugins, next.missingPlugins) &&
+      sameStatusList(prev.cycle, next.cycle);
     if (same) return;
     record.status = next;
     this.emitStatus(record.id, next);

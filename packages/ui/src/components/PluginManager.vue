@@ -1,39 +1,24 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import type { PluginCompileError } from '@qapi/plugin-runtime';
-import { PLUGIN_EXAMPLE, type SettingField, type SettingOption } from '@qapi/plugin-sdk';
-import { getHost } from '@qapi/platform';
-import { usePlugins, type StoredPlugin } from '@qapi/platform';
+import { PLUGIN_EXAMPLE, SDK_VERSION, parsePluginManifest, type PluginManifest, type SettingField, type SettingOption } from '@qapi/plugin-sdk';
+import { t, type MessageKey } from '@qapi/plugin-sdk/i18n';
 import {
-  pluginSettingsSections,
-  pluginThemeOverrides,
-  removePluginThemeOverride,
-  resetPluginSettings,
-  setPluginSetting,
+  builtins, compatible, getHost, inspectPackage, runtimeId, usePlugins, type StoredPlugin,
+  pluginSettingsSections, pluginThemeOverrides, removePluginThemeOverride, resetPluginSettings, setPluginSetting,
 } from '@qapi/platform';
-import { t } from '@qapi/plugin-sdk/i18n';
-import type { MessageKey } from '@qapi/plugin-sdk/i18n';
 
 const emit = defineEmits<{ close: [] }>();
-
 const {
-  plugins,
-  runtimeStatuses,
-  compileErrors,
-  commands,
-  runtimeErrors,
-  createPlugin,
-  updatePlugin,
-  setEnabled,
-  deletePlugin,
-  runCommand,
+  plugins, runtimeStatuses, compileErrors, commands, runtimeErrors, savePlugin,
+  updateError, updates, stageUpdate, dismissUpdate, setEnabled, deletePlugin, runCommand,
 } = usePlugins();
-
-// ключ compile-ошибки собирается из кода в рантайме, поэтому вариативный t() здесь
-// не подходит — зовём через сигнатуру с необязательными параметрами
 const translate = t as (key: MessageKey, params?: Record<string, string | number>) => string;
-
-const selectedId = ref<string | null>(null);
+const categories = ['installed', 'bundled', 'updates'] as const;
+type Category = typeof categories[number];
+const category = ref<Category>(plugins.value.length ? 'installed' : 'bundled');
+const query = ref('');
+const selectedId = ref('');
+const editing = ref(false);
 const adding = ref(false);
 const draftName = ref('');
 const draftCode = ref('');
@@ -41,68 +26,138 @@ const confirmDelete = ref(false);
 const commandError = ref('');
 const runningCommand = ref<string | null>(null);
 
-if (plugins.value.length) select(plugins.value[0].id);
-
-const selected = computed(() => plugins.value.find((plugin) => plugin.id === selectedId.value) ?? null);
-
-const selectedCompileError = computed<PluginCompileError | null>(() =>
-  selectedId.value ? (compileErrors.value[selectedId.value] ?? null) : null,
-);
-
-const statusMessage = computed(() => {
-  if (adding.value) return '';
-  if (selectedCompileError.value) {
-    return translate(selectedCompileError.value.code, selectedCompileError.value.params);
-  }
-  const status = selectedId.value ? runtimeStatuses.value[selectedId.value] : undefined;
-  if (!status) return '';
-  if (status.state === 'failed' && status.error) {
-    return translate('plugins.applyFailed', { message: status.error });
-  }
-  if (status.state === 'waiting' && status.missing.length) {
-    return translate('plugins.depsMissing', { names: status.missing.join(', ') });
-  }
-  return '';
-});
-
-type StatusTone = 'ok' | 'muted' | 'warn' | 'error';
-
-function describeStatus(plugin: StoredPlugin): { tone: StatusTone; label: string } {
-  if (!plugin.enabled) return { tone: 'muted', label: t('plugins.status.disabled') };
-  if (compileErrors.value[plugin.id]) {
-    return { tone: 'error', label: t('plugins.status.failed') };
-  }
-  const status = runtimeStatuses.value[plugin.id];
-  if (!status) return { tone: 'muted', label: t('plugins.status.idle') };
-  switch (status.state) {
-    case 'active':
-      return { tone: 'ok', label: t('plugins.status.active') };
-    case 'starting':
-      return { tone: 'warn', label: t('plugins.status.starting') };
-    case 'waiting':
-      return {
-        tone: 'warn',
-        label: t('plugins.depsMissing', { names: status.missing.join(', ') }),
-      };
-    case 'failed':
-      return { tone: 'error', label: t('plugins.status.failed') };
-    default:
-      return { tone: 'muted', label: t('plugins.status.idle') };
-  }
+interface Entry {
+  id: string;
+  name: string;
+  enabled: boolean;
+  manifest?: PluginManifest | null;
+  stored?: StoredPlugin;
+  issue?: string;
+  toggle(): void;
 }
 
-const rows = computed(() =>
-  plugins.value.map((plugin) => ({ plugin, status: describeStatus(plugin) })),
-);
+const groups = computed(() => {
+  const installed: Entry[] = plugins.value.map(stored => {
+    const { manifest, issue, error } = inspectPackage(stored.code, plugins.value, stored);
+    return {
+      id: stored.id, name: manifest?.name ?? stored.name, enabled: stored.enabled, manifest, stored,
+      issue: issue ? t(`plugins.${issue}`) + (error ? ': ' + error : '') : undefined,
+      toggle: () => setEnabled(stored.id, !stored.enabled),
+    };
+  });
+  const bundled: Entry[] = builtins.value.map(item => ({
+    ...item, name: item.title(),
+    issue: item.manifest && !compatible(item.manifest) ? t('plugins.incompatible') : undefined,
+  }));
+  return { installed, bundled, updates: installed.filter(item => updates.value[item.id]) };
+});
+const rows = computed(() => {
+  const term = query.value.trim().toLowerCase();
+  return groups.value[category.value].filter(item => !term ||
+    [item.id, item.name, item.manifest?.author].some(value => value?.toLowerCase().includes(term)));
+});
+const selected = computed(() => adding.value ? undefined : rows.value.find(row => row.id === selectedId.value) ?? rows.value[0]);
+const pending = computed(() => category.value === 'updates' && selected.value ? updates.value[selected.value.id] : undefined);
+const draft = computed(() => inspectPackage(draftCode.value, plugins.value, selected.value?.stored));
+const manifest = computed(() => editing.value ? draft.value.manifest : pending.value ? parsePluginManifest(pending.value).manifest : selected.value?.manifest);
+const pluginSections = computed(() => pluginSettingsSections.value.filter(section => section.pluginId === selected.value?.id));
 
-const pluginSections = computed(() =>
-  selectedId.value
-    ? pluginSettingsSections.value.filter((section) => section.pluginId === selectedId.value)
-    : [],
-);
+function describeStatus(item: Entry) {
+  if (!item.enabled) return { tone: 'muted', label: t('plugins.status.disabled') };
+  const status = runtimeStatuses.value[item.id];
+  if (item.issue || compileErrors.value[item.id] || status?.state === 'failed') return { tone: 'error', label: t('plugins.status.failed') };
+  if (status?.state === 'active') return { tone: 'ok', label: t('plugins.status.active') };
+  if (status?.state === 'starting') return { tone: 'warn', label: t('plugins.status.starting') };
+  if (status?.state === 'waiting') {
+    return { tone: 'warn', label: status.missingPlugins?.length
+      ? t('plugins.waiting') : t('plugins.depsMissing', { names: status.missing.join(', ') }) };
+  }
+  return { tone: 'warn', label: t('plugins.status.idle') };
+}
+
+const diagnostics = computed(() => {
+  const item = selected.value;
+  if (!item) return [];
+  const status = runtimeStatuses.value[item.id];
+  const error = compileErrors.value[item.id];
+  const messages = [];
+  if (item.issue) messages.push(item.issue);
+  if (error) messages.push(translate(error.code, error.params));
+  if (status?.error) messages.push(t('plugins.applyFailed', { message: status.error }));
+  if (status?.cycle?.length) messages.push(t('plugins.cycle') + ': ' + status.cycle.join(', '));
+  if (status?.missingPlugins?.length) messages.push(t('plugins.waiting') + ': ' + status.missingPlugins.join(', '));
+  if (status?.missing.length) messages.push(t('plugins.depsMissing', { names: status.missing.join(', ') }));
+  return messages;
+});
+
+function dependencyStatus(id: string) {
+  const item = [...groups.value.installed, ...groups.value.bundled].find(entry => entry.id === runtimeId(id));
+  return item ? [item.manifest?.version, describeStatus(item).label].filter(Boolean).join(' · ') : t('plugins.notInstalled');
+}
 
 function pluginLabel(id: string): string {
-  return plugins.value.find((plugin) => plugin.id === id)?.name || t('plugins.untitled');
+  return [...groups.value.installed, ...groups.value.bundled].find(item => item.id === id)?.name || id;
+}
+
+function select(id = '') {
+  updateError.value = null;
+  selectedId.value = id;
+  editing.value = adding.value = confirmDelete.value = false;
+  commandError.value = '';
+  draftCode.value = draftName.value = '';
+}
+
+function switchGroup(group: Category, id = '') {
+  category.value = group;
+  query.value = '';
+  select(id);
+}
+
+function edit(item?: Entry) {
+  const code = pending.value;
+  if (item) select(item.id);
+  else switchGroup('installed');
+  adding.value = !item;
+  draftName.value = item?.name ?? t('plugins.new');
+  draftCode.value = item ? code ?? item.stored!.code : PLUGIN_EXAMPLE;
+  editing.value = true;
+}
+
+function addManifest() {
+  const id = selected.value?.id.slice('plugin:'.length) ?? 'example.plugin';
+  const header = { id, name: draftName.value, version: '1.0.0', engines: { qapi: '^' + SDK_VERSION }, permissions: [] };
+  draftCode.value = '// @qapi ' + JSON.stringify(header) + '\n' + draftCode.value;
+}
+
+async function importPlugin() {
+  const file = await getHost().pickTextFile();
+  if (!file) return;
+  const id = stageUpdate(file.text);
+  if (id) return switchGroup('updates', id);
+  edit();
+  draftName.value = file.name.replace(/\.(?:m?js|txt)$/i, '');
+  draftCode.value = file.text;
+}
+
+function save() {
+  if (draft.value.update) {
+    const id = stageUpdate(draftCode.value);
+    if (id) switchGroup('updates', id);
+    return;
+  }
+  const saved = savePlugin(draftName.value.trim() || t('plugins.untitled'), draftCode.value, selected.value?.id);
+  if (!saved) return;
+  dismissUpdate(saved.id);
+  switchGroup('installed', saved.id);
+}
+
+function askDelete(item: Entry) {
+  if (!confirmDelete.value) {
+    confirmDelete.value = true;
+    return;
+  }
+  deletePlugin(item.id);
+  select();
 }
 
 function fieldOptions(field: SettingField): SettingOption[] {
@@ -129,69 +184,6 @@ function onFieldInput(sectionId: string, field: SettingField, event: Event): voi
 
 function resetAllThemeOverrides(): void {
   for (const entry of [...pluginThemeOverrides.value]) removePluginThemeOverride(entry.id);
-}
-
-function select(id: string): void {
-  selectedId.value = id;
-  adding.value = false;
-  confirmDelete.value = false;
-  commandError.value = '';
-  const plugin = plugins.value.find((item) => item.id === id);
-  draftName.value = plugin?.name ?? '';
-  draftCode.value = plugin?.code ?? '';
-}
-
-function startNew(): void {
-  selectedId.value = null;
-  adding.value = true;
-  confirmDelete.value = false;
-  commandError.value = '';
-  draftName.value = t('plugins.new');
-  draftCode.value = PLUGIN_EXAMPLE;
-}
-
-// Чтение файла не исполняет его: пользователь видит код до явного применения.
-async function importPlugin() {
-  const file = await getHost().pickTextFile();
-  if (!file) return;
-  startNew();
-  draftName.value = file.name.replace(/\.(?:m?js|txt)$/i, '');
-  draftCode.value = file.text;
-}
-
-function save(): void {
-  const name = draftName.value.trim() || t('plugins.untitled');
-  if (adding.value) {
-    const created = createPlugin(name, draftCode.value, true);
-    select(created.id);
-    return;
-  }
-  if (!selectedId.value) return;
-  updatePlugin(selectedId.value, { name, code: draftCode.value });
-  draftName.value = name;
-}
-
-function toggle(plugin: StoredPlugin): void {
-  setEnabled(plugin.id, !plugin.enabled);
-}
-
-function askDelete(): void {
-  if (!selectedId.value) return;
-  if (!confirmDelete.value) {
-    confirmDelete.value = true;
-    return;
-  }
-  const id = selectedId.value;
-  deletePlugin(id);
-  const next = plugins.value.find((plugin) => plugin.id !== id) ?? null;
-  if (next) select(next.id);
-  else {
-    selectedId.value = null;
-    adding.value = false;
-    draftName.value = '';
-    draftCode.value = '';
-  }
-  confirmDelete.value = false;
 }
 
 async function run(commandId: string): Promise<void> {
@@ -222,40 +214,40 @@ function onTab(event: KeyboardEvent): void {
   <div class="overlay" @click.self="emit('close')">
     <div class="manager" role="dialog" aria-modal="true" :aria-label="t('plugins.title')">
       <header class="head">
-        <span class="title">{{ t('plugins.title') }}</span>
+        <span class="title">{{ t('plugins.title') }} · SDK {{ SDK_VERSION }}</span>
+        <div class="tools">
+          <button class="new-btn" type="button" @click="edit()">＋ {{ t('plugins.new') }}</button>
+          <button class="btn btn--primary" type="button" @click="importPlugin">{{ t('plugins.import') }}</button>
+        </div>
         <button class="close-btn" :title="t('plugins.close')" :aria-label="t('plugins.close')" @click="emit('close')">
           ✕
         </button>
       </header>
 
+      <nav class="categories">
+        <button v-for="key in categories" :key="key" type="button" :aria-pressed="category === key" @click="switchGroup(key)">
+          {{ t(`plugins.${key}`) }} <span>{{ groups[key].length }}</span>
+        </button>
+      </nav>
       <div class="body">
         <aside class="sidebar">
-          <button class="new-btn" type="button" @click="startNew">＋ {{ t('plugins.new') }}</button>
-          <button class="new-btn" type="button" @click="importPlugin">{{ t('plugins.import') }}</button>
-
-          <p v-if="!rows.length && !adding" class="note">{{ t('plugins.empty') }}</p>
-          <ul v-if="rows.length" class="list">
-            <li v-for="row in rows" :key="row.plugin.id">
-              <div class="item" :class="{ 'item--active': row.plugin.id === selectedId }">
-                <button class="item-main" type="button" @click="select(row.plugin.id)">
-                  <span class="item-name">{{ row.plugin.name || t('plugins.untitled') }}</span>
-                  <span class="item-status" :class="`item-status--${row.status.tone}`">
-                    {{ row.status.label }}
+          <input v-model="query" class="field-control" type="search" :placeholder="t('plugins.filter')" :aria-label="t('plugins.filter')" @input="select()" />
+          <ul class="list">
+            <li v-for="row in rows" :key="row.id">
+              <div class="item" :class="{ 'item--active': row.id === selected?.id }">
+                <button class="item-main" type="button" @click="select(row.id)">
+                  <span class="item-name">{{ row.name }}</span>
+                  <span class="item-status" :class="`item-status--${describeStatus(row).tone}`">
+                    {{ describeStatus(row).label }} <span v-if="row.manifest">· {{ row.manifest.version }}</span>
                   </span>
                 </button>
-                <input
-                  class="toggle"
-                  type="checkbox"
-                  :checked="row.plugin.enabled"
-                  :title="row.plugin.enabled ? t('plugins.disable') : t('plugins.enable')"
-                  :aria-label="row.plugin.enabled ? t('plugins.disable') : t('plugins.enable')"
-                  @change="toggle(row.plugin)"
-                />
+                <input class="toggle" type="checkbox" :checked="row.enabled"
+                  :title="row.enabled ? t('plugins.disable') : t('plugins.enable')"
+                  :aria-label="row.name + ': ' + (row.enabled ? t('plugins.disable') : t('plugins.enable'))" @change="row.toggle()" />
               </div>
             </li>
           </ul>
-
-          <slot name="builtin" />
+          <p v-if="category === 'updates'" class="note">{{ t('plugins.updateHint') }}</p>
 
           <div class="commands">
             <p class="commands-title">{{ t('plugins.commands') }}</p>
@@ -316,41 +308,66 @@ function onTab(event: KeyboardEvent): void {
         </aside>
 
         <section class="pane">
-          <template v-if="adding || selected">
-            <input
-              v-model="draftName"
-              class="name-input"
-              type="text"
-              spellcheck="false"
-              :placeholder="t('plugins.namePlaceholder')"
-              :aria-label="t('plugins.namePlaceholder')"
-            />
-            <div class="pane-head">
-              <span>{{ t('plugins.code') }}</span>
+          <template v-if="editing || selected">
+            <div class="heading">
+              <h2>{{ editing ? t('plugins.editor') : manifest?.name && pending ? manifest.name : selected?.name }}</h2>
+              <span v-if="manifest" class="version">{{ pending ? selected?.manifest?.version + ' → ' : '' }}{{ manifest.version }}</span>
             </div>
-            <textarea
-              v-model="draftCode"
-              class="code-input"
-              spellcheck="false"
-              :aria-label="t('plugins.code')"
-              @keydown.tab.prevent="onTab"
-            />
-            <p class="note">{{ t('plugins.help') }}</p>
-            <p v-if="statusMessage" class="error">{{ statusMessage }}</p>
-            <div class="actions">
-              <button class="btn btn--primary" type="button" @click="save">
-                {{ adding ? t('plugins.create') : t('plugins.save') }}
-              </button>
-              <button
-                v-if="!adding && selected"
-                class="btn btn--danger"
-                type="button"
-                @click="askDelete"
-              >
-                {{ confirmDelete ? t('plugins.confirmDelete') : t('plugins.delete') }}
-              </button>
+            <div v-if="manifest" class="metadata">
+              <p v-if="manifest.description">{{ manifest.description }}</p>
+              <dl>
+                <dt>ID</dt><dd>{{ manifest.id }}</dd>
+                <dt>{{ t('plugins.author') }}</dt><dd>{{ manifest.author || t('plugins.none') }}</dd>
+                <dt>{{ t('plugins.requiredSdk') }}</dt><dd>{{ manifest.engines.qapi }}</dd>
+                <dt v-if="!editing">{{ t('plugins.entry') }}</dt><dd v-if="!editing">{{ manifest.main }}</dd>
+                <dt>{{ t('plugins.permissions') }}</dt>
+                <dd><span v-for="permission in manifest.permissions" :key="permission" class="chip">{{ permission }}</span>{{ manifest.permissions.length ? '' : t('plugins.none') }}</dd>
+                <template v-if="Object.keys(manifest.dependencies).length">
+                  <dt>{{ t('plugins.deps') }}</dt>
+                  <dd><div v-for="(range, id) in manifest.dependencies" :key="id">{{ id }} {{ range }} · {{ dependencyStatus(id) }}</div></dd>
+                </template>
+              </dl>
             </div>
-            <section v-if="!adding && pluginSections.length" class="settings">
+            <p v-else-if="!editing" class="note">{{ t('plugins.legacy') }} · {{ selected?.id }}</p>
+            <p v-if="editing || pending || selected?.stored" class="note">{{ t('plugins.trust') }}</p>
+            <template v-if="editing">
+              <input v-if="!manifest" v-model="draftName" class="name-input" type="text" spellcheck="false"
+                :placeholder="t('plugins.namePlaceholder')" :aria-label="t('plugins.namePlaceholder')" />
+              <div class="pane-head">
+                {{ t('plugins.code') }}
+                <button v-if="!manifest && !draft.error && !pending" class="link-btn" type="button" @click="addManifest">{{ t('plugins.addManifest') }}</button>
+              </div>
+              <textarea v-model="draftCode" class="code-input" :readonly="!!pending" spellcheck="false"
+                :aria-label="t('plugins.code')" @keydown.tab.prevent="!pending && onTab($event)" />
+              <p v-if="updateError" class="error">{{ translate(updateError.code, updateError.params) }}</p>
+              <p v-if="draft.issue" class="error">{{ t(`plugins.${draft.issue}`) }} {{ draft.error }}</p>
+              <div class="actions">
+                <button class="btn btn--primary" type="button" :disabled="!!draft.issue" @click="save">
+                  {{ pending ? t('plugins.applyUpdate') : draft.update ? t('plugins.review') : adding ? t('plugins.create') : t('plugins.save') }}
+                </button>
+                <button class="btn" type="button" @click="select(selected?.id)">{{ t('plugins.cancel') }}</button>
+              </div>
+            </template>
+            <template v-else-if="selected">
+              <div class="actions">
+                <button v-if="selected.stored" class="btn btn--primary" type="button" @click="edit(selected)">
+                  {{ pending ? t('plugins.review') : t('plugins.editor') }}
+                </button>
+                <button v-if="pending" class="btn" type="button" @click="dismissUpdate(selected.id)">{{ t('plugins.dismiss') }}</button>
+                <template v-else>
+                  <button class="btn" type="button" @click="selected.toggle()">{{ selected.enabled ? t('plugins.disable') : t('plugins.enable') }}</button>
+                  <button v-if="selected.stored" class="btn btn--danger" type="button" @click="askDelete(selected)">
+                    {{ confirmDelete ? t('plugins.confirmDelete') : t('plugins.delete') }}
+                  </button>
+                </template>
+              </div>
+              <div v-if="diagnostics.length" class="diagnostics">
+                <strong>{{ t('plugins.diagnostics') }}</strong>
+                <p v-for="message in diagnostics" :key="message" class="error">{{ message }}</p>
+              </div>
+            </template>
+            <section v-if="!editing && !pending && pluginSections.length" class="settings">
+              <h3>{{ t('plugins.settings') }}</h3>
               <div v-for="section in pluginSections" :key="section.id" class="settings-section">
                 <div class="settings-head">
                   <span class="settings-title">{{ section.title }}</span>
@@ -423,7 +440,7 @@ function onTab(event: KeyboardEvent): void {
               </div>
             </section>
           </template>
-          <p v-else class="placeholder">{{ t('plugins.selectHint') }}</p>
+          <p v-else class="placeholder">{{ query ? t('plugins.noResults') : category === 'updates' ? t('plugins.emptyUpdates') : t('plugins.noInstalled') }}</p>
         </section>
       </div>
     </div>
@@ -439,7 +456,7 @@ function onTab(event: KeyboardEvent): void {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(0, 0, 0, 0.5);
+  background: color-mix(in srgb, var(--bg) 75%, transparent);
 }
 .manager {
   display: flex;
@@ -711,7 +728,7 @@ function onTab(event: KeyboardEvent): void {
 }
 .code-input {
   flex: 1;
-  min-height: 0;
+  min-height: 180px;
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -743,7 +760,6 @@ function onTab(event: KeyboardEvent): void {
 }
 .settings {
   flex: none;
-  max-height: 42%;
   margin-top: 12px;
   padding-top: 10px;
   border-top: 1px solid var(--border);
@@ -836,5 +852,50 @@ function onTab(event: KeyboardEvent): void {
   margin: auto;
   color: var(--muted);
   font-size: 13px;
+}
+
+.categories, .heading, .tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.categories { padding: 0 12px; border-bottom: 1px solid var(--border); }
+.categories button {
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  border: none;
+  padding: 10px 6px;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.categories button[aria-pressed=true] { border-color: var(--accent); color: var(--text); }
+.categories button:hover { color: var(--accent); }
+.categories span, .chip, .version {
+  display: inline-block;
+  border-radius: 5px;
+  padding: 2px 6px;
+  background: var(--hover);
+  font: 12px ui-monospace, monospace;
+}
+.chip { margin: 0 4px 3px 0; }
+.title { margin-right: auto; }
+.heading h2 { margin: 0; font-size: 18px; }
+.pane { overflow: auto; overflow-wrap: anywhere; font-size: 13px; }
+.metadata { margin-top: 12px; background: var(--bg); padding: 14px; border-radius: 8px; line-height: 1.55; }
+.metadata p { margin: 0 0 10px; }
+dl { display: grid; grid-template-columns: minmax(100px, 30%) minmax(0, 1fr); gap: 7px 12px; margin: 0; }
+dt { color: var(--muted); }
+dd { margin: 0; }
+.note + .name-input, .pane-head, .diagnostics { margin-top: 14px; }
+.btn:disabled { opacity: .5; cursor: default; }
+.actions { flex-wrap: wrap; }
+.item-name { max-width: 100%; font-weight: 600; }
+@media (max-width: 760px) {
+  .overlay { padding: 4px; }
+  .head, .categories { flex-wrap: wrap; gap: 4px; padding: 4px; }
+  .categories button, .new-btn { font-size: 11px; padding: 5px; }
+  .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(90px, 28%) 1fr; }
+  .sidebar { border-right: 0; border-bottom: 1px solid var(--border); }
+  .sidebar > * { flex: none; }
+  .pane { padding: 8px; }
+  dl { display: block; }
+  dt { margin-top: 4px; }
 }
 </style>

@@ -5,6 +5,10 @@ import OperationOverview from './OperationOverview.vue';
 
 export const overviewPlugin = definePlugin({
   id: 'builtin:tab-overview',
+  manifest: {
+    name: 'Overview', author: 'Qapi', version: '0.1.0', engines: { qapi: '^1.0.0' },
+    permissions: ['ui', 'spec', 'clipboard'], dependencies: {},
+  },
   title: () => t('docs.overview'),
   inject: ['ui', 'clipboard'],
   apply(ctx) {

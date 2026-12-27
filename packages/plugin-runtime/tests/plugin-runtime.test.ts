@@ -3,6 +3,7 @@ import {
   compilePlugin,
   PluginRuntime,
   ScopedService,
+  type CompiledPlugin,
   type PluginStorage,
 } from '../src/index';
 
@@ -230,5 +231,232 @@ describe('PluginRuntime', () => {
     );
     runtime.unload('effects');
     expect(data.get('effects')?.get('order')).toBe('21');
+  });
+
+  it('зависимость плагина ждёт активный провайдер, проверяет версию и не путает сервис с плагином', () => {
+    const runtime = new PluginRuntime();
+    let started = 0;
+    runtime.provide('plugin:lib', { value: 1 });
+    runtime.load('plugin:consumer', {
+      ...compiled(`({ inject: ['plugin:lib'], apply() {} })`),
+      version: '1.0.0',
+      dependencies: { 'plugin:lib': '1.0.0' },
+    });
+    expect(runtime.getStatus('plugin:consumer')).toEqual({
+      state: 'waiting',
+      missing: [],
+      missingPlugins: ['plugin:lib'],
+    });
+
+    runtime.load('plugin:lib', {
+      version: '2.0.0',
+      inject: [],
+      apply() {
+        started++;
+      },
+    });
+    expect(runtime.getStatus('plugin:consumer')).toEqual({
+      state: 'waiting',
+      missing: [],
+      missingPlugins: ['plugin:lib'],
+    });
+
+    runtime.load('plugin:lib', {
+      version: '1.0.0',
+      inject: [],
+      apply() {
+        started++;
+      },
+    });
+    expect(started).toBe(2);
+    expect(runtime.getStatus('plugin:consumer')).toEqual({ state: 'active', missing: [] });
+  });
+
+  it('асинхронный провайдер и его ошибка держат зависимых в waiting до замены', async () => {
+    const runtime = new PluginRuntime();
+    let starts = 0;
+    let stops = 0;
+    const consumer: CompiledPlugin = {
+      version: '1.0.0',
+      dependencies: { 'plugin:provider': '1.0.0' },
+      inject: [],
+      apply(ctx) {
+        starts++;
+        ctx.effect(() => () => {
+          stops++;
+        });
+      },
+    };
+
+    runtime.load('plugin:provider', {
+      version: '1.0.0',
+      inject: [],
+      apply: async () => {
+        await Promise.resolve();
+      },
+    });
+    runtime.load('plugin:consumer', consumer);
+    expect(runtime.getStatus('plugin:provider')?.state).toBe('starting');
+    expect(runtime.getStatus('plugin:consumer')).toEqual({
+      state: 'waiting',
+      missing: [],
+      missingPlugins: ['plugin:provider'],
+    });
+    expect(starts).toBe(0);
+
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(runtime.getStatus('plugin:provider')).toEqual({ state: 'active', missing: [] });
+    expect(runtime.getStatus('plugin:consumer')).toEqual({ state: 'active', missing: [] });
+    expect(starts).toBe(1);
+
+    runtime.load('plugin:provider', {
+      version: '1.0.0',
+      inject: [],
+      apply: async () => {
+        throw new Error('provider boom');
+      },
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(runtime.getStatus('plugin:provider')).toEqual({
+      state: 'failed',
+      missing: [],
+      error: 'provider boom',
+    });
+    expect(runtime.getStatus('plugin:consumer')).toEqual({
+      state: 'waiting',
+      missing: [],
+      missingPlugins: ['plugin:provider'],
+    });
+    expect(stops).toBe(1);
+
+    runtime.load('plugin:provider', {
+      version: '1.0.0',
+      inject: [],
+      apply() {},
+    });
+    expect(runtime.getStatus('plugin:consumer')).toEqual({ state: 'active', missing: [] });
+    expect(starts).toBe(2);
+  });
+
+  it('транзитивно останавливает и перезапускает зависимых вместе с сервисами', () => {
+    const runtime = new PluginRuntime();
+    const log: string[] = [];
+    const provider = (version: string): CompiledPlugin => ({
+      version,
+      inject: [],
+      apply() {
+        log.push(`a:${version}`);
+      },
+    });
+    const middle: CompiledPlugin = {
+      version: '1.0.0',
+      dependencies: { 'plugin:a': '1.0.0' },
+      inject: [],
+      apply(ctx) {
+        log.push('b:start');
+        ctx.provide('derived', { value: 1 });
+        ctx.effect(() => () => log.push('b:stop'));
+      },
+    };
+    const leaf: CompiledPlugin = {
+      version: '1.0.0',
+      dependencies: { 'plugin:b': '1.0.0' },
+      inject: ['derived'],
+      apply(ctx) {
+        log.push(`c:start:${ctx.get<{ value: number }>('derived')?.value}`);
+        ctx.effect(() => () => log.push('c:stop'));
+      },
+    };
+
+    runtime.load('plugin:a', provider('1.0.0'));
+    runtime.load('plugin:b', middle);
+    runtime.load('plugin:c', leaf);
+    expect(log).toEqual(['a:1.0.0', 'b:start', 'c:start:1']);
+    expect(runtime.getStatus('plugin:c')).toEqual({ state: 'active', missing: [] });
+
+    runtime.unload('plugin:a');
+    expect(log).toEqual(expect.arrayContaining(['b:stop', 'c:stop']));
+    expect(runtime.getStatus('plugin:b')).toEqual({
+      state: 'waiting',
+      missing: [],
+      missingPlugins: ['plugin:a'],
+    });
+    expect(runtime.getStatus('plugin:c')).toEqual({
+      state: 'waiting',
+      missing: ['derived'],
+      missingPlugins: ['plugin:b'],
+    });
+
+    runtime.load('plugin:a', provider('2.0.0'));
+    expect(runtime.getStatus('plugin:b')).toEqual({
+      state: 'waiting',
+      missing: [],
+      missingPlugins: ['plugin:a'],
+    });
+    runtime.load('plugin:a', provider('1.0.0'));
+    expect(log.slice(-2)).toEqual(['b:start', 'c:start:1']);
+    expect(runtime.getStatus('plugin:c')).toEqual({ state: 'active', missing: [] });
+  });
+
+  it('цикл зависимостей не зависает, показывает участников и разблокируется при разрыве', () => {
+    const runtime = new PluginRuntime();
+    let started = 0;
+    runtime.load('plugin:a', {
+      version: '1.0.0',
+      dependencies: { 'plugin:b': '1.0.0' },
+      inject: [],
+      apply() {
+        started++;
+      },
+    });
+    runtime.load('plugin:b', {
+      version: '1.0.0',
+      dependencies: { 'plugin:a': '1.0.0' },
+      inject: [],
+      apply() {
+        started++;
+      },
+    });
+    runtime.load('plugin:c', {
+      version: '1.0.0',
+      dependencies: { 'plugin:a': '1.0.0' },
+      inject: [],
+      apply() {
+        started++;
+      },
+    });
+
+    expect(started).toBe(0);
+    expect(runtime.getStatus('plugin:a')).toEqual({
+      state: 'waiting',
+      missing: [],
+      missingPlugins: ['plugin:b'],
+      cycle: ['plugin:a', 'plugin:b'],
+    });
+    expect(runtime.getStatus('plugin:b')).toEqual({
+      state: 'waiting',
+      missing: [],
+      missingPlugins: ['plugin:a'],
+      cycle: ['plugin:a', 'plugin:b'],
+    });
+    expect(runtime.getStatus('plugin:c')).toEqual({
+      state: 'waiting',
+      missing: [],
+      missingPlugins: ['plugin:a'],
+    });
+
+    runtime.load('plugin:b', {
+      version: '1.0.0',
+      inject: [],
+      apply() {
+        started++;
+      },
+    });
+    expect(runtime.getStatus('plugin:a')).toEqual({ state: 'active', missing: [] });
+    expect(runtime.getStatus('plugin:b')).toEqual({ state: 'active', missing: [] });
+    expect(runtime.getStatus('plugin:c')).toEqual({ state: 'active', missing: [] });
+    expect(started).toBe(3);
   });
 });
