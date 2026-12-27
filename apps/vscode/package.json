@@ -16,12 +16,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/vladkutnyakov/openapi-parser.git"
+    "url": "https://github.com/vladkutnyakov/qapi.git"
   },
   "bugs": {
-    "url": "https://github.com/vladkutnyakov/openapi-parser/issues"
+    "url": "https://github.com/vladkutnyakov/qapi/issues"
   },
-  "homepage": "https://github.com/vladkutnyakov/openapi-parser/blob/master/apps/vscode/README.md",
+  "homepage": "https://github.com/vladkutnyakov/qapi/blob/master/apps/vscode/README.md",
   "//keywords": "Marketplace учитывает первые 5 — порядок значим.",
   "keywords": [
     "openapi",

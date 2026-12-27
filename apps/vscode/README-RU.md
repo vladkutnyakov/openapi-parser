@@ -10,7 +10,7 @@
    - выберите капибару на панели действий и нажмите **Открыть панель**;
    - или выполните команду **Qapi: открыть панель** (Ctrl+Shift+P).
 2. В верхнем поле укажите источник спеки — путь к файлу (`C:\specs\api.json`) или URL (`http://backend-host/v3/api-docs`).
-3. Для генерации TypeScript откройте **Плагины → Импорт из файла**, выберите доверенный `openapi-types.js` из `openapi-types-plugin` и нажмите **Создать и применить**.
+3. Для генерации TypeScript откройте **Плагины → Импорт из файла**, выберите доверенный `openapi-types.js` из `qapi-types-plugin` и нажмите **Создать и применить**.
 4. Выберите эндпоинт и откройте «TS-типы». Скопируйте нужный тип или всё сразу.
 
 ## Возможности
@@ -30,4 +30,4 @@ VSCode 1.90 или новее. Всё работает локально, ник�
 
 ## Лицензия
 
-[MIT](https://github.com/vladkutnyakov/openapi-parser/blob/master/LICENSE)
+[MIT](https://github.com/vladkutnyakov/qapi/blob/master/LICENSE)

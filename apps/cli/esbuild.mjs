@@ -9,13 +9,13 @@ const cliDir = dirname(fileURLToPath(import.meta.url));
 // TS-библиотека генерации/проверки типов живёт в отдельном репозитории-плагине.
 // По умолчанию ищем его рядом с монорепой, путь можно переопределить окружением.
 const pluginDir = resolve(
-  process.env.OPENAPI_TYPES_PLUGIN || resolve(cliDir, '../../../openapi-types-plugin'),
+  process.env.OPENAPI_TYPES_PLUGIN || resolve(cliDir, '../../../qapi-types-plugin'),
 );
 const pluginEntry = resolve(pluginDir, 'src/core/index.ts');
 
 if (!existsSync(pluginEntry)) {
   console.error(
-    `Плагин openapi-types-plugin не найден: ожидается ${pluginEntry}\n` +
+    `Плагин qapi-types-plugin не найден: ожидается ${pluginEntry}\n` +
       'Укажите путь к репозиторию плагина в переменной окружения OPENAPI_TYPES_PLUGIN.',
   );
   process.exit(1);

@@ -6,7 +6,7 @@
     "baseUrl": ".",
     "paths": {
       "@qapi/core": ["../../packages/core/src/index.ts"],
-      "@qapi/types-plugin": ["../../../openapi-types-plugin/src/core/index.ts", "./src/core-contract.d.ts"]
+      "@qapi/types-plugin": ["../../../qapi-types-plugin/src/core/index.ts", "./src/core-contract.d.ts"]
     }
   },
   "include": ["src"]
