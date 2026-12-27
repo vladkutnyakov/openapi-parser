@@ -1,15 +1,16 @@
 {
-  "name": "@openapi-parser/ui",
+  "name": "@qapi/ui",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./App.vue": "./src/App.vue"
+    ".": "./src/index.ts"
   },
   "dependencies": {
-    "@openapi-parser/core": "*",
-    "highlight.js": "^11.11.1",
+    "@qapi/core": "*",
+    "@qapi/plugin-runtime": "*",
+    "@qapi/plugin-sdk": "*",
+    "@qapi/platform": "*",
     "vue": "^3.5.18"
   }
 }

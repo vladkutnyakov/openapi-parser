@@ -1,4 +1,4 @@
-import type { HostBridge } from '@openapi-parser/ui';
+import type { HostBridge } from '@qapi/plugin-sdk/host';
 
 /** В полях ввода штатное копирование работает — их не трогаем. */
 function isTextEntry(target: EventTarget | null): boolean {

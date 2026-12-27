@@ -1,11 +1,10 @@
 {
-  "name": "@openapi-parser/core",
+  "name": "@qapi/core",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./node": "./src/node/spec-loader.ts",
-    "./request-sender": "./src/request-sender.ts"
+    "./errors": "./src/errors.ts"
   }
 }

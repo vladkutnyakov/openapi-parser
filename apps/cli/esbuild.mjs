@@ -33,8 +33,9 @@ await build({
   banner: { js: '#!/usr/bin/env node' },
   sourcemap: true,
   alias: {
-    '@openapi-parser/types-plugin': pluginEntry,
-    '@openapi-parser/core/node': createRequire(import.meta.url).resolve('@openapi-parser/core/node'),
-    '@openapi-parser/core': createRequire(import.meta.url).resolve('@openapi-parser/core'),
+    '@qapi/types-plugin': pluginEntry,
+    '@qapi/node': createRequire(import.meta.url).resolve('@qapi/node'),
+    '@qapi/core/errors': createRequire(import.meta.url).resolve('@qapi/core/errors'),
+    '@qapi/core': createRequire(import.meta.url).resolve('@qapi/core'),
   },
 });

@@ -7,8 +7,8 @@ import {
   originOf,
   technicalError,
   type LoadOutcome,
-} from '@openapi-parser/core/node';
-import { sendHttpRequest, type HttpRequestInput } from '@openapi-parser/core/request-sender';
+} from '@qapi/node';
+import { sendHttpRequest, type HttpRequestInput } from '@qapi/node/request-sender';
 
 /**
  * Куки для закрытых авторизацией источников: origin → значение заголовка Cookie.

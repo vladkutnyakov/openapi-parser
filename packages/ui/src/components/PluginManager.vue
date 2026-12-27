@@ -1,19 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { PLUGIN_EXAMPLE, type PluginCompileError } from '@openapi-parser/core';
-import { getHost } from '../host';
-import { usePlugins, type StoredPlugin } from '../composables/usePlugins';
+import type { PluginCompileError } from '@qapi/plugin-runtime';
+import { PLUGIN_EXAMPLE, type SettingField, type SettingOption } from '@qapi/plugin-sdk';
+import { getHost } from '@qapi/platform';
+import { usePlugins, type StoredPlugin } from '@qapi/platform';
 import {
   pluginSettingsSections,
   pluginThemeOverrides,
   removePluginThemeOverride,
   resetPluginSettings,
   setPluginSetting,
-  type SettingField,
-  type SettingOption,
-} from '../composables/pluginPreferences';
-import { t } from '../i18n';
-import type { MessageKey } from '../i18n/types';
+} from '@qapi/platform';
+import { t } from '@qapi/plugin-sdk/i18n';
+import type { MessageKey } from '@qapi/plugin-sdk/i18n';
 
 const emit = defineEmits<{ close: [] }>();
 

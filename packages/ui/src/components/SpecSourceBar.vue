@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { filterRecentSources, type OpenApiSpec, type RecentSource } from '@openapi-parser/core';
-import type { AuthPrompt } from '../composables/useSpec';
-import { useTheme } from '../composables/useTheme';
-import { useLocale } from '../composables/useLocale';
-import { getHost } from '../host';
-import { t } from '../i18n';
+import type { OpenApiSpec } from '@qapi/core';
+import { filterRecentSources, type RecentSource } from '@qapi/plugin-sdk/helpers';
+import type { AuthPrompt } from '@qapi/platform';
+import { useTheme } from '@qapi/platform';
+import { useLocale } from '@qapi/platform';
+import { getHost } from '@qapi/platform';
+import { t } from '@qapi/plugin-sdk/i18n';
 
 const model = defineModel<string>({ required: true });
 

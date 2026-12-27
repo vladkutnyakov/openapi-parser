@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { SpecError, type ErrorParams, type OpenApiSpec } from '@openapi-parser/core';
-import { checkTypesAgainstSpec, compileHooks, type FieldDiff, type GeneratorHooks } from '@openapi-parser/types-plugin';
-import { loadSpecFromSource } from '@openapi-parser/core/node';
+import { SpecError, type ErrorParams, type OpenApiSpec } from '@qapi/core';
+import { checkTypesAgainstSpec, compileHooks, type FieldDiff, type GeneratorHooks } from '@qapi/types-plugin';
+import { loadSpecFromSource } from '@qapi/node';
 
 const USAGE = `Usage: qapi check <spec> <types.ts> [--hooks <hooks.js>]
 

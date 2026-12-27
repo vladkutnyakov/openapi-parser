@@ -1,0 +1,74 @@
+import type { CompiledPlugin, PluginContext } from '@qapi/plugin-runtime';
+import type { EndpointEntry, OpenApiSpec, SpecErrorPayload } from '@qapi/core';
+import type { CommandRegistry } from './commands';
+import type { HostBridge, HostStorage } from './host';
+import type { Locale } from './i18n/types';
+import type { SettingsService, ThemeService } from './preferences';
+import type { RecentSource } from './recent-sources';
+import type { RequestService } from './request';
+import type { PluginUi, TypeAction } from './ui';
+import './events';
+
+export * from './commands';
+export * from './host';
+export * from './preferences';
+export * from './request';
+export * from './ui';
+export type { Locale } from './i18n/types';
+export type { PluginContext, PluginEvents, PluginStorage } from '@qapi/plugin-runtime';
+
+/** Плагины могут типизировать собственные сервисы через module augmentation. */
+export interface QapiServices {
+  ui: PluginUi;
+  app: {
+    readonly locale: Locale;
+    readonly managerOpen: boolean;
+    readonly typeActions: TypeAction[];
+    readonly storage: HostStorage;
+    invoke(action: () => unknown): Promise<void>;
+  };
+  spec: {
+    readonly current: OpenApiSpec | null;
+    readonly source: string;
+    readonly recent: RecentSource[];
+    readonly schemas: NonNullable<NonNullable<OpenApiSpec['components']>['schemas']>;
+    load: HostBridge['loadSpec'];
+    errorMessage(error: SpecErrorPayload): string;
+    resolve(pointer: string): unknown;
+    reload(): Promise<void>;
+  };
+  endpoint: {
+    readonly current: EndpointEntry | null;
+    readonly list: EndpointEntry[];
+    select(id: string): boolean;
+  };
+  clipboard: { writeText: HostBridge['copyText'] };
+  files: { open: HostBridge['pickTextFile']; save: HostBridge['saveTextFile'] };
+  commands: Pick<CommandRegistry, 'register'>;
+  notifications: { show(text: string): void };
+  request: RequestService;
+  settings: SettingsService;
+  theme: ThemeService;
+}
+
+export type QapiContext<K extends keyof QapiServices> = PluginContext & Pick<QapiServices, K>;
+
+export interface QapiPlugin extends CompiledPlugin {
+  id: string;
+  title(): string;
+}
+
+/** Runtime запускает apply только после появления всех сервисов из inject. */
+export function definePlugin<K extends keyof QapiServices = never>(definition: {
+  id: string;
+  title(): string;
+  inject: K[];
+  apply(ctx: QapiContext<K>): unknown;
+}): QapiPlugin {
+  return {
+    id: definition.id,
+    title: definition.title,
+    inject: definition.inject,
+    apply: ctx => definition.apply(ctx as QapiContext<K>),
+  };
+}

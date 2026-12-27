@@ -1,5 +1,5 @@
-import { technicalError } from '@openapi-parser/core';
-import type { HostBridge } from '@openapi-parser/ui';
+import { technicalError } from '@qapi/core';
+import type { HostBridge } from '@qapi/plugin-sdk/host';
 import type { DesktopApi } from './ipc';
 
 declare global {

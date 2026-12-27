@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
-  computeVirtualWindow,
+  computeVirtualWindow, scrollTopForIndex,
+} from '@qapi/plugin-sdk/helpers';
+import {
   endpointSectionTitle,
   groupEndpointsBySection,
-  scrollTopForIndex,
   type EndpointEntry,
-} from '@openapi-parser/core';
-import { t } from '../i18n';
+} from '@qapi/core';
+import { t } from '@qapi/plugin-sdk/i18n';
 
 const props = defineProps<{
   endpoints: EndpointEntry[];

@@ -2,7 +2,7 @@ import { build } from 'esbuild';
 
 /**
  * Extension host собирается в один файл, а не компилируется tsc:
- * он импортирует исходники соседнего пакета (@openapi-parser/core/node) через
+ * он импортирует исходники соседнего пакета (@qapi/node) через
  * симлинк workspaces, а vsce такие симлинки в .vsix не кладёт. Бандл снимает вопрос.
  */
 await build({

@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { isAbsolute, resolve } from 'node:path';
-import { loadSpecFromSource, originOf } from '@openapi-parser/core/node';
+import { loadSpecFromSource, originOf } from '@qapi/node';
 import { LOAD_SPEC_TIMEOUT_MS, type LoadSpecPayload } from '../../shared/protocol';
 
 const SECRET_PREFIX = 'openapi-parser:cookie:';

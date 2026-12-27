@@ -5,20 +5,22 @@
   "type": "module",
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "plugins/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @openapi-parser/web",
-    "build": "npm run typecheck && npm run build -w @openapi-parser/web",
-    "app": "npm run start -w @openapi-parser/desktop",
-    "app:dist": "npm run dist -w @openapi-parser/desktop",
+    "dev": "npm run dev -w @qapi/web",
+    "build": "npm run typecheck && npm run build -w @qapi/web",
+    "app": "npm run start -w @qapi/desktop",
+    "app:dist": "npm run dist -w @qapi/desktop",
     "build:vsix": "npm run typecheck && npm run package -w openapi-types-tools",
-    "cli:build": "npm run build -w @openapi-parser/cli",
+    "cli:build": "npm run build -w @qapi/cli",
     "cli": "npm run cli:build && node apps/cli/dist/qapi.mjs",
-    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/ui --noEmit && tsc -p apps/web --noEmit && tsc -p apps/vscode --noEmit && tsc -p apps/electron --noEmit && tsc -p apps/cli --noEmit",
-    "preview": "npm run preview -w @openapi-parser/web",
+    "typecheck": "npm run check:boundaries && tsc -p packages/core --noEmit && tsc -p packages/plugin-runtime --noEmit && tsc -p packages/node --noEmit && tsc -p packages/plugin-sdk --noEmit && tsc -p plugins/overview --noEmit && tsc -p plugins/request --noEmit && tsc -p plugins/schemas --noEmit && tsc -p packages/platform --noEmit && tsc -p packages/ui --noEmit && tsc -p apps/web --noEmit && tsc -p apps/electron --noEmit && tsc -p apps/vscode --noEmit && tsc -p apps/cli --noEmit",
+    "preview": "npm run preview -w @qapi/web",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check:boundaries": "node scripts/check-boundaries.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

@@ -1,8 +1,15 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2021", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2021",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "jsx": "preserve"
   },
-  "include": ["src/**/*.ts", "src/**/*.vue"]
+  "include": [
+    "src",
+    "../../vue.d.ts"
+  ]
 }

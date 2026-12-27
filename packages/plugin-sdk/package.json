@@ -1,0 +1,19 @@
+{
+  "name": "@qapi/plugin-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./i18n": "./src/i18n/index.ts",
+    "./host": "./src/host.ts",
+    "./vue": "./src/vue/index.ts",
+    "./helpers": "./src/helpers.ts",
+    "./operation-pane.css": "./src/vue/operation-pane.css"
+  },
+  "dependencies": {
+    "@qapi/core": "*",
+    "@qapi/plugin-runtime": "*",
+    "vue": "^3.5.18"
+  }
+}

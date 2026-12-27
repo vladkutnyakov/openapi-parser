@@ -2,10 +2,10 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
-import { technicalError } from '@openapi-parser/core';
-import { loadSpecFromSource, type LoadOutcome } from '@openapi-parser/core/node';
-import { sendHttpRequest, type HttpRequestInput } from '@openapi-parser/core/request-sender';
-import type { SpecLoadResult } from '@openapi-parser/ui';
+import { technicalError } from '@qapi/core';
+import { loadSpecFromSource, type LoadOutcome } from '@qapi/node';
+import { sendHttpRequest, type HttpRequestInput } from '@qapi/node/request-sender';
+import type { SpecLoadResult } from '@qapi/plugin-sdk/host';
 import { CHANNELS } from './ipc';
 import { clearLogin, openLogin, sessionFetch } from './request-sessions';
 

@@ -1,5 +1,5 @@
-import { technicalError, type ErrorParams, type RequestErrorCode, type SpecErrorCode } from '@openapi-parser/core';
-import type { HostBridge, HostRequest, HostRequestResult, PickedFile, SpecLoadResult } from '@openapi-parser/ui';
+import { technicalError, type ErrorParams, type RequestErrorCode, type SpecErrorCode } from '@qapi/core';
+import type { HostBridge, HostRequest, HostRequestResult, PickedFile, SpecLoadResult } from '@qapi/plugin-sdk/host';
 
 /**
  * Реализация хоста для веб-версии: спеку грузит через middleware /__spec дев-сервера,

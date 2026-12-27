@@ -1,5 +1,5 @@
 {
-  "name": "@openapi-parser/desktop",
+  "name": "@qapi/desktop",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
     "email": "kutnyakov1@yandex.ru"
   },
   "main": "out/main.cjs",
-  "//dependencies": "@openapi-parser/core и ui стоят в devDependencies намеренно: их код вшит в out/main.cjs и в dist/ бандл, поэтому в пакет electron-builder они не едут (симлинки воркспейса сломали бы сборку). Electron закреплён точной версией: мажор меняется осознанно, а electron-builder берёт версию из build.electronVersion — диапазон он не принимает.",
+  "//dependencies": "@qapi/core и ui стоят в devDependencies намеренно: их код вшит в out/main.cjs и в dist/ бандл, поэтому в пакет electron-builder они не едут (симлинки воркспейса сломали бы сборку). Electron закреплён точной версией: мажор меняется осознанно, а electron-builder берёт версию из build.electronVersion — диапазон он не принимает.",
   "//build": "win.icon — public/icon.ico (6 размеров): иконку в exe вшивает сам electron-builder при упаковке, посторонних правок бинарника нет. На Windows этот шаг требует распаковки winCodeSign, а она создаёт симлинки, поэтому npm run app:dist запускается от администратора: scripts/require-symlinks.mjs проверяет право заранее.",
   "scripts": {
     "build": "node esbuild.mjs && vite build",
@@ -17,8 +17,10 @@
     "dist": "node scripts/require-symlinks.mjs && npm run build && electron-builder --dir"
   },
   "devDependencies": {
-    "@openapi-parser/core": "*",
-    "@openapi-parser/ui": "*",
+    "@qapi/core": "*",
+    "@qapi/node": "*",
+    "@qapi/plugin-sdk": "*",
+    "@qapi/ui": "*",
     "electron": "33.4.11",
     "electron-builder": "^25.1.8",
     "esbuild": "^0.24.0"

@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Как и у чистой логики ядра, DOM здесь не нужен: рантайм переносим.
+    "lib": ["ES2021"],
+    "types": ["node"]
+  },
+  "include": ["src", "tests"]
+}

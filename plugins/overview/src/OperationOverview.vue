@@ -1,0 +1,503 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { resolveDocumentedObject, schemaSummary, type EndpointEntry, type OpenApiSpec } from '@qapi/core';
+import { renderMarkdown } from '@qapi/plugin-sdk/helpers';
+import { t, type MessageKey } from '@qapi/plugin-sdk/i18n';
+import { SchemaTree, overviewMedia, useOperationCopy, useOperationData, type OverviewMedia } from '@qapi/plugin-sdk/vue';
+
+defineOptions({ inheritAttrs: false });
+const props = defineProps<{
+  endpoint: EndpointEntry;
+  spec: OpenApiSpec | null;
+  active: boolean;
+  writeText: (text: string) => Promise<void>;
+}>();
+const { copied, copy } = useOperationCopy((text) => props.writeText(text));
+const { orderedParameters, overviewRequestBody, overviewContentTypes } = useOperationData(props);
+const PARAM_GROUPS: Record<string, MessageKey> = {
+  path: 'docs.pathParams',
+  query: 'docs.queryParams',
+  header: 'docs.headerParams',
+  cookie: 'docs.cookieParams',
+};
+
+/** Параметры по местам: у OpenAPI это path, query, header и cookie. */
+const parameterGroups = computed(() => {
+  const groups = new Map<string, typeof orderedParameters.value>();
+  for (const p of orderedParameters.value) {
+    const list = groups.get(p.in);
+    if (list) list.push(p);
+    else groups.set(p.in, [p]);
+  }
+  return [...groups].map(([in_, params]) => ({
+    in: in_,
+    title: PARAM_GROUPS[in_] ? t(PARAM_GROUPS[in_]) : in_,
+    params,
+  }));
+});
+
+const responses = computed(() => Object.entries(props.endpoint?.operation.responses ?? {}));
+const bodyRef = computed(() => props.endpoint?.operation.requestBody?.$ref);
+const bodyUnresolved = computed(() => Boolean(bodyRef.value) && !overviewRequestBody.value);
+
+function statusTone(status: string): 'ok' | 'redirect' | 'client' | 'server' | 'other' {
+  const code = /^\d{3}$/.test(status) ? Number(status) : NaN;
+  if (code >= 200 && code < 300) return 'ok';
+  if (code >= 300 && code < 400) return 'redirect';
+  if (code >= 400 && code < 500) return 'client';
+  if (code >= 500) return 'server';
+  return 'other';
+}
+
+const overviewResponses = computed(() =>
+  responses.value.map(([status, raw]) => {
+    const resolved = props.spec ? resolveDocumentedObject(raw, props.spec) : undefined;
+    return {
+      status,
+      tone: statusTone(status),
+      description: raw.description ?? resolved?.description,
+      // неразрешённая ссылка на ответ — сломанный контракт, а не «без тела»
+      unresolvedRef: raw.$ref && !resolved ? raw.$ref : undefined,
+      media: overviewMedia(resolved?.content, props.spec),
+    };
+  }),
+);
+
+const overviewEmpty = computed(
+  () =>
+    !props.endpoint?.operation.description &&
+    !orderedParameters.value.length &&
+    !overviewContentTypes.value.length &&
+    !bodyUnresolved.value &&
+    !responses.value.length,
+);
+
+function exampleText(media: OverviewMedia): string {
+  const value = media.exampleValue;
+  if (value === undefined) return '';
+  if (media.type.toLowerCase().includes('json') || typeof value === 'object') {
+    try {
+      return JSON.stringify(value, null, 2);
+    } catch {
+      return String(value);
+    }
+  }
+  return String(value);
+}
+</script>
+
+<template>
+    <div class="pane-inner">
+      <!-- description из спеки — чужой текст; HTML в нём экранирован рендерером -->
+      <div
+        v-if="endpoint.operation.description"
+        class="description"
+        v-html="renderMarkdown(endpoint.operation.description)"
+      ></div>
+
+      <section v-for="group in parameterGroups" :key="group.in" class="docs-section">
+        <h3>{{ group.title }}</h3>
+        <!-- Своя полоса прокрутки: широкая таблица не должна тянуть за собой всю панель -->
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>{{ t('docs.columnName') }}</th>
+                <th>{{ t('docs.columnType') }}</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="p in group.params" :key="`${p.in}:${p.name}`">
+                <td>
+                  <code>{{ p.name }}</code>
+                  <span
+                    v-if="p.required"
+                    class="required"
+                    role="img"
+                    :aria-label="t('docs.required')"
+                    :title="t('docs.required')"
+                    >*</span
+                  >
+                </td>
+                <td><code>{{ schemaSummary(p.schema, spec ?? {}) }}</code></td>
+                <!--
+                  Описание — одной строкой с многоточием: блочный Markdown делал строку
+                  выше соседних. Полный текст доступен подсказкой браузера по title.
+                -->
+                <td class="desc">
+                  <span class="desc-line" :title="p.description">{{ p.description }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section v-if="overviewContentTypes.length || bodyUnresolved" class="docs-section">
+        <h3>
+          {{ t('docs.requestBody')
+          }}<span v-if="overviewRequestBody?.required" class="section-meta">
+            · {{ t('docs.required') }}</span
+          >
+        </h3>
+        <p v-if="bodyUnresolved" class="hint">
+          {{ t('docs.schemaUnresolved') }} <code>{{ bodyRef }}</code>
+        </p>
+        <div
+          v-for="media in overviewContentTypes"
+          :key="`body:${media.type}`"
+          class="content-type"
+        >
+          <span class="content-type-name">{{ media.type }}</span>
+          <!-- Дерево монтируется только на видимой вкладке: при возврате корень снова открыт -->
+          <div v-if="active && spec" class="content-schema">
+            <SchemaTree
+              v-if="media.schema !== undefined"
+              :key="`${endpoint.id}:body:${media.type}`"
+              :schema="media.schema"
+              :spec="spec"
+            />
+            <p v-else class="hint">{{ t('docs.schemaMissing') }}</p>
+          </div>
+          <details v-if="media.exampleValue !== undefined" class="example">
+            <summary>{{ t('docs.example') }}</summary>
+            <div class="example-content">
+              <button
+                class="copy-example"
+                :class="{ 'copy-example--done': copied === `body:${media.type}` }"
+                type="button"
+                @click="copy(exampleText(media), `body:${media.type}`)"
+              >
+                {{ copied === `body:${media.type}` ? t('output.copied') : t('docs.copyExample') }}
+              </button>
+              <pre>{{ exampleText(media) }}</pre>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section v-if="overviewResponses.length" class="docs-section">
+        <h3>{{ t('docs.responses') }}</h3>
+        <div v-for="r in overviewResponses" :key="r.status" class="response">
+          <div class="response-head">
+            <span class="status-pill" :class="`status-pill--${r.tone}`">{{ r.status }}</span>
+            <!-- description ответа приходит из спеки и не переводится -->
+            <div v-if="r.description" class="response-text" v-html="renderMarkdown(r.description)"></div>
+          </div>
+          <p v-if="r.unresolvedRef" class="hint">
+            {{ t('docs.schemaUnresolved') }} <code>{{ r.unresolvedRef }}</code>
+          </p>
+          <div
+            v-for="media in r.media"
+            :key="`${r.status}:${media.type}`"
+            class="content-type"
+          >
+            <span class="content-type-name">{{ media.type }}</span>
+            <div v-if="active && spec" class="content-schema">
+              <SchemaTree
+                v-if="media.schema !== undefined"
+                :key="`${endpoint.id}:${r.status}:${media.type}`"
+                :schema="media.schema"
+                :spec="spec"
+              />
+              <p v-else class="hint">{{ t('docs.schemaMissing') }}</p>
+            </div>
+            <details v-if="media.exampleValue !== undefined" class="example">
+              <summary>{{ t('docs.example') }}</summary>
+              <div class="example-content">
+                <button
+                  class="copy-example"
+                  :class="{ 'copy-example--done': copied === `response:${r.status}:${media.type}` }"
+                  type="button"
+                  @click="copy(exampleText(media), `response:${r.status}:${media.type}`)"
+                >
+                  {{
+                    copied === `response:${r.status}:${media.type}`
+                      ? t('output.copied')
+                      : t('docs.copyExample')
+                  }}
+                </button>
+                <pre>{{ exampleText(media) }}</pre>
+              </div>
+            </details>
+          </div>
+          <p v-if="!r.unresolvedRef && !r.media.length" class="muted">{{ t('docs.noContent') }}</p>
+        </div>
+      </section>
+
+      <p v-if="overviewEmpty" class="muted">{{ t('docs.emptyOverview') }}</p>
+    </div>
+</template>
+
+<style scoped src="@qapi/plugin-sdk/operation-pane.css"></style>
+<style scoped>
+/* Секции разделяются линией, а не карточкой каждая: описаний и ответов бывает много.
+   Поля формы — не секции: линия между ними резала бы одну форму на куски. */
+.pane-inner > .docs-section:not(:first-child) {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.description {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text);
+  word-break: break-word;
+}
+/* markdown приходит готовой разметкой — стилизуем её теги только здесь */
+.description :deep(p),
+.response-text :deep(p) {
+  margin: 4px 0;
+}
+.description :deep(a),
+.response-text :deep(a) {
+  color: var(--accent);
+}
+.description :deep(code),
+.response-text :deep(code),
+.table code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--panel);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+.description :deep(pre),
+.response-text :deep(pre) {
+  margin: 6px 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: auto;
+  font-size: 12px;
+}
+/* Подписи секций — мелким капсом, как в API reference Kurlo: заметно, но не спорит с контентом */
+.docs-section h3 {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.section-meta {
+  font-weight: 500;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.table th,
+.table td {
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+/* Строки одной высоты: описание однострочное, полный текст живёт под таблицей */
+.table tbody td {
+  height: 26px;
+  line-height: 16px;
+}
+.table th {
+  padding: 5px 8px;
+  color: var(--muted);
+  font-weight: 500;
+}
+/* Две постоянные колонки (имя, тип) жмутся под содержимое, описание забирает остаток */
+.table th:nth-child(-n + 2),
+.table td:nth-child(-n + 2) {
+  width: 1%;
+}
+.table th:last-child,
+.table td:last-child {
+  min-width: 120px;
+}
+.desc {
+  padding: 0;
+}
+/*
+ * Описание не участвует в intrinsic width ячейки (width: 0 + min-width: 100%): иначе
+ * длинный текст раздувал бы таблицу вместо многоточия. Кликать нечего — это текст.
+ */
+.desc-line {
+  display: block;
+  width: 0;
+  min-width: 100%;
+  padding: 0 8px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Обязательность — красной звёздочкой, как в Swagger UI: слово занимало строку */
+.required {
+  margin-left: 4px;
+  color: var(--danger);
+  font-weight: 600;
+}
+.content-type {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.content-type-name {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+/* Дерево схемы — отдельной строкой под бейджем Content-Type, а не в его flex-строке */
+.content-schema {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+.response {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.response-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.status-pill {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: 600 11px/1.6 ui-monospace, Consolas, monospace;
+}
+.status-pill--ok {
+  border-color: var(--success);
+  color: var(--success);
+}
+.status-pill--redirect {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.status-pill--client {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+.status-pill--server {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.status-pill--other {
+  color: var(--muted);
+}
+.response-head .response-text {
+  margin: 0;
+}
+.response-text {
+  margin: 2px 0;
+  font-size: 12px;
+  word-break: break-word;
+}
+.response .content-type {
+  margin-top: 8px;
+}
+.response .content-type + .content-type {
+  margin-top: 10px;
+}
+.example {
+  flex: 1 0 100%;
+  min-width: 0;
+  margin-top: 6px;
+  font-size: 12px;
+}
+/* Тумблер примера — заметная кнопка-пилюля, а не серая подпись: пример легко пропустить */
+.example summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  padding: 4px 11px 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--hover);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.example summary::-webkit-details-marker {
+  display: none;
+}
+.example summary::before {
+  content: '▸';
+  color: var(--accent);
+  font-size: 10px;
+  line-height: 1;
+}
+.example[open] summary::before {
+  content: '▾';
+}
+.example summary:hover,
+.example[open] summary {
+  border-color: var(--accent);
+}
+.example[open] summary {
+  background: var(--selected);
+}
+.example-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.copy-example {
+  padding: 4px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.copy-example:hover {
+  background: var(--selected);
+}
+.copy-example--done {
+  border-color: var(--success);
+  color: var(--success);
+}
+.example pre {
+  width: 100%;
+  margin: 0;
+  padding: 8px;
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+</style>

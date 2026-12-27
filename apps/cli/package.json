@@ -1,5 +1,5 @@
 {
-  "name": "@openapi-parser/cli",
+  "name": "@qapi/cli",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -11,7 +11,8 @@
     "build": "node esbuild.mjs"
   },
   "devDependencies": {
-    "@openapi-parser/core": "*",
+    "@qapi/core": "*",
+    "@qapi/node": "*",
     "esbuild": "^0.24.0"
   }
 }

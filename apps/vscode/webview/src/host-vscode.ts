@@ -1,5 +1,5 @@
-import { SpecError, technicalError } from '@openapi-parser/core';
-import type { HostBridge, PickedFile, SpecLoadResult } from '@openapi-parser/ui';
+import { SpecError, technicalError } from '@qapi/core';
+import type { HostBridge, PickedFile, SpecLoadResult } from '@qapi/plugin-sdk/host';
 import {
   ENV_GLOBAL,
   LOAD_SPEC_TIMEOUT_MS,

@@ -1,0 +1,15 @@
+import { onBeforeUnmount, ref } from 'vue';
+
+export function useOperationCopy(writeText: (text: string) => Promise<void>) {
+  const copied = ref<string | null>(null);
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+  onBeforeUnmount(() => clearTimeout(copiedTimer));
+
+  async function copy(text: string, key: string) {
+    await writeText(text);
+    copied.value = key;
+    clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => (copied.value = null), 1500);
+  }
+  return { copied, copy };
+}

@@ -1,5 +1,5 @@
-import type { ErrorParams, SpecErrorCode } from '@openapi-parser/core';
-import type { HostRequest, HostRequestResult, PickedFile, SpecLoadResult } from '@openapi-parser/ui';
+import type { ErrorParams, SpecErrorCode } from '@qapi/core';
+import type { HostRequest, HostRequestResult, PickedFile, SpecLoadResult } from '@qapi/plugin-sdk/host';
 
 /**
  * Контракт между preload и обеими половинами оболочки. Единственное место, где

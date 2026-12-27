@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue';
-import type { EndpointEntry, OpenApiSpec } from '@openapi-parser/core';
-import { t } from '../i18n';
-import { activeTab, openTab, visibleTabs } from '../composables/pluginTabs';
-import { useOperationCopy } from '../composables/useOperationCopy';
+import type { EndpointEntry, OpenApiSpec } from '@qapi/core';
+import { t } from '@qapi/plugin-sdk/i18n';
+import { getHost, activeTab, openTab, visibleTabs } from '@qapi/platform';
+import { useOperationCopy } from '@qapi/plugin-sdk/vue';
 import PluginSurfaces from './PluginSurfaces.vue';
 
 const props = defineProps<{
@@ -13,10 +13,10 @@ const props = defineProps<{
   sessionSource?: string;
 }>();
 
-const { copied, copy } = useOperationCopy();
+const { copied, copy } = useOperationCopy(text => getHost().copyText(text));
 const serverUrl = computed(() => props.spec?.servers?.[0]?.url);
 const endpointUrl = computed(() => `${serverUrl.value ?? ''}${props.entry?.path ?? ''}`);
-const canTry = computed(() => visibleTabs.value.some(tab => tab.id === 'builtin:request'));
+const tabActions = computed(() => visibleTabs.value.filter(tab => tab.actionTitle));
 
 // Ленивый первый показ, затем v-show сохраняет форму, прокрутку и локальное состояние.
 // При выгрузке регистрации её ключ и экземпляр компонента удаляются вместе.
@@ -62,12 +62,13 @@ watch([visibleTabs, activeTab], ([list, active]) => {
           </button>
           <span v-if="copied === 'path'" class="copied" role="status">{{ t('output.copied') }}</span>
           <button
-            v-if="canTry"
+            v-for="tab in tabActions"
+            :key="tab.id"
             class="try-btn"
             type="button"
-            @click="openTab('builtin:request')"
+            @click="openTab(tab.id)"
           >
-            {{ t('docs.tryIt') }}
+            {{ tab.actionTitle?.() }}
           </button>
         </div>
         <div v-if="entry.operationId || entry.operation.deprecated" class="head-sub">
