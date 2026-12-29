@@ -321,7 +321,7 @@ function choose(value: string) {
 </script>
 
 <template>
-  <div class="overlay" @click.self="close">
+  <div class="overlay" @mousedown.left.self="close">
     <div class="manager" role="dialog" aria-modal="true" :aria-label="t('authManager.title')">
       <header class="head">
         <span class="title">{{ t('authManager.title') }}</span>

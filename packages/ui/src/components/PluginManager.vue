@@ -211,7 +211,7 @@ function onTab(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <div class="overlay" @click.self="emit('close')">
+  <div class="overlay" @mousedown.left.self="emit('close')">
     <div class="manager" role="dialog" aria-modal="true" :aria-label="t('plugins.title')">
       <header class="head">
         <span class="title">{{ t('plugins.title') }} · SDK {{ SDK_VERSION }}</span>
