@@ -191,7 +191,7 @@ function onDocPointerDown(e: PointerEvent) {
   const target = e.target as Element;
   if (menuRoot.value?.contains(target)) return;
   menu.value = false;
-  if (!comboRoot.value?.contains(target) && !target.closest('.load-btn--icon')) cancelEdit();
+  if (!comboRoot.value?.contains(target) && !target.closest('.reload-btn')) cancelEdit();
 }
 
 watch([open, menu, editing], () => {
@@ -333,7 +333,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
         одной штуки не заводим — у ui и так всего две runtime-зависимости.
       -->
       <button
-        class="load-btn load-btn--icon"
+        class="theme-btn reload-btn"
         :disabled="loading"
         :title="loading ? t('load.loading') : spec ? t('load.refresh') : t('load.load')"
         :aria-label="loading ? t('load.loading') : spec ? t('load.refresh') : t('load.load')"
@@ -365,9 +365,6 @@ function highlight(text: string): { text: string; match: boolean }[] {
       <button class="theme-btn quick" :title="t('workspace.search')" @click="emit('search')">
         <UiIcon name="search" />
         <span>{{ t('workspace.search') }}</span><kbd>Ctrl K</kbd>
-      </button>
-      <button class="theme-btn auth-btn" :title="t('authManager.title')" @click="emit('openAuth')">
-        {{ t('authManager.open') }}
       </button>
       <button class="theme-btn preferences" :title="t('plugins.settings')" :aria-label="t('plugins.settings')" @click="settings?.showModal()">
         <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -550,14 +547,22 @@ function highlight(text: string): { text: string; match: boolean }[] {
   opacity: 0.6;
   cursor: default;
 }
-/* иконочный вариант: ширина по высоте строки ввода, а не по подписи */
-.load-btn--icon {
+/* Перезагрузка — служебное действие: без акцентной заливки, чтобы не спорить с проектом. */
+.theme-btn.reload-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0;
-  width: 34px;
   flex: none;
+  width: 34px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.theme-btn.reload-btn:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--hover);
+  color: var(--text);
 }
 .load-btn__icon {
   width: 16px;
@@ -596,7 +601,16 @@ function highlight(text: string): { text: string; match: boolean }[] {
   opacity: 0.5;
   cursor: default;
 }
-.brand, .project, .auth-btn, .preferences { height: 34px; background: transparent; border: none; font-weight: 600; }
+.brand, .project, .preferences { height: 34px; background: transparent; border: none; font-weight: 600; }
+.preferences {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  padding: 0;
+  color: var(--muted);
+}
+.preferences:hover { color: var(--text); }
 .preferences-dialog {
   width: min(460px, 94vw);
   padding: 0;
@@ -629,7 +643,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
   white-space: nowrap;
 }
 .brand .ui-icon { width: 18px; height: 18px; }
-.brand:hover, .preferences:hover, .auth-btn:hover, .project:hover { background: var(--hover); }
+.brand:hover, .preferences:hover, .project:hover { background: var(--hover); }
 .brand[aria-expanded='true'] { background: var(--selected); }
 .project, .quick { display: flex; align-items: center; gap: 8px; }
 .project-chevron { width: 14px; height: 14px; }
@@ -666,7 +680,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
 .menu button:hover { background: var(--selected); }
 @media (max-width: 780px) {
   .quick { width: auto; }
-  .quick span, .quick kbd, .auth-btn { display: none; }
+  .quick span, .quick kbd { display: none; }
   .row .combo { flex: 1; }
   .spec-bar { padding: 5px 6px; }
   .row { gap: 4px; }
