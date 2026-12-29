@@ -22,6 +22,8 @@ body.vscode-high-contrast-light {
   --diff-del-bg: var(--vscode-diffEditor-removedTextBackground);
   --hover: var(--vscode-list-hoverBackground);
   --selected: var(--vscode-list-activeSelectionBackground);
+  --font-ui: var(--vscode-font-family);
+  --font-mono: var(--vscode-editor-font-family, var(--vscode-font-family));
 
   /*
    * Поиск по типам ищет теми же цветами, что и поиск в редакторе.
@@ -45,7 +47,7 @@ body.vscode-high-contrast-light {
 
 /* шрифт редактора — панель не должна выбиваться из остального VSCode */
 body {
-  font-family: var(--vscode-font-family);
+  font-family: var(--font-ui);
   font-size: var(--vscode-font-size);
 
   /*

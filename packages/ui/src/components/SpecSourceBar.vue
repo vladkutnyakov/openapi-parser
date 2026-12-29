@@ -467,7 +467,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
   border-radius: 6px;
   background: var(--bg);
   color: var(--text);
-  font: 13px/1.4 ui-monospace, Consolas, monospace;
+  font: 13px/1.4 var(--font-mono);
 }
 .source-input:focus {
   outline: none;
@@ -599,7 +599,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
   color: var(--text);
 }
 .combo__path {
-  font: 11px/1.4 ui-monospace, Consolas, monospace;
+  font: 11px/1.4 var(--font-mono);
   color: var(--muted);
 }
 /* без названия путь — единственная строка записи, читаться он должен как основной текст */
@@ -681,7 +681,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
   line-height: 1.5;
 }
 .auth__hint code {
-  font: 11px/1.4 ui-monospace, Consolas, monospace;
+  font: 11px/1.4 var(--font-mono);
   color: var(--text);
 }
 .auth__link {

@@ -73,7 +73,7 @@ async function copy(): Promise<void> {
   border-radius: 6px;
   background: var(--panel);
   color: var(--text);
-  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 12px/1.5 var(--font-mono);
   white-space: pre-wrap;
   word-break: break-word;
   overflow: auto;

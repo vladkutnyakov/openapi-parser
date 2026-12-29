@@ -223,6 +223,8 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
 
 <style>
 :root {
+  --font-ui: -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --bg: #0d1117;
   --panel: #161b22;
   --border: #30363d;
@@ -293,7 +295,7 @@ body,
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-ui);
 }
 /* подсветка highlight.js на CSS-переменных — переключается вместе с темой */
 .hljs {
@@ -339,7 +341,7 @@ body {
   height: 17px;
   border-radius: 3px;
   color: #fff;
-  font: 700 9.5px/1 ui-monospace, Consolas, monospace;
+  font: 700 9.5px/1 var(--font-mono);
   letter-spacing: 0.02em;
   text-transform: uppercase;
   white-space: nowrap;

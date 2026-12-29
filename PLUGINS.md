@@ -266,6 +266,7 @@ export const pathPlugin = definePlugin({
 | `ctx.files` | `await open()` → `{ name, text }` или `null`, `await save(name, text)` — через диалоги оболочки, без произвольного доступа к диску |
 | `ctx.notifications` | `show(text)` — краткое уведомление |
 | `ctx.theme` | `current`, `set('dark' или 'light')`, `toggle()`, `override({ '--accent': '#168a70' })`, `clearOverrides()`. Цветовые переопределения снимаются при выгрузке, переключение основной темы сохраняется |
+| Шрифты | Плагинам доступны CSS-переменные `--font-ui` и `--font-mono` (объявлены на `:root`, наследуются обычным DOM; в панели VSCode переопределены темой редактора). Используйте `font-family: var(--font-mono, ui-monospace, Consolas, monospace)`. Фолбэк в `var()` нужен, так как плагин может работать в оболочке без этих токенов |
 
 ### Интерфейс `ctx.ui`
 

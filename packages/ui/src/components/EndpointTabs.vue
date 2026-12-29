@@ -374,7 +374,7 @@ watch(
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 12px/1.4 ui-monospace, Consolas, monospace;
+  font: 12px/1.4 var(--font-mono);
 }
 .pin-icon {
   flex: none;

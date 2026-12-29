@@ -696,7 +696,7 @@ function onTab(event: KeyboardEvent): void {
   max-height: 120px;
   overflow-y: auto;
   color: var(--danger);
-  font: 11px/1.5 ui-monospace, Consolas, monospace;
+  font: 11px/1.5 var(--font-mono);
 }
 .pane {
   display: flex;
@@ -734,7 +734,7 @@ function onTab(event: KeyboardEvent): void {
   border-radius: 6px;
   background: var(--bg);
   color: var(--text);
-  font: 13px/1.6 ui-monospace, Consolas, monospace;
+  font: 13px/1.6 var(--font-mono);
   tab-size: 2;
   caret-color: var(--text);
   resize: none;
@@ -750,7 +750,7 @@ function onTab(event: KeyboardEvent): void {
   margin: 6px 0 0;
   color: var(--danger);
   font-size: 12px;
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: var(--font-mono);
 }
 .actions {
   display: flex;
@@ -825,7 +825,7 @@ function onTab(event: KeyboardEvent): void {
 }
 .field-control--area {
   min-height: 54px;
-  font: 12px/1.5 ui-monospace, Consolas, monospace;
+  font: 12px/1.5 var(--font-mono);
   resize: vertical;
 }
 .btn {
@@ -872,7 +872,7 @@ function onTab(event: KeyboardEvent): void {
   border-radius: 5px;
   padding: 2px 6px;
   background: var(--hover);
-  font: 12px ui-monospace, monospace;
+  font: 12px var(--font-mono);
 }
 .chip { margin: 0 4px 3px 0; }
 .title { margin-right: auto; }

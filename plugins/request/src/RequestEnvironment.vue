@@ -43,6 +43,6 @@ function onChange(event: Event) {
   background: var(--bg);
   color: var(--text);
   font-size: 12px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
 }
 </style>

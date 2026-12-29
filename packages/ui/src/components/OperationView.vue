@@ -189,7 +189,7 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--muted);
-  font: 12px/1.5 ui-monospace, Consolas, monospace;
+  font: 12px/1.5 var(--font-mono);
 }
 /* Путь крупнее текста: {фигурные скобки} и слеши читаются только моноширинным */
 .path {
@@ -198,7 +198,7 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 600 13px/1.5 ui-monospace, Consolas, monospace;
+  font: 600 13px/1.5 var(--font-mono);
 }
 /* иконка рисуется currentColor, поэтому color обязателен — иначе чёрная в тёмной теме */
 .path-copy {
@@ -264,7 +264,7 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text);
-  font: 12px/1.5 ui-monospace, Consolas, monospace;
+  font: 12px/1.5 var(--font-mono);
 }
 .op-id .path-copy {
   width: 18px;

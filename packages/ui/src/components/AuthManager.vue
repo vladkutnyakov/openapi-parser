@@ -618,7 +618,7 @@ function choose(value: string) {
 .meta dd {
   margin: 0;
   overflow-wrap: anywhere;
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: var(--font-mono);
 }
 .section {
   display: flex;

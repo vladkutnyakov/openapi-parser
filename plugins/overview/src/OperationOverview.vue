@@ -260,7 +260,7 @@ function exampleText(media: OverviewMedia): string {
   padding: 1px 4px;
   border-radius: 3px;
   background: var(--panel);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
 }
 .description :deep(pre),
@@ -353,7 +353,7 @@ function exampleText(media: OverviewMedia): string {
   padding: 1px 6px;
   border: 1px solid var(--border);
   border-radius: 4px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
 }
 /* Дерево схемы — отдельной строкой под бейджем Content-Type, а не в его flex-строке */
 .content-schema {
@@ -378,7 +378,7 @@ function exampleText(media: OverviewMedia): string {
   padding: 0 6px;
   border: 1px solid var(--border);
   border-radius: 4px;
-  font: 600 11px/1.6 ui-monospace, Consolas, monospace;
+  font: 600 11px/1.6 var(--font-mono);
 }
 .status-pill--ok {
   border-color: var(--success);

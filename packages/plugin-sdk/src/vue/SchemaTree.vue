@@ -252,7 +252,7 @@ function childKey(child: SchemaDocChild): string {
 }
 .key,
 .type {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
 }
 .key {
   color: var(--text);
@@ -413,7 +413,7 @@ function childKey(child: SchemaDocChild): string {
   border-radius: 4px;
   background: var(--hover);
   color: var(--text);
-  font: 10.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 10.5px/1.5 var(--font-mono);
   overflow-wrap: anywhere;
 }
 .children {

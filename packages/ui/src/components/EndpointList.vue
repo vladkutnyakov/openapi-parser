@@ -504,6 +504,6 @@ watch(
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 12px/1.5 ui-monospace, Consolas, monospace;
+  font: 12px/1.5 var(--font-mono);
 }
 </style>

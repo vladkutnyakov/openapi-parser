@@ -379,7 +379,7 @@ function onFilterEsc(event: KeyboardEvent) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 600 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 600 12px/1.4 var(--font-mono);
 }
 .schema-hint {
   flex: none;
@@ -389,7 +389,7 @@ function onFilterEsc(event: KeyboardEvent) {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--muted);
-  font: 10px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 10px/1.4 var(--font-mono);
 }
 .schema-body {
   padding: 4px 6px 8px 12px;

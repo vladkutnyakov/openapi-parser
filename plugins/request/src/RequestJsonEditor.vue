@@ -360,7 +360,7 @@ function onKeydown(event: KeyboardEvent) {
   margin: 0;
   padding: 6px 8px;
   border: none;
-  font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 12px/1.6 var(--font-mono);
   tab-size: 2;
   white-space: pre;
 }
@@ -446,7 +446,7 @@ function onKeydown(event: KeyboardEvent) {
   padding: 2px 8px;
   border-radius: 2px;
   color: var(--text);
-  font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 12px/1.6 var(--font-mono);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
