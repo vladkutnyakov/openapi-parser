@@ -74,6 +74,7 @@ export const ru = {
   'authManager.jwtNoExp': 'Без срока действия',
   'authManager.vaultError': 'Хранилище секретов недоступно — профили хранятся только до перезапуска',
   'authManager.noSource': 'Сначала загрузите спеку',
+  'authManager.noOrigin': 'Для сохранения профиля нужен адрес сервера. Укажите его в servers или загрузите спецификацию по URL.',
 
   'authProvider.plugin.title': 'Стандартная авторизация',
   'authProvider.bearer.name': 'Bearer-токен',

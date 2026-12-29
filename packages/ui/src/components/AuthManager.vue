@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useAuth } from '@qapi/platform';
 import type { AuthProfile, AuthProvider } from '@vladkutnyakov/qapi-plugin-sdk';
 import { en, locale, ru, t, type MessageKey } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
@@ -201,14 +201,17 @@ function close() {
   editor.value = null;
 }
 
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') close();
-}
+const manager = ref<HTMLDialogElement>();
+const providerSelect = ref<HTMLSelectElement>();
+const newButton = ref<HTMLButtonElement>();
 
-onMounted(() => document.addEventListener('keydown', onKeydown));
-onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
+onMounted(() => manager.value?.showModal());
+watch(formOpen, editing => {
+  (editing ? providerSelect : newButton).value?.focus();
+}, { flush: 'post' });
 
 function startNew() {
+  deletingId.value = null;
   editingId.value = null;
   formOpen.value = true;
   providerId.value = providers.value[0]?.id ?? '';
@@ -321,10 +324,12 @@ function choose(value: string) {
 </script>
 
 <template>
-  <div class="overlay" @mousedown.left.self="close">
-    <div class="manager" role="dialog" aria-modal="true" :aria-label="t('authManager.title')">
+  <dialog ref="manager" class="manager" :aria-label="t('authManager.title')" @cancel.prevent="close" @mousedown.left.self="close">
       <header class="head">
         <span class="title">{{ t('authManager.title') }}</span>
+        <button v-if="source && !formOpen" ref="newButton" class="btn btn--primary" type="button" @click="startNew">
+          ＋ {{ t('authManager.new') }}
+        </button>
         <button class="close-btn" type="button" :title="t('authManager.close')" :aria-label="t('authManager.close')" @click="close">
           ✕
         </button>
@@ -341,7 +346,7 @@ function choose(value: string) {
             </template>
           </dl>
 
-          <section class="section">
+          <section v-if="!formOpen" class="section modes">
             <h3>{{ t('authManager.mode') }}</h3>
             <label class="mode">
               <input type="radio" name="auth-manager-mode" :checked="currentSelection === 'session'" @change="choose('session')" />
@@ -353,19 +358,18 @@ function choose(value: string) {
             </label>
           </section>
 
-          <section class="section">
-            <div class="section-head">
-              <h3>{{ t('authManager.profiles') }}</h3>
-              <button class="btn btn--small" type="button" @click="startNew">{{ t('authManager.new') }}</button>
-            </div>
-            <p v-if="!profiles.length" class="hint">{{ t('authManager.empty') }}</p>
+          <section v-if="!formOpen" class="section">
+            <h3>{{ t('authManager.profiles') }} <span class="count">{{ profiles.length }}</span></h3>
+            <p v-if="!profiles.length" class="hint empty">{{ t('authManager.empty') }}</p>
             <ul v-else class="profiles">
               <li v-for="profile in profiles" :key="profile.id" class="profile">
                 <div class="profile-row">
                   <label class="profile-main">
                     <input type="radio" name="auth-manager-mode" :checked="currentSelection === profile.id" @change="choose(profile.id)" />
-                    <span class="profile-name">{{ profile.name }}</span>
-                    <span class="profile-provider">{{ providerName(profile.providerId) }}</span>
+                    <span class="profile-info">
+                      <span class="profile-name">{{ profile.name }}</span>
+                      <span class="profile-provider">{{ providerName(profile.providerId) }}</span>
+                    </span>
                   </label>
                   <button class="btn btn--small" type="button" :disabled="busyWith(profile)" @click="startEdit(profile)">
                     {{ t('authManager.edit') }}
@@ -402,7 +406,7 @@ function choose(value: string) {
             <h3>{{ editingId ? t('authManager.editProfile') : t('authManager.new') }}</h3>
             <div class="field">
               <label class="field-label" for="auth-manager-provider">{{ t('authManager.provider') }}</label>
-              <select id="auth-manager-provider" v-model="providerId" class="control" @change="onProviderChange">
+              <select id="auth-manager-provider" ref="providerSelect" v-model="providerId" class="control" @change="onProviderChange">
                 <option v-for="item in providers" :key="item.id" :value="item.id">{{ localize(item.name) }}</option>
               </select>
             </div>
@@ -534,6 +538,7 @@ function choose(value: string) {
               </div>
             </div>
 
+            <p v-if="!effectiveOrigin && providerId !== BROWSER" class="hint">{{ t('authManager.noOrigin') }}</p>
             <p v-if="formError" class="error">{{ t('browser.failed') }}</p>
             <div class="actions">
               <button class="btn btn--primary" type="button"
@@ -547,43 +552,35 @@ function choose(value: string) {
         </template>
         <p v-else class="hint">{{ t('authManager.noSource') }}</p>
       </div>
-    </div>
-  </div>
+  </dialog>
 </template>
 
 <style scoped>
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: rgba(0, 0, 0, 0.55);
+.manager::backdrop {
+  background: color-mix(in srgb, var(--bg) 75%, transparent);
 }
-.manager {
+.manager[open] {
   display: flex;
   flex-direction: column;
-  width: min(620px, 100%);
+  padding: 0;
+  width: min(660px, 94vw);
   max-height: 90vh;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--panel);
   color: var(--text);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 .head {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
+  padding: 14px 18px;
   border-bottom: 1px solid var(--border);
 }
 .title {
   flex: 1;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
 }
 .close-btn {
@@ -601,14 +598,19 @@ function choose(value: string) {
 .body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 12px 14px 14px;
+  gap: 20px;
+  padding: 18px;
   overflow-y: auto;
+  background: var(--bg);
 }
 .meta {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 2px 10px;
+  gap: 6px 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--border);
   margin: 0;
   font-size: 12px;
 }
@@ -623,18 +625,43 @@ function choose(value: string) {
 .section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
+  gap: 12px;
 }
 .section h3,
 .section-title {
   margin: 0;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
+}
+.count {
+  padding: 2px 6px;
+  font-size: 11px;
   color: var(--muted);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  background: var(--panel);
+  border-radius: 4px;
+}
+.modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+}
+.modes h3 { grid-column: 1 / -1; }
+.mode, .profile {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.mode:hover, .profile:hover { background: var(--hover); }
+.mode:has(:checked), .profile:has(:checked) {
+  border-color: var(--accent);
+  background: var(--selected);
+}
+.manager input { accent-color: var(--accent); }
+.empty {
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  text-align: center;
+  padding: 22px 10px;
 }
 .section-head {
   display: flex;
@@ -662,12 +689,9 @@ function choose(value: string) {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
 }
 .profile-row {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -712,19 +736,21 @@ function choose(value: string) {
   gap: 4px;
 }
 .profile-main {
-  flex: 1;
+  flex: 1 1 180px;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
   cursor: pointer;
 }
+.profile-info {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
 .profile-name {
-  overflow: hidden;
   font-size: 13px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .profile-provider {
   flex: none;
@@ -784,12 +810,8 @@ function choose(value: string) {
 }
 .btn--primary {
   border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
-}
-.btn--primary:hover:not(:disabled) {
-  color: #fff;
-  filter: brightness(1.1);
+  background: var(--selected);
+  font-weight: 600;
 }
 .btn--danger:hover:not(:disabled) {
   border-color: var(--danger);
@@ -841,6 +863,15 @@ function choose(value: string) {
 .actions {
   display: flex;
   gap: 8px;
-  padding-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.jwt pre { max-width: 100%; overflow: auto; }
+.jwt details { min-width: 0; }
+@media (max-width: 480px) {
+  .head { flex-wrap: wrap; }
+  .body { padding: 12px; }
+  .meta { grid-template-columns: minmax(0, 1fr); }
+  .header-row { flex-direction: column; align-items: stretch; }
 }
 </style>

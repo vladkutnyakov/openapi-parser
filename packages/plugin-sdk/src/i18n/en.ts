@@ -68,6 +68,7 @@ export const en: Messages = {
   'authManager.jwtNoExp': 'No expiration',
   'authManager.vaultError': 'Secret storage unavailable — profiles are kept for this session only',
   'authManager.noSource': 'Load a spec first',
+  'authManager.noOrigin': 'Saving a profile requires a server address. Set servers or load the specification from a URL.',
 
   'authProvider.plugin.title': 'Standard auth',
   'authProvider.bearer.name': 'Bearer token',
