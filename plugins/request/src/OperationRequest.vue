@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { buildQueryString, mediaExampleValue, parameterExampleValue, substitutePath, type EndpointEntry, type OpenApiSpec } from '@qapi/core';
-import type { HostBridge, HostRequest, HostRequestResult, HostStorage } from '@qapi/plugin-sdk';
+import type { AuthService, HostBridge, HostRequest, HostRequestResult, HostStorage, RequestAuth as RequestAuthContext } from '@qapi/plugin-sdk';
 import { t, type MessageKey } from '@qapi/plugin-sdk/i18n';
 import { useOperationCopy, useOperationData } from '@qapi/plugin-sdk/vue';
 import { getRequestMemory, setRequestMemory } from './useRequestMemory';
+import RequestAuth from './RequestAuth.vue';
+import RequestDiagnostics from './RequestDiagnostics.vue';
+import RequestEnvironment from './RequestEnvironment.vue';
 import RequestJsonEditor from './RequestJsonEditor.vue';
 import RequestSession from './RequestSession.vue';
+import { isAnonymousRequest } from './requestAuth';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
@@ -14,14 +18,40 @@ const props = defineProps<{
   spec: OpenApiSpec | null;
   active: boolean;
   sessionSource?: string;
-  sendRequest: (request: HostRequest, sessionSource?: string) => Promise<HostRequestResult>;
+  getSource: () => string;
+  auth: AuthService;
+  sendRequest: (request: HostRequest, sessionSource?: string, auth?: RequestAuthContext) => Promise<HostRequestResult>;
   requestSession?: HostBridge['requestSession'];
   storage: HostStorage;
   writeText: (text: string) => Promise<void>;
 }>();
 const { copied, copy } = useOperationCopy((text) => props.writeText(text));
 const { parameters, orderedParameters, overviewContentTypes } = useOperationData(props);
-const serverUrl = computed(() => props.spec?.servers?.[0]?.url);
+const authSource = computed(() => props.sessionSource || props.getSource() || '');
+const servers = computed(() =>
+  (props.spec?.servers ?? []).flatMap((server) =>
+    typeof server.url === 'string' && server.url
+      ? [{ url: server.url, description: server.description }]
+      : [],
+  ),
+);
+const serverKey = computed(() => `openapi-parser:request-server:${authSource.value}`);
+const selectedServer = ref('');
+const serverUrl = computed(() => selectedServer.value || undefined);
+watch(
+  [servers, authSource],
+  () => {
+    const urls = servers.value.map((server) => server.url);
+    const saved = authSource.value ? props.storage.get(serverKey.value) : null;
+    selectedServer.value = saved && urls.includes(saved) ? saved : (urls[0] ?? '');
+  },
+  { immediate: true },
+);
+function selectServer(url: string) {
+  selectedServer.value = url;
+  if (authSource.value) props.storage.set(serverKey.value, url);
+}
+const anonymous = computed(() => isAnonymousRequest(props.spec, props.endpoint));
 const values = ref<Record<string, string>>({});
 /** Ручные правки тела по Content-Type: переключение формата и вкладки их не затирает. */
 const drafts = reactive(new Map<string, string>());
@@ -171,6 +201,8 @@ async function sendRequest() {
   if (!props.endpoint || !serverUrl.value || sending.value) return;
   const targetId = props.endpoint.id;
   const targetSpec = props.spec;
+  const targetSource = authSource.value;
+  const isAnonymous = anonymous.value;
   const method = props.endpoint.method;
   const withBody = method !== 'GET' && method !== 'HEAD' && bodyText.value !== '';
   const headers = valuesOf('header');
@@ -190,6 +222,7 @@ async function sendRequest() {
         body: withBody ? bodyText.value : undefined,
       },
       props.sessionSource,
+      { source: targetSource, endpoint: targetId, anonymous: isAnonymous },
     );
     // пока запрос летел, пользователь мог переключить эндпоинт — чужой ответ не показываем
     if (props.spec === targetSpec && props.endpoint.id === targetId) result.value = response;
@@ -202,6 +235,19 @@ async function sendRequest() {
 <template>
     <div class="pane-inner pane-inner--form" @keydown="onFormKeydown">
       <section v-if="serverUrl" class="docs-section">
+        <RequestEnvironment
+          :servers="servers"
+          :model-value="selectedServer"
+          @update:model-value="selectServer"
+        />
+        <RequestAuth
+          v-if="authSource"
+          :source="authSource"
+          :endpoint="endpoint"
+          :spec="spec"
+          :server-url="serverUrl"
+          :auth="auth"
+        />
         <RequestSession
           v-if="sessionSource"
           :key="sessionSource"
@@ -275,6 +321,14 @@ async function sendRequest() {
                 {{ copied === 'body' ? t('output.copied') : t('request.copyBody') }}
               </button>
             </div>
+            <RequestDiagnostics
+              :result="result"
+              :source="authSource"
+              :spec="spec"
+              :endpoint="endpoint"
+              :server-url="serverUrl"
+              :auth="auth"
+            />
             <details class="resp-headers">
               <summary>{{ t('request.headers') }}</summary>
               <pre>{{ responseHeaders.join('\n') }}</pre>
