@@ -235,6 +235,7 @@ export const en: Messages = {
   'docs.noContent': 'no body',
   'docs.schema': 'Schema',
   'docs.schemas': 'Schemas',
+  'docs.collapseSchemas': 'Collapse all schemas',
   'docs.schemasFilter': 'Filter by schema name',
   'docs.schemasNotFound': 'No schemas found',
   'docs.closePanel': 'Close panel',

@@ -87,10 +87,7 @@ watch(
   () => props.spec,
   () => {
     query.value = '';
-    expanded.value = new Set();
-    measured.clear();
-    scrollTop.value = 0;
-    if (scroller.value) scroller.value.scrollTop = 0;
+    collapseAll();
   },
 );
 
@@ -155,6 +152,13 @@ async function toggle(name: string) {
   measure();
 }
 
+function collapseAll() {
+  expanded.value.clear();
+  measured.clear();
+  scrollTop.value = 0;
+  if (scroller.value) scroller.value.scrollTop = 0;
+}
+
 /** Esc сначала снимает фильтр, а не закрывает панель */
 function onFilterEsc(event: KeyboardEvent) {
   if (!query.value) return;
@@ -180,6 +184,18 @@ function onFilterEsc(event: KeyboardEvent) {
       <button
         class="close-btn"
         type="button"
+        :disabled="!expanded.size"
+        :title="t('docs.collapseSchemas')"
+        :aria-label="t('docs.collapseSchemas')"
+        @click="collapseAll"
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" fill="none" stroke-width="1.5" aria-hidden="true">
+          <path d="m4 2 4 4 4-4M4 14l4-4 4 4" />
+        </svg>
+      </button>
+      <button
+        class="close-btn"
+        type="button"
         :title="t('docs.closePanel')"
         :aria-label="t('docs.closePanel')"
         @click="emit('close')"
@@ -191,7 +207,7 @@ function onFilterEsc(event: KeyboardEvent) {
       <input
         v-model="query"
         class="filter-input"
-        type="text"
+        type="search"
         spellcheck="false"
         :placeholder="t('docs.schemasFilter')"
         :aria-label="t('docs.schemasFilter')"
@@ -267,23 +283,30 @@ function onFilterEsc(event: KeyboardEvent) {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 10px 8px 12px;
-  border-bottom: 1px solid var(--border);
+  padding: 12px 10px 8px 12px;
 }
 .title {
   display: flex;
   align-items: baseline;
+  flex-wrap: wrap;
   gap: 6px;
-  margin: 0;
-  font-size: 13px;
+  margin: 0 auto 0 0;
+  font-size: 14px;
   font-weight: 600;
 }
 .count {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--bg);
+  white-space: nowrap;
   color: var(--muted);
   font-size: 11px;
   font-weight: 500;
 }
 .close-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
   width: 24px;
   height: 24px;
   padding: 0;
@@ -294,18 +317,20 @@ function onFilterEsc(event: KeyboardEvent) {
   font-size: 12px;
   cursor: pointer;
 }
-.close-btn:hover {
+.close-btn:disabled { opacity: 0.4; cursor: default; }
+.close-btn:hover:enabled {
+  background: var(--hover);
   border-color: var(--border);
   color: var(--text);
 }
 .filter {
   flex: none;
-  padding: 6px 8px;
+  padding: 0 10px 10px;
   border-bottom: 1px solid var(--border);
 }
 .filter-input {
   width: 100%;
-  height: 26px;
+  height: var(--control-height);
   padding: 0 8px;
   border: 1px solid var(--border);
   border-radius: 5px;
@@ -355,9 +380,9 @@ function onFilterEsc(event: KeyboardEvent) {
   align-items: center;
   gap: 5px;
   width: 100%;
-  padding: 5px 6px;
+  padding: 7px 8px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
   color: var(--text);
   font-family: inherit;
@@ -367,6 +392,10 @@ function onFilterEsc(event: KeyboardEvent) {
 .schema-row:hover {
   background: var(--hover);
 }
+.schema-row[aria-expanded='true'] {
+  background: var(--selected);
+}
+.schema-row[aria-expanded='true'] .caret { color: var(--accent); }
 .caret {
   flex: none;
   width: 12px;
@@ -383,8 +412,11 @@ function onFilterEsc(event: KeyboardEvent) {
 }
 .schema-hint {
   flex: none;
-  max-width: 45%;
+  max-width: 42%;
   margin-left: auto;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--bg);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

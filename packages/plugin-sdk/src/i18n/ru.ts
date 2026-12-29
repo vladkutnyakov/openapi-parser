@@ -244,6 +244,7 @@ export const ru = {
   'docs.noContent': 'без тела',
   'docs.schema': 'Схема',
   'docs.schemas': 'Схемы',
+  'docs.collapseSchemas': 'Свернуть все схемы',
   'docs.schemasFilter': 'Поиск по имени схемы',
   'docs.schemasNotFound': 'Схемы не найдены',
   'docs.closePanel': 'Закрыть панель',

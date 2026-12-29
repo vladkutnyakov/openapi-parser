@@ -66,7 +66,18 @@ function setSidebarCollapsed(on: boolean) {
   hostStorage.set(SIDEBAR_COLLAPSED_KEY, on ? '1' : '0');
 }
 
-const listMode = ref<'all' | 'favorites' | 'recent'>('all');
+const activities = [
+  { mode: 'all', title: 'workspace.endpoints', path: 'M2 4h6l2 2h8v10H2Z' },
+  { mode: 'favorites', title: 'endpoints.favorites', path: 'M10 2l2.5 5 5.5.8-4 4 .9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-4L7.5 7Z' },
+  { mode: 'recent', title: 'endpoints.recent', path: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M10 5v5l4 2' },
+] as const;
+type ListMode = typeof activities[number]['mode'];
+const listMode = ref<ListMode>('all');
+
+function toggleActivity(mode: ListMode) {
+  if (sidebarCollapsed.value || listMode.value === mode) setSidebarCollapsed(!sidebarCollapsed.value);
+  listMode.value = mode;
+}
 const palette = ref<HTMLDialogElement>();
 const query = ref('');
 const matches = computed(() => {
@@ -165,12 +176,25 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
       <nav class="rail">
         <button
           class="rail-btn"
-          :aria-pressed="!sidebarCollapsed"
-          :title="t(sidebarCollapsed ? 'endpoints.expand' : 'endpoints.collapse')"
-          @click="setSidebarCollapsed(!sidebarCollapsed)"
+          v-for="activity in activities"
+          :key="activity.mode"
+          :aria-pressed="!sidebarCollapsed && listMode === activity.mode"
+          :title="t(activity.title)"
+          :aria-label="t(activity.title)"
+          @click="toggleActivity(activity.mode)"
         >
           <svg class="rail-icon" viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M2 4h6l2 2h8v10H2Z" />
+            <path :d="activity.path" />
+          </svg>
+        </button>
+        <button
+          class="rail-btn"
+          :title="t('workspace.search')"
+          :aria-label="t('workspace.search')"
+          @click="openSearch"
+        >
+          <svg class="rail-icon" viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="8" cy="8" r="6" /><path d="m13 13 5 5" />
           </svg>
         </button>
         <button
@@ -179,12 +203,23 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
           class="rail-btn"
           :aria-pressed="activePanel === panel"
           :title="panel.title"
+          :aria-label="panel.title"
           @click="setPanel(activePanel === panel ? '' : panel.id)"
         >
           <svg v-if="visiblePanels.length === 1" class="rail-icon" viewBox="0 0 20 20" aria-hidden="true">
             <path d="m2 6 8-4 8 4-8 4Z M2 10l8 4 8-4 M2 14l8 4 8-4" />
           </svg>
           <template v-else>{{ panel.title.slice(0, 2) }}</template>
+        </button>
+        <button
+          class="rail-btn rail-plugins"
+          :title="t('plugins.open')"
+          :aria-label="t('plugins.open')"
+          @click="managerOpen = true"
+        >
+          <svg class="rail-icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M2 3h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM11 12h6v6h-6z" />
+          </svg>
         </button>
       </nav>
       <div class="content" :style="{ gridTemplateColumns: columns }">
@@ -554,11 +589,13 @@ body {
   flex: none;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 7px;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
 }
+.rail-plugins { margin-top: auto; }
+.rail-btn:focus-visible { outline: 2px solid var(--accent); }
 .rail-btn:hover {
   background: var(--hover);
   color: var(--text);
