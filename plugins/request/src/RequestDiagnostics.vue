@@ -90,22 +90,23 @@ function useToken() {
 
 <style scoped>
 .diagnostics {
-  margin-top: 8px;
-  padding: 8px;
+  margin-top: 12px;
+  padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 8px;
+  background: var(--panel);
 }
 .error,
 .hint {
-  margin: 0 0 4px;
+  margin: 0 0 6px;
   font-size: 12px;
+  line-height: 1.5;
 }
 .error {
   color: var(--danger);
 }
 .hint {
   color: var(--muted);
-  font-size: 11px;
 }
 .actions {
   display: flex;
@@ -114,15 +115,17 @@ function useToken() {
   margin-top: 6px;
 }
 .action {
-  padding: 3px 8px;
+  min-height: var(--control-height, 30px);
+  padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
   color: var(--text);
-  font-size: 11px;
+  font: 12px var(--font-ui);
   cursor: pointer;
 }
 .action:hover {
   background: var(--hover);
+  border-color: var(--accent);
 }
 </style>

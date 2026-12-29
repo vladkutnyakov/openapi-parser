@@ -334,18 +334,18 @@ function onKeydown(event: KeyboardEvent) {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 3px;
+  margin-bottom: 6px;
 }
 .field-name {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .layers {
   position: relative;
   flex: 1;
   min-height: 120px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--bg);
   overflow: hidden;
 }
@@ -358,7 +358,7 @@ function onKeydown(event: KeyboardEvent) {
 .input,
 .probe {
   margin: 0;
-  padding: 6px 8px;
+  padding: 10px 12px;
   border: none;
   font: 12px/1.6 var(--font-mono);
   tab-size: 2;
@@ -402,16 +402,18 @@ function onKeydown(event: KeyboardEvent) {
 }
 /* Тот же вторичный вид, что у .btn в OperationView: своих оттенков не заводим */
 .format {
-  padding: 3px 8px;
+  min-height: 28px;
+  padding: 4px 10px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
   color: var(--muted);
-  font-size: 11px;
+  font: 12px var(--font-ui);
   cursor: pointer;
 }
 .format:hover:enabled {
   background: var(--hover);
+  border-color: var(--accent);
   color: var(--text);
 }
 .format:disabled {
@@ -434,17 +436,17 @@ function onKeydown(event: KeyboardEvent) {
   min-width: 140px;
   max-width: calc(100% - 8px);
   margin: 0;
-  padding: 2px;
+  padding: 4px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 6px;
   list-style: none;
   background: var(--panel);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
   overflow: auto;
 }
 .suggestions li {
-  padding: 2px 8px;
-  border-radius: 2px;
+  padding: 4px 8px;
+  border-radius: 4px;
   color: var(--text);
   font: 12px/1.6 var(--font-mono);
   white-space: nowrap;

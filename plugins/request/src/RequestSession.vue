@@ -75,10 +75,8 @@ async function logout() {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 4px 8px;
+  gap: 8px;
   margin-bottom: 12px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border);
 }
 .address {
   flex: 1 1 210px;
@@ -87,20 +85,21 @@ async function logout() {
 .address span,
 .hint {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .address span {
   display: block;
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 .address input,
 .action {
-  padding: 5px 8px;
+  min-height: var(--control-height, 30px);
+  padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--bg);
   color: var(--text);
-  font-size: 12px;
+  font: 12px var(--font-ui);
 }
 .address input {
   width: 100%;
@@ -110,6 +109,7 @@ async function logout() {
 }
 .action:hover:enabled {
   background: var(--hover);
+  border-color: var(--accent);
 }
 .action:disabled {
   opacity: 0.6;
@@ -118,6 +118,7 @@ async function logout() {
 .hint {
   flex-basis: 100%;
   margin: 0;
+  line-height: 1.5;
 }
 .error {
   color: var(--danger);

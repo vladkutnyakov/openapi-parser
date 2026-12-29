@@ -27,22 +27,33 @@ function onChange(event: Event) {
 
 <style scoped>
 .field {
-  margin-bottom: 8px;
+  margin-bottom: 10px;
+}
+.field label {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
 }
 .field span {
-  display: block;
-  margin-bottom: 3px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .field select {
   width: 100%;
-  padding: 5px 7px;
+  height: var(--control-height, 30px);
+  padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--bg);
   color: var(--text);
-  font-size: 12px;
-  font-family: var(--font-mono);
+  font: 12px var(--font-mono);
+}
+.field select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+@media (max-width: 480px) {
+  .field label { grid-template-columns: 1fr; gap: 4px; }
 }
 </style>

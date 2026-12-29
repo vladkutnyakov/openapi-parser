@@ -92,9 +92,7 @@ function openEditor() {
 
 <style scoped>
 .auth {
-  margin-bottom: 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
 }
 .field {
   display: flex;
@@ -109,20 +107,21 @@ function openEditor() {
 .field span,
 .hint {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .field span {
   display: block;
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 .field select,
 .action {
-  padding: 5px 8px;
+  min-height: var(--control-height, 30px);
+  padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--bg);
   color: var(--text);
-  font-size: 12px;
+  font: 12px var(--font-ui);
 }
 .field select {
   width: 100%;
@@ -133,8 +132,10 @@ function openEditor() {
 }
 .action:hover {
   background: var(--hover);
+  border-color: var(--accent);
 }
 .hint {
-  margin: 2px 0 0;
+  margin: 8px 0 0;
+  line-height: 1.5;
 }
 </style>
