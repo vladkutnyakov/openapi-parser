@@ -125,6 +125,7 @@ export const ru = {
 
   // ---------------------------------------------------------------- список эндпоинтов
   'endpoints.search': 'Поиск: /users/{id}, operationId…',
+  'endpoints.methodFilter': 'Фильтр по HTTP-методу',
   'workspace.endpoints': 'Эндпоинты',
   'endpoints.all': 'Все',
   'endpoints.favorites': 'Избранное',
@@ -266,6 +267,7 @@ export const ru = {
   'docs.toggleSchemaNode': 'Развернуть / свернуть поле',
   'docs.columnName': 'Имя',
   'docs.columnType': 'Тип',
+  'docs.columnDescription': 'Описание',
   'docs.tryIt': 'Попробовать',
   'docs.operationId': 'operationId',
   'docs.copyOperationId': 'Скопировать operationId',

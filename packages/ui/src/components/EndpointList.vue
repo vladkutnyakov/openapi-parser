@@ -214,8 +214,9 @@ watch(
         type="text"
         spellcheck="false"
         :placeholder="t('endpoints.search')"
+        :aria-label="t('workspace.search')"
       />
-      <select v-model="methodFilter" class="method-filter">
+      <select v-model="methodFilter" class="method-filter" :aria-label="t('endpoints.methodFilter')">
         <option v-for="m in methods" :key="m" :value="m">{{ m }}</option>
       </select>
       <button

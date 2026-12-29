@@ -104,7 +104,7 @@ function exampleText(media: OverviewMedia): string {
               <tr>
                 <th>{{ t('docs.columnName') }}</th>
                 <th>{{ t('docs.columnType') }}</th>
-                <th></th>
+                <th>{{ t('docs.columnDescription') }}</th>
               </tr>
             </thead>
             <tbody>

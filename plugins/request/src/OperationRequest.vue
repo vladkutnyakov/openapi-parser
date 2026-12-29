@@ -257,7 +257,15 @@ async function sendRequest() {
             :title="t('output.copyPathTitle')"
             :aria-label="t('output.copyPathTitle')"
             @click="copy(endpoint.path, 'path')"
-          >{{ copied === 'path' ? '✓' : '⧉' }}</button>
+          >
+            <svg v-if="copied === 'path'" class="copy-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3.5 8.5l3 3 6-6" />
+            </svg>
+            <svg v-else class="copy-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="5.5" y="5.5" width="8" height="9" rx="1.5" />
+              <path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1" />
+            </svg>
+          </button>
           <button
             class="send"
             type="button"
@@ -527,13 +535,27 @@ async function sendRequest() {
   color: var(--danger);
 }
 .btn {
-  padding: 3px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 4px 8px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
   color: var(--muted);
-  font-size: 11px;
+  font: 12px var(--font-ui);
   cursor: pointer;
+}
+.copy-icon {
+  display: block;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .btn:hover {
   background: var(--hover);
