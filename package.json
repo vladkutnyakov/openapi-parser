@@ -16,6 +16,8 @@
     "build:vsix": "npm run typecheck && npm run package -w openapi-types-tools",
     "cli:build": "npm run build -w @qapi/cli",
     "cli": "npm run cli:build && node apps/cli/dist/qapi.mjs",
+    "packages:build": "node scripts/build-packages.mjs",
+    "packages:publish": "node scripts/build-packages.mjs --publish",
     "typecheck": "npm run check:boundaries && tsc -p packages/core --noEmit && tsc -p packages/plugin-runtime --noEmit && tsc -p packages/node --noEmit && tsc -p packages/plugin-sdk --noEmit && tsc -p plugins/auth-standard --noEmit && tsc -p plugins/overview --noEmit && tsc -p plugins/request --noEmit && tsc -p plugins/schemas --noEmit && tsc -p packages/platform --noEmit && tsc -p packages/ui --noEmit && tsc -p apps/web --noEmit && tsc -p apps/electron --noEmit && tsc -p apps/vscode --noEmit && tsc -p apps/cli --noEmit",
     "preview": "npm run preview -w @qapi/web",
     "test": "vitest run",

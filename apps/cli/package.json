@@ -14,5 +14,8 @@
     "@qapi/core": "*",
     "@qapi/node": "*",
     "esbuild": "^0.24.0"
+  },
+  "dependencies": {
+    "@qapi/types-plugin": "^1.0.2"
   }
 }

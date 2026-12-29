@@ -7,16 +7,26 @@ import { build } from 'esbuild';
 const cliDir = dirname(fileURLToPath(import.meta.url));
 
 // TS-библиотека генерации/проверки типов живёт в отдельном репозитории-плагине.
-// По умолчанию ищем его рядом с монорепой, путь можно переопределить окружением.
-const pluginDir = resolve(
-  process.env.OPENAPI_TYPES_PLUGIN || resolve(cliDir, '../../../qapi-types-plugin'),
-);
-const pluginEntry = resolve(pluginDir, 'src/core/index.ts');
+// Соседний checkout удобен при разработке; иначе берём пакет из node_modules.
+const envDir = process.env.OPENAPI_TYPES_PLUGIN;
+const siblingEntry = resolve(cliDir, '../../../qapi-types-plugin/src/core/index.ts');
+let pluginEntry;
+if (envDir) {
+  pluginEntry = resolve(envDir, 'src/core/index.ts');
+} else if (existsSync(siblingEntry)) {
+  pluginEntry = siblingEntry;
+} else {
+  try {
+    pluginEntry = createRequire(import.meta.url).resolve('@qapi/types-plugin');
+  } catch {
+    pluginEntry = '';
+  }
+}
 
-if (!existsSync(pluginEntry)) {
+if (!pluginEntry || !existsSync(pluginEntry)) {
   console.error(
-    `Плагин qapi-types-plugin не найден: ожидается ${pluginEntry}\n` +
-      'Укажите путь к репозиторию плагина в переменной окружения OPENAPI_TYPES_PLUGIN.',
+    'Плагин qapi-types-plugin не найден: установите @qapi/types-plugin или укажите ' +
+      'путь к репозиторию плагина в OPENAPI_TYPES_PLUGIN.',
   );
   process.exit(1);
 }
