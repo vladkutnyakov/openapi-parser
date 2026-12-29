@@ -235,12 +235,12 @@ function exampleText(media: OverviewMedia): string {
 /* Секции разделяются линией, а не карточкой каждая: описаний и ответов бывает много.
    Поля формы — не секции: линия между ними резала бы одну форму на куски. */
 .pane-inner > .docs-section:not(:first-child) {
-  margin-top: 16px;
-  padding-top: 16px;
+  margin-top: 20px;
+  padding-top: 18px;
   border-top: 1px solid var(--border);
 }
 .description {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
   color: var(--text);
   word-break: break-word;
@@ -272,20 +272,21 @@ function exampleText(media: OverviewMedia): string {
   overflow: auto;
   font-size: 12px;
 }
-/* Подписи секций — мелким капсом, как в API reference Kurlo: заметно, но не спорит с контентом */
 .docs-section h3 {
-  margin: 0 0 8px;
-  color: var(--muted);
-  font-size: 10.5px;
+  margin: 0 0 12px;
+  color: var(--text);
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .section-meta {
+  color: var(--muted);
+  font-size: 12px;
   font-weight: 500;
 }
 .table-wrap {
   overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }
 .table {
   width: 100%;
@@ -302,11 +303,13 @@ function exampleText(media: OverviewMedia): string {
 }
 /* Строки одной высоты: описание однострочное, полный текст живёт под таблицей */
 .table tbody td {
-  height: 26px;
+  height: 34px;
   line-height: 16px;
 }
+.table tbody tr:last-child td { border-bottom: none; }
 .table th {
-  padding: 5px 8px;
+  padding: 8px;
+  background: var(--panel);
   color: var(--muted);
   font-weight: 500;
 }
@@ -361,10 +364,10 @@ function exampleText(media: OverviewMedia): string {
   min-width: 0;
 }
 .response {
-  margin-bottom: 10px;
-  padding: 10px 12px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--panel);
 }
 .response-head {

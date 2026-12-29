@@ -214,6 +214,7 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
             @reorder="reorderTabs"
             @action="onTabAction"
           />
+          <button class="rail-btn new-tab" :title="t('workspace.search')" :aria-label="t('workspace.search')" @click="openSearch">+</button>
         </div>
         <div class="workspace">
           <OperationView :spec="spec" :entry="selected" :blocks="blocks" :session-source="sessionSource" />
@@ -471,11 +472,12 @@ body {
 .main-head {
   display: flex;
   flex: none;
-  flex-direction: column;
+  align-items: center;
   min-width: 0;
   border-bottom: 1px solid var(--border);
   background: var(--panel);
 }
+.new-tab { margin: 0 3px; font-size: 19px; }
 .panel-contents { display: contents; }
 .plugin-panel {
   width: min(360px, 42%);

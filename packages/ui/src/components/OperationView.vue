@@ -36,8 +36,40 @@ watch([visibleTabs, activeTab], ([list, active]) => {
         Шапка общая для всех трёх режимов: чей это эндпоинт — вопрос, не зависящий
         от того, что сейчас показано. Путь копируется целиком, вместе с {параметрами}.
       -->
+      <div v-if="visibleTabs.length" class="modes" role="group" :aria-label="t('docs.views')">
+        <button
+          v-for="tab in visibleTabs"
+          :key="tab.id"
+          class="mode"
+          :class="{ 'mode--active': tab === activeTab }"
+          type="button"
+          :aria-pressed="tab === activeTab"
+          @click="openTab(tab.id)"
+        >
+          {{ tab.title }}
+        </button>
+      </div>
       <header class="head">
-        <div v-if="entry.tags.length" class="op-tag">{{ entry.tags[0] }}</div>
+        <div v-if="entry.tags.length || entry.operationId || entry.operation.deprecated" class="head-sub">
+          <span v-if="entry.tags.length" class="op-tag">{{ entry.tags[0] }}</span>
+          <button
+            v-if="entry.operationId"
+            class="op-id"
+            type="button"
+            :title="t('docs.copyOperationId')"
+            @click="copy(entry.operationId!, 'operationId')"
+          >
+            <code>{{ entry.operationId }}</code>
+            <svg v-if="copied === 'operationId'" class="icon icon--ok" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3.5 8.5l3 3 6-6" />
+            </svg>
+            <svg v-else class="icon" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="5.5" y="5.5" width="8" height="9" rx="1.5" />
+              <path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1" />
+            </svg>
+          </button>
+          <span v-if="entry.operation.deprecated" class="badge-deprecated">{{ t('docs.deprecated') }}</span>
+        </div>
         <h2 v-if="entry.summary" class="op-title" :title="entry.summary">{{ entry.summary }}</h2>
         <div class="endpoint-bar">
           <span class="method-badge" :data-method="entry.method">{{ entry.method }}</span>
@@ -71,42 +103,7 @@ watch([visibleTabs, activeTab], ([list, active]) => {
             {{ tab.actionTitle?.() }}
           </button>
         </div>
-        <div v-if="entry.operationId || entry.operation.deprecated" class="head-sub">
-          <span v-if="entry.operationId" class="op-id">
-            {{ t('docs.operationId') }}: <code>{{ entry.operationId }}</code>
-            <button
-              class="path-copy"
-              type="button"
-              :title="t('docs.copyOperationId')"
-              :aria-label="t('docs.copyOperationId')"
-              @click="copy(entry.operationId!, 'operationId')"
-            >
-              <svg v-if="copied === 'operationId'" class="icon icon--ok" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M3.5 8.5l3 3 6-6" />
-              </svg>
-              <svg v-else class="icon" viewBox="0 0 16 16" aria-hidden="true">
-                <rect x="5.5" y="5.5" width="8" height="9" rx="1.5" />
-                <path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1" />
-              </svg>
-            </button>
-          </span>
-          <span v-if="entry.operation.deprecated" class="badge-deprecated">{{ t('docs.deprecated') }}</span>
-        </div>
       </header>
-
-      <div class="modes" role="group" :aria-label="t('docs.views')">
-        <button
-          v-for="tab in visibleTabs"
-          :key="tab.id"
-          class="mode"
-          :class="{ 'mode--active': tab === activeTab }"
-          type="button"
-          :aria-pressed="tab === activeTab"
-          @click="openTab(tab.id)"
-        >
-          {{ tab.title }}
-        </button>
-      </div>
 
       <template v-for="tab in visibleTabs" :key="tab.key">
         <div v-if="visited.has(tab.key)" v-show="tab === activeTab" class="pane">
@@ -145,11 +142,14 @@ watch([visibleTabs, activeTab], ([list, active]) => {
 }
 .head {
   flex: none;
-  padding: 12px 16px 10px;
-  border-bottom: 1px solid var(--border);
+  padding: 14px 16px 8px;
+  max-height: 45%;
+  overflow: auto;
 }
 .op-tag {
-  margin-bottom: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--muted);
   font-size: 10.5px;
   font-weight: 600;
@@ -157,8 +157,8 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   text-transform: uppercase;
 }
 .op-title {
-  margin: 0 0 8px;
-  font-size: 18px;
+  margin: 0 0 12px;
+  font-size: 21px;
   font-weight: 600;
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -169,16 +169,16 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 5px 6px 5px 8px;
+  flex-wrap: wrap;
+  padding: 7px 8px 7px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--panel);
 }
 .endpoint-url {
   display: flex;
-  flex: 1;
+  flex: 1 1 100px;
   align-items: baseline;
-  gap: 4px;
   min-width: 0;
   overflow: hidden;
 }
@@ -249,9 +249,13 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  margin-top: 6px;
+  margin-bottom: 6px;
 }
 .op-id {
+  background: transparent;
+  border: none;
+  padding: 2px 0;
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -263,29 +267,26 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--text);
   font: 12px/1.5 var(--font-mono);
 }
-.op-id .path-copy {
-  width: 18px;
-  height: 18px;
-}
+.op-id:hover { color: var(--text); }
+.op-tag + .op-id::before { content: '/'; margin-right: 4px; }
 /* Главное действие обзора: видно сразу, без перехода в отдельную вкладку */
 .try-btn {
   flex: none;
   margin-left: auto;
-  padding: 5px 14px;
-  border: none;
+  padding: 7px 14px;
+  border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--accent);
-  color: #fff;
+  background: var(--selected);
+  color: var(--text);
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
 .try-btn:hover {
-  opacity: 0.9;
+  border-color: var(--accent);
 }
 .badge-deprecated {
   flex: none;
@@ -298,16 +299,22 @@ watch([visibleTabs, activeTab], ([list, active]) => {
 .modes {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--border);
+  align-self: flex-start;
+  max-width: calc(100% - 32px);
+  margin: 12px 16px 0;
+  overflow-x: auto;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
 }
 .mode {
-  padding: 4px 10px;
+  padding: 6px 13px;
+  white-space: nowrap;
+  font-family: inherit;
   border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 4px 4px 0 0;
+  border-radius: 5px;
   background: transparent;
   color: var(--muted);
   font-size: 12px;
@@ -317,10 +324,9 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   background: var(--hover);
   color: var(--text);
 }
-/* Активный режим — заливкой и нижней границей: одного цвета мало, чтобы отличить его от hover */
 .mode--active {
   background: var(--selected);
-  border-bottom-color: var(--accent);
+  font-weight: 600;
   color: var(--text);
 }
 .pane {

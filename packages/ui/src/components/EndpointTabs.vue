@@ -277,9 +277,8 @@ watch(
 .tabs {
   position: relative;
   display: flex;
-  /* в колонке .main-head полоса занимает всю ширину и именно она скроллится */
-  flex: none;
-  width: 100%;
+  flex: 1;
+  height: 38px;
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
@@ -298,7 +297,7 @@ watch(
   align-items: center;
   max-width: 240px;
   border-right: 1px solid var(--border);
-  border-bottom: 2px solid transparent;
+  border-top: 2px solid transparent;
   background: var(--panel);
   color: var(--muted);
 }
@@ -327,18 +326,11 @@ watch(
   background: var(--hover);
   color: var(--text);
 }
-/* Пустой квадратик-заглушка: та же высота, что у вкладки эндпоинта (17px бейдж + 12px паддинги + 2px линия) */
 .tab--placeholder,
 .tab--placeholder:hover {
-  width: 31px;
-  height: 31px;
-  padding: 0;
-  /* рамки как у обычной вкладки: только справа и снизу, без утолщения слева/сверху */
-  border-right: 1px solid var(--border);
-  border-bottom: 2px solid var(--border);
-  background: var(--bg);
+  width: 38px;
   overflow: hidden;
-  cursor: default;
+  background: var(--bg);
 }
 /* Косая черта из нижнего левого угла в правый верхний — «по умолчанию пусто» */
 .tab--placeholder::before {
@@ -346,7 +338,7 @@ watch(
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 44px;
+  width: 54px;
   height: 0.5px;
   background: var(--muted);
   opacity: 0.5;
@@ -354,7 +346,7 @@ watch(
   pointer-events: none;
 }
 .tab--active {
-  border-bottom-color: var(--accent);
+  border-top-color: var(--accent);
   background: var(--bg);
   color: var(--text);
 }
@@ -363,7 +355,8 @@ watch(
   align-items: center;
   gap: 6px;
   min-width: 0;
-  padding: 6px 4px 6px 10px;
+  height: 100%;
+  padding: 0 6px 0 12px;
   border: 0;
   background: transparent;
   color: inherit;
