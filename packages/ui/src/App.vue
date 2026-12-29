@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import UiIcon from './components/UiIcon.vue';
 import SpecSourceBar from './components/SpecSourceBar.vue';
 import EndpointList from './components/EndpointList.vue';
@@ -92,6 +92,7 @@ function closePanel() {
 }
 
 function navigate(id: string) {
+  if (palette.value?.open) palette.value.close();
   selectEndpoint(id);
   drawer.value = null;
 }
@@ -123,7 +124,9 @@ function toggleActivity(mode: ListMode) {
   listMode.value = mode;
 }
 const palette = ref<HTMLDialogElement>();
+const paletteInput = ref<HTMLInputElement>();
 const query = ref('');
+const activeIndex = ref(0);
 const matches = computed(() => {
   const needle = query.value.trim().toLowerCase();
   const results = [];
@@ -134,10 +137,32 @@ const matches = computed(() => {
   }
   return results;
 });
+const activeId = computed(() => matches.value[activeIndex.value] ? `palette-option-${activeIndex.value}` : undefined);
+
+watch(query, () => {
+  activeIndex.value = matches.value.length ? 0 : -1;
+});
+watch(matches, list => {
+  activeIndex.value = !list.length ? -1 : activeIndex.value < list.length ? activeIndex.value : 0;
+});
+
+function movePalette(delta: number) {
+  if (!matches.value.length) return;
+  const count = matches.value.length;
+  activeIndex.value = (activeIndex.value + delta + count) % count;
+  nextTick(() => palette.value?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }));
+}
+
+function chooseActive() {
+  const item = matches.value[activeIndex.value];
+  if (item) navigate(item.id);
+}
 
 function openSearch() {
   query.value = '';
+  activeIndex.value = matches.value.length ? 0 : -1;
   palette.value?.showModal();
+  nextTick(() => paletteInput.value?.focus());
 }
 
 function onShortcut(event: KeyboardEvent) {
@@ -219,13 +244,38 @@ const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
       @search="openSearch"
     />
     <dialog ref="palette" class="palette" :aria-label="t('workspace.search')" @click.self="palette?.close()">
-      <form method="dialog">
-        <input v-model="query" autofocus :placeholder="t('endpoints.search')" :aria-label="t('workspace.search')" />
-        <button v-for="item in matches" :key="item.id" @click="navigate(item.id)">
-          <span class="method-badge" :data-method="item.method">{{ item.method }}</span>
-          {{ item.path }}
-        </button>
-        <p v-if="!matches.length">{{ t('endpoints.notFound') }}</p>
+      <form method="dialog" @submit.prevent="chooseActive">
+        <input
+          ref="paletteInput"
+          v-model="query"
+          type="search"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-controls="palette-results"
+          :aria-expanded="matches.length > 0"
+          :aria-activedescendant="activeId"
+          :placeholder="t('endpoints.search')"
+          :aria-label="t('workspace.search')"
+          @keydown.down.prevent="movePalette(1)"
+          @keydown.up.prevent="movePalette(-1)"
+          @keydown.enter.prevent="chooseActive"
+        />
+        <div id="palette-results" role="listbox" :aria-label="t('workspace.search')">
+          <button
+            v-for="(item, index) in matches"
+            :id="`palette-option-${index}`"
+            :key="item.id"
+            type="button"
+            role="option"
+            :aria-selected="index === activeIndex"
+            @pointerenter="activeIndex = index"
+            @click="navigate(item.id)"
+          >
+            <span class="method-badge" :data-method="item.method">{{ item.method }}</span>
+            {{ item.path }}
+          </button>
+        </div>
+        <p v-if="!matches.length" role="status">{{ t('endpoints.notFound') }}</p>
       </form>
     </dialog>
     <div class="shell" :class="{ compact }">
@@ -525,6 +575,9 @@ body {
   flex-direction: column;
   height: 100%;
 }
+.palette::backdrop {
+  background: color-mix(in srgb, var(--bg) 75%, transparent);
+}
 .palette {
   width: min(540px, 92vw);
   max-height: 65vh;
@@ -535,6 +588,7 @@ body {
   border-radius: 10px;
 }
 .palette form { padding: 10px; }
+#palette-results { display: grid; gap: 2px; }
 .palette input, .palette button {
   width: 100%;
   padding: 10px;
@@ -547,7 +601,9 @@ body {
 }
 .palette input { position: sticky; top: 0; margin-bottom: 6px; }
 .palette button { cursor: pointer; background: transparent; }
-.palette button:hover, .palette button:focus-visible { background: var(--selected); }
+.palette button:hover,
+.palette button:focus-visible,
+.palette button[aria-selected='true'] { background: var(--selected); }
 .shell {
   display: flex;
   flex: 1;
