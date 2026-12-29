@@ -457,7 +457,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
   position: relative;
   padding: 7px 12px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--panel);
 }
 /*
  * Дорожка полосы прогресса. Лежит поверх нижнего бордера панели (bottom: -1px),
@@ -633,7 +633,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
 .brand[aria-expanded='true'] { background: var(--selected); }
 .project, .quick { display: flex; align-items: center; gap: 8px; }
 .project-chevron { width: 14px; height: 14px; }
-.quick { background: var(--panel); }
+.quick { background: var(--bg); }
 .project { max-width: 100%; }
 .project span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .project-chevron { flex: none; }

@@ -255,7 +255,7 @@ function onFilterEsc(event: KeyboardEvent) {
   flex-direction: column;
   min-height: 0;
   border-left: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--panel);
 }
 @media (max-width: 900px) {
   .schema-panel {
@@ -425,7 +425,7 @@ function onFilterEsc(event: KeyboardEvent) {
   margin-left: auto;
   padding: 2px 5px;
   border-radius: 4px;
-  background: var(--panel);
+  background: var(--bg);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

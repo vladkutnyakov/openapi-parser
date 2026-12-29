@@ -283,7 +283,7 @@ watch(
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  background: var(--panel);
+  background: var(--bg);
   /* полоса вкладок прокручивается колесом/жестом, ползунок не показываем */
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -299,7 +299,7 @@ watch(
   max-width: 240px;
   border-right: 1px solid var(--border);
   border-top: 2px solid transparent;
-  background: var(--panel);
+  background: transparent;
   color: var(--muted);
 }
 .tab--dragging {
@@ -348,7 +348,7 @@ watch(
 }
 .tab--active {
   border-top-color: var(--accent);
-  background: var(--panel);
+  background: transparent;
   color: var(--text);
 }
 .tab-main {

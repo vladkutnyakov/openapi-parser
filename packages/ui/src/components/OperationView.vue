@@ -196,7 +196,7 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   padding: 28px;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: var(--bg);
+  background: var(--panel);
   text-align: left;
 }
 .empty-card {
@@ -330,7 +330,7 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   padding: 7px 8px 7px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--bg);
+  background: var(--panel);
 }
 .endpoint-bar .method-badge {
   width: auto;
@@ -471,7 +471,7 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   padding: 3px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--bg);
+  background: var(--panel);
 }
 .mode {
   padding: 6px 13px;

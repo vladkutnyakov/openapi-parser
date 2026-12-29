@@ -464,7 +464,7 @@ async function sendRequest() {
   align-items: center;
   gap: 10px;
   padding: 5px 5px 5px 10px;
-  background: var(--bg);
+  background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 8px;
 }
@@ -577,7 +577,7 @@ async function sendRequest() {
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--bg);
+  background: var(--panel);
   font-size: 12px;
   line-height: 1.5;
   white-space: pre-wrap;

@@ -330,7 +330,7 @@ watch(
   flex-direction: column;
   min-height: 0;
   border-right: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--panel);
 }
 .heading {
   padding: 15px 12px 0;

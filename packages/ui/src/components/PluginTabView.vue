@@ -71,7 +71,7 @@ async function copy(): Promise<void> {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--bg);
+  background: var(--panel);
   color: var(--text);
   font: 12px/1.5 var(--font-mono);
   white-space: pre-wrap;

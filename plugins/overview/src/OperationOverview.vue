@@ -309,7 +309,7 @@ function exampleText(media: OverviewMedia): string {
 .table tbody tr:last-child td { border-bottom: none; }
 .table th {
   padding: 8px;
-  background: var(--panel);
+  background: var(--bg);
   color: var(--muted);
   font-weight: 500;
 }
@@ -368,7 +368,7 @@ function exampleText(media: OverviewMedia): string {
   padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--bg);
 }
 .response-head {
   display: flex;
@@ -497,7 +497,7 @@ function exampleText(media: OverviewMedia): string {
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--bg);
+  background: var(--panel);
   font-size: 12px;
   line-height: 1.5;
   white-space: pre-wrap;

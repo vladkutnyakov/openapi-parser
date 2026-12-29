@@ -419,8 +419,8 @@ const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
 :root {
   --font-ui: -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --bg: #181b22;
-  --panel: #20242d;
+  --bg: #20242d;
+  --panel: #181b22;
   --border: #343944;
   --text: #e4e9f2;
   --muted: #9ba6b9;
@@ -452,8 +452,8 @@ const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
   --hl-builtin: #ffa657;
 }
 :root[data-theme='light'] {
-  --bg: #edf0f5;
-  --panel: #ffffff;
+  --bg: #ffffff;
+  --panel: #edf0f5;
   --border: #dce1ea;
   --text: #202938;
   --muted: #59677c;
@@ -598,13 +598,13 @@ body {
   display: flex;
   flex: 1;
   min-height: 0;
-  background: var(--bg);
+  background: var(--panel);
 }
 .status {
   padding: 5px 14px;
   font-size: 11px;
   color: var(--muted);
-  background: var(--bg);
+  background: var(--panel);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -622,7 +622,7 @@ body {
   margin: 9px 10px 4px 0;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--panel);
+  background: var(--bg);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -635,7 +635,7 @@ body {
   align-items: center;
   min-width: 0;
   border-bottom: 1px solid var(--border);
-  background: var(--panel);
+  background: var(--bg);
 }
 .new-tab { margin: 0 4px; }
 .panel-contents { display: contents; }
@@ -668,7 +668,7 @@ body {
   width: min(360px, 42%);
   overflow: auto;
   padding: 12px;
-  background: var(--bg);
+  background: var(--panel);
   border-left: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
@@ -721,7 +721,7 @@ body {
   padding: 10px 6px;
   overflow-y: auto;
   border-right: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--panel);
 }
 /* иконка рисуется currentColor, поэтому color обязателен — иначе чёрная в тёмной теме */
 .rail-btn {
