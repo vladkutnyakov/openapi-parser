@@ -1,8 +1,15 @@
 import { SpecError, technicalError } from '@qapi/core';
-import type { HostBridge, PickedFile, SpecLoadResult } from '@qapi/plugin-sdk/host';
+import type {
+  HostBridge,
+  HostRequest,
+  HostRequestResult,
+  PickedFile,
+  SpecLoadResult,
+} from '@qapi/plugin-sdk/host';
 import {
   ENV_GLOBAL,
   LOAD_SPEC_TIMEOUT_MS,
+  SEND_REQUEST_TIMEOUT_MS,
   STATE_GLOBAL,
   type EnvSnapshot,
   type HostResponse,
@@ -28,6 +35,7 @@ const REQUEST_TIMEOUT_MS = 30_000;
  * обработчика, и только тогда пользователь увидит «Расширение не ответило вовремя».
  */
 const LOAD_SPEC_WAIT_MS = LOAD_SPEC_TIMEOUT_MS + 5_000;
+const SEND_REQUEST_WAIT_MS = SEND_REQUEST_TIMEOUT_MS + 5_000;
 
 /**
  * acquireVsCodeApi можно вызвать ровно один раз за жизнь webview —
@@ -152,6 +160,21 @@ export function createVscodeHost(): HostBridge {
       }
     },
 
+    async sendRequest(req: HostRequest): Promise<HostRequestResult> {
+      try {
+        return (await request(
+          { type: 'sendRequest', req },
+          SEND_REQUEST_WAIT_MS,
+        )) as HostRequestResult;
+      } catch (e) {
+        return {
+          ok: false,
+          code: 'request.network',
+          params: { message: e instanceof Error ? e.message : String(e) },
+        };
+      }
+    },
+
     async saveAuthCookie(origin: string, cookie: string) {
       try {
         await request({ type: 'saveAuthCookie', origin, cookie });
@@ -159,6 +182,15 @@ export function createVscodeHost(): HostBridge {
       } catch (e) {
         return toFailure(e);
       }
+    },
+
+    authVault: {
+      async load() {
+        return ((await request({ type: 'authVaultLoad' })) as string | null) ?? null;
+      },
+      async save(data: string) {
+        await request({ type: 'authVaultSave', data });
+      },
     },
 
     async copyText(text: string) {
@@ -169,6 +201,11 @@ export function createVscodeHost(): HostBridge {
 
     openExternal(url: string) {
       void request({ type: 'openExternal', url }).catch(() => {});
+    },
+
+    oauthLogin(url: string, redirectUri: string): Promise<string> {
+      // Сначала должен сработать пятиминутный таймаут loopback в extension host.
+      return request({ type: 'oauthLogin', url, redirectUri }, 305_000) as Promise<string>;
     },
 
     async pickTextFile(): Promise<PickedFile | null> {

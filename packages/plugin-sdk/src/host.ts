@@ -45,6 +45,7 @@ export interface PickedFile {
 
 /** Параметры запроса Try it. Относительный url резолвит оболочка. */
 export interface HostRequest {
+  omitCookies?: boolean;
   url: string;
   method: string;
   headers: Record<string, string>;
@@ -64,6 +65,9 @@ export type HostRequestResult =
   | { ok: false; code: RequestErrorCode; params?: ErrorParams };
 
 export interface HostBridge {
+  authVault?: { load(): Promise<string | null>; save(data: string): Promise<void> };
+  readonly oauthRedirectUri?: string;
+  oauthLogin?(url: string, redirectUri: string): Promise<string>;
   readonly kind: 'web' | 'vscode';
   /**
    * Язык окружения: navigator.language в вебе, vscode.env.language в расширении.

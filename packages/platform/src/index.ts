@@ -1,4 +1,5 @@
 export { useWorkspace } from './workspace';
+export { useAuth } from './auth';
 export { getHost, hostStorage, setHost } from './host';
 export { moveEndpointTab, type EndpointTabAction } from './endpoint-tabs';
 export { useLocale } from './composables/useLocale';

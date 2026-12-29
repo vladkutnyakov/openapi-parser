@@ -125,6 +125,16 @@ export class SpecPanel {
         await this.specs.saveCookie(msg.origin, msg.cookie);
         return { ok: true };
 
+      case 'authVaultLoad':
+        return this.specs.loadAuthVault();
+
+      case 'authVaultSave':
+        await this.specs.saveAuthVault(msg.data);
+        return { ok: true };
+
+      case 'sendRequest':
+        return this.specs.sendRequest(msg.req);
+
       case 'copy':
         await vscode.env.clipboard.writeText(msg.text);
         return { ok: true };
@@ -132,6 +142,9 @@ export class SpecPanel {
       case 'openExternal':
         await vscode.env.openExternal(vscode.Uri.parse(msg.url));
         return { ok: true };
+
+      case 'oauthLogin':
+        return this.specs.oauthLogin(msg.url, msg.redirectUri);
 
       case 'pickTextFile': {
         const picked = await vscode.window.showOpenDialog({

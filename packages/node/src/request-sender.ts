@@ -28,6 +28,8 @@ export interface HttpRequestInput {
   method: string;
   headers?: Record<string, string>;
   body?: string;
+  /** Не подставлять сохранённую куку origin (явный заголовок Cookie остаётся). */
+  omitCookies?: boolean;
 }
 
 export interface HttpRequestDeps {
@@ -64,7 +66,7 @@ export async function sendHttpRequest(
 
   const headers: Record<string, string> = { ...(input.headers ?? {}) };
   const hasCookie = Object.keys(headers).some((name) => name.toLowerCase() === 'cookie');
-  const cookie = await deps.getCookie?.(target.origin);
+  const cookie = input.omitCookies ? undefined : await deps.getCookie?.(target.origin);
   if (cookie && !hasCookie) headers.cookie = cookie;
 
   const controller = new AbortController();

@@ -6,11 +6,13 @@ import type { Locale } from './i18n/types';
 import type { SettingsService, ThemeService } from './preferences';
 import type { RecentSource } from './recent-sources';
 import type { RequestService } from './request';
+import type { AuthService } from './auth';
 import type { PluginUi, TypeAction } from './ui';
 import './events';
 import type { PluginManifest } from './manifest';
 
 export * from './manifest';
+export * from './auth';
 
 export * from './commands';
 export * from './host';
@@ -51,6 +53,7 @@ export interface QapiServices {
   commands: Pick<CommandRegistry, 'register'>;
   notifications: { show(text: string): void };
   request: RequestService;
+  auth: AuthService;
   settings: SettingsService;
   theme: ThemeService;
 }

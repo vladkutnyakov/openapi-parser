@@ -5,6 +5,8 @@
  * Схема — запрос/ответ по `id`: webview шлёт Request, host отвечает Response с тем же id.
  */
 
+import type { HostRequest } from '@qapi/plugin-sdk/host';
+
 export interface LoadSpecRequest {
   id: string;
   type: 'loadSpec';
@@ -18,6 +20,23 @@ export interface SaveAuthCookieRequest {
   cookie: string;
 }
 
+export interface AuthVaultLoadRequest {
+  id: string;
+  type: 'authVaultLoad';
+}
+
+export interface AuthVaultSaveRequest {
+  id: string;
+  type: 'authVaultSave';
+  data: string;
+}
+
+export interface SendRequestRequest {
+  id: string;
+  type: 'sendRequest';
+  req: HostRequest;
+}
+
 export interface CopyRequest {
   id: string;
   type: 'copy';
@@ -28,6 +47,13 @@ export interface OpenExternalRequest {
   id: string;
   type: 'openExternal';
   url: string;
+}
+
+export interface OAuthLoginRequest {
+  id: string;
+  type: 'oauthLogin';
+  url: string;
+  redirectUri: string;
 }
 
 /** Выбор файла нативным диалогом; ответ — PickTextFilePayload или null при отмене */
@@ -66,8 +92,12 @@ export type WebviewRequest =
   | LoadSpecRequest
   | CancelRequest
   | SaveAuthCookieRequest
+  | AuthVaultLoadRequest
+  | AuthVaultSaveRequest
+  | SendRequestRequest
   | CopyRequest
   | OpenExternalRequest
+  | OAuthLoginRequest
   | PickTextFileRequest
   | SaveTextFileRequest
   | StorageSetRequest;
@@ -128,6 +158,13 @@ export interface PickTextFilePayload {
  * должен таймаут загрузчика, который отменяет запрос и объясняет, что молчит источник.
  */
 export const LOAD_SPEC_TIMEOUT_MS = 120_000;
+
+/**
+ * Лимит Try it. Как и у загрузки спеки, объявлен здесь, чтобы extension host
+ * передавал его загрузчику, а webview ждал на 5 с дольше — ошибку должен вернуть
+ * таймаут запроса, а не молчание расширения.
+ */
+export const SEND_REQUEST_TIMEOUT_MS = 30_000;
 
 /** Имя глобальной переменной со снапшотом состояния, который host кладёт в HTML */
 export const STATE_GLOBAL = '__OPENAPI_PARSER_STATE__';

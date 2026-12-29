@@ -9,8 +9,13 @@ contextBridge.exposeInMainWorld('desktop', {
   saveAuthCookie: (origin: string, cookie: string, source: string) =>
     ipcRenderer.invoke(CHANNELS.saveAuthCookie, origin, cookie, source),
   sendRequest: (req: unknown, source: string) => ipcRenderer.invoke(CHANNELS.sendRequest, req, source),
+  authVaultAvailable: ipcRenderer.sendSync(CHANNELS.authVaultAvailable) as boolean,
+  authVaultLoad: () => ipcRenderer.invoke(CHANNELS.authVaultLoad),
+  authVaultSave: (data: string) => ipcRenderer.invoke(CHANNELS.authVaultSave, data),
   login: (source: string, url: string) => ipcRenderer.invoke(CHANNELS.login, source, url),
   logout: (source: string) => ipcRenderer.invoke(CHANNELS.logout, source),
+  oauthLogin: (url: string, redirectUri: string) =>
+    ipcRenderer.invoke(CHANNELS.oauthLogin, url, redirectUri),
   copyText: (text: string) => ipcRenderer.invoke(CHANNELS.copyText, text),
   openExternal: (url: string) => ipcRenderer.invoke(CHANNELS.openExternal, url),
   pickTextFile: () => ipcRenderer.invoke(CHANNELS.pickTextFile),

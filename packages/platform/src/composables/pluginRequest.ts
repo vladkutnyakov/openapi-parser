@@ -1,6 +1,8 @@
 import type { PluginContext } from '@qapi/plugin-runtime';
 import type { HostRequest, HostRequestResult, RequestBefore, RequestAfter, RequestInput, RequestService } from '@qapi/plugin-sdk';
 import { getHost } from '../host';
+import { authorize } from '../auth';
+import type { RequestAuth } from '@qapi/plugin-sdk';
 
 interface TransformEntry<T> {
   fn: T;
@@ -137,8 +139,8 @@ export function requestService(ctx: PluginContext): RequestService {
     after(fn) {
       return registerTransform(afterTransforms, fn, ctx);
     },
-    send(req, sessionSource) {
-      return sendRequest(req, sessionSource);
+    send(req, sessionSource, auth) {
+      return sendRequest(req, sessionSource, auth);
     },
   };
 }
@@ -156,6 +158,7 @@ export function requestService(ctx: PluginContext): RequestService {
 export async function sendRequest(
   req: RequestInput,
   sessionSource?: string,
+  auth?: RequestAuth,
 ): Promise<HostRequestResult> {
   const { sessionSource: embedded, ...hostRequest } = req;
   const source = sessionSource !== undefined ? sessionSource : embedded;
@@ -176,7 +179,7 @@ export async function sendRequest(
     }
     if (!next) continue;
 
-    if (session) {
+    if (session || auth) {
       const allowed = sameDestination(originalUrl, next.url) ? next.url : lastAllowedUrl;
       next.url = allowed;
       lastAllowedUrl = allowed;
@@ -192,7 +195,8 @@ export async function sendRequest(
   let response: HostRequestResult;
   try {
     const outgoing = cloneRequest(current);
-    response = session
+    if (auth) await authorize(outgoing, auth);
+    response = session && !outgoing.omitCookies
       ? await host.sendRequest(outgoing, session)
       : await host.sendRequest(outgoing);
   } catch (error) {

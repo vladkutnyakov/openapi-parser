@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { resolveJsonPointer, type EndpointEntry } from '@qapi/core';
 import { ScopedService } from '@qapi/plugin-runtime';
 import { SDK_VERSION, type QapiPlugin, type QapiServices } from '@qapi/plugin-sdk';
+import { authStandardPlugin } from '@qapi/auth-standard';
 import { overviewPlugin } from '@qapi/overview';
 import { requestPlugin } from '@qapi/request';
 import { schemasPlugin } from '@qapi/schemas';
@@ -18,6 +19,7 @@ import { specErrorMessage, useSpec } from './composables/useSpec';
 import { activePanelId, panels } from './composables/pluginTabs';
 import { invoke, notificationsService, typeActions, uiService } from './composables/pluginUi';
 import { requestService } from './composables/pluginRequest';
+import { authService } from './auth';
 import { settingsService, themeService } from './composables/pluginPreferences';
 
 // Сохраняем ключ прежней панели при переходе к регистрируемым представлениям.
@@ -188,6 +190,7 @@ export function useWorkspace(extraPlugins: readonly QapiPlugin[] = []) {
     notifications: new ScopedService(notificationsService),
     settings: new ScopedService(settingsService),
     theme: new ScopedService(themeService),
+    auth: new ScopedService(authService),
     ...(host.sendRequest ? { request: new ScopedService(requestService) } : {}),
   } satisfies { [K in keyof QapiServices]?: QapiServices[K] | ScopedService<QapiServices[K]> };
 
@@ -198,7 +201,9 @@ export function useWorkspace(extraPlugins: readonly QapiPlugin[] = []) {
     });
   }
 
-  const bundled = host.sendRequest ? [overviewPlugin, requestPlugin, schemasPlugin] : [overviewPlugin, schemasPlugin];
+  const bundled = host.sendRequest
+    ? [overviewPlugin, authStandardPlugin, requestPlugin, schemasPlugin]
+    : [overviewPlugin, authStandardPlugin, schemasPlugin];
   for (const plugin of [...bundled, ...extraPlugins]) {
     useBuiltin(plugin);
   }

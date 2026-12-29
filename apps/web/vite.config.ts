@@ -9,6 +9,7 @@ import {
   type LoadOutcome,
 } from '@qapi/node';
 import { sendHttpRequest, type HttpRequestInput } from '@qapi/node/request-sender';
+import { handleOAuthCallback, WEB_OAUTH_CALLBACK_PATH } from './oauth-callback.ts';
 
 /**
  * Куки для закрытых авторизацией источников: origin → значение заголовка Cookie.
@@ -120,6 +121,9 @@ async function handleRequestRequest(req: IncomingMessage, res: ServerResponse) {
 
 function specLoader(): Plugin {
   const register = (middlewares: Connect.Server) => {
+    middlewares.use(WEB_OAUTH_CALLBACK_PATH, (req, res) => {
+      handleOAuthCallback(req, res);
+    });
     // /__spec/auth регистрируем первым: connect матчит по префиксу, иначе его перехватит /__spec
     middlewares.use('/__spec/auth', (req, res) => {
       void handleAuthRequest(req, res);

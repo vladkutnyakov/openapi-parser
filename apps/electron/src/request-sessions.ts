@@ -11,12 +11,12 @@ function httpUrl(value: string): URL | undefined {
   }
 }
 
-export function sessionFetch(source: string): typeof fetch | undefined {
+export function sessionFetch(source: string, omitCookies = false): typeof fetch | undefined {
   const browser = sessions.get(source)?.browser;
   if (browser) {
     return (input, init) => browser.fetch(input instanceof URL ? input.href : input, {
       ...init,
-      credentials: 'include',
+      credentials: omitCookies ? 'omit' : 'include',
     });
   }
 }

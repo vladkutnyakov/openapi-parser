@@ -50,6 +50,40 @@ describe('sendHttpRequest', () => {
     expect(sent.cookie).toBeUndefined();
   });
 
+  it('omitCookies не подставляет сохранённую куку и не спрашивает её', async () => {
+    let sent: Record<string, string> = {};
+    let asked = false;
+    await sendHttpRequest(
+      { url: 'http://api.test/users', method: 'GET', omitCookies: true },
+      {
+        fetch: fetchReturning(response('{}'), (_url, init) => {
+          sent = init.headers as Record<string, string>;
+        }),
+        getCookie: () => {
+          asked = true;
+          return 'SESSION=1';
+        },
+      },
+    );
+    expect(asked).toBe(false);
+    expect(sent.cookie).toBeUndefined();
+  });
+
+  it('omitCookies оставляет явный заголовок Cookie', async () => {
+    let sent: Record<string, string> = {};
+    await sendHttpRequest(
+      { url: 'http://api.test/users', method: 'GET', headers: { Cookie: 'MINE=1' }, omitCookies: true },
+      {
+        fetch: fetchReturning(response('{}'), (_url, init) => {
+          sent = init.headers as Record<string, string>;
+        }),
+        getCookie: () => 'SESSION=1',
+      },
+    );
+    expect(sent.Cookie).toBe('MINE=1');
+    expect(sent.cookie).toBeUndefined();
+  });
+
   it('не следует за редиректами — иначе 302 вернулся бы как 200', async () => {
     let redirect: unknown;
     await sendHttpRequest(

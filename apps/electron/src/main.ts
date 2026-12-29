@@ -4,8 +4,10 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { technicalError } from '@qapi/core';
 import { loadSpecFromSource, type LoadOutcome } from '@qapi/node';
+import { oauthLogin } from '@qapi/node/oauth-login';
 import { sendHttpRequest, type HttpRequestInput } from '@qapi/node/request-sender';
 import type { SpecLoadResult } from '@qapi/plugin-sdk/host';
+import { isAuthVaultAvailable, loadAuthVault, saveAuthVault } from './auth-vault';
 import { CHANNELS } from './ipc';
 import { clearLogin, openLogin, sessionFetch } from './request-sessions';
 
@@ -85,10 +87,13 @@ function registerIpc() {
     authCookies.delete(source);
     await clearLogin(source);
   });
+  ipcMain.handle(CHANNELS.oauthLogin, (_event, url: string, redirectUri: string) =>
+    oauthLogin(url, redirectUri, { openBrowser: (target) => shell.openExternal(target) }),
+  );
 
   ipcMain.handle(CHANNELS.sendRequest, async (_event, req: HttpRequestInput, source: string) => {
     try {
-      const fetch = sessionFetch(source);
+      const fetch = sessionFetch(source, req.omitCookies === true);
       const manualCookie = authCookies.get(source);
       const result = await sendHttpRequest(req, {
         fetch,
@@ -103,6 +108,15 @@ function registerIpc() {
         params: { message: e instanceof Error ? e.message : String(e) },
       };
     }
+  });
+
+  ipcMain.on(CHANNELS.authVaultAvailable, (event) => {
+    event.returnValue = isAuthVaultAvailable();
+  });
+  ipcMain.handle(CHANNELS.authVaultLoad, () => loadAuthVault());
+  ipcMain.handle(CHANNELS.authVaultSave, (_event, data: unknown) => {
+    if (typeof data !== 'string') throw new TypeError('auth vault data must be a string');
+    return saveAuthVault(data);
   });
 
   ipcMain.handle(CHANNELS.copyText, async (_event, text: string) => {

@@ -1,4 +1,5 @@
 import type { HostBridge, HostRequest, HostRequestResult } from './host';
+import type { RequestAuth } from './auth';
 
 type MaybePromise<T> = T | Promise<T>;
 
@@ -30,6 +31,6 @@ export interface RequestService {
   readonly session?: HostBridge['requestSession'];
   before(fn: RequestBefore): () => void;
   after(fn: RequestAfter): () => void;
-  send(req: RequestInput, sessionSource?: string): Promise<HostRequestResult>;
+  send(req: RequestInput, sessionSource?: string, auth?: RequestAuth): Promise<HostRequestResult>;
 }
 

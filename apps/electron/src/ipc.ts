@@ -15,8 +15,12 @@ export interface DesktopApi {
     source: string,
   ): Promise<{ ok: boolean; code?: SpecErrorCode; params?: ErrorParams }>;
   sendRequest(req: HostRequest, source: string): Promise<HostRequestResult>;
+  readonly authVaultAvailable: boolean;
+  authVaultLoad(): Promise<string | null>;
+  authVaultSave(data: string): Promise<void>;
   login(source: string, url: string): Promise<boolean>;
   logout(source: string): Promise<void>;
+  oauthLogin(url: string, redirectUri: string): Promise<string>;
   copyText(text: string): Promise<void>;
   openExternal(url: string): void;
   pickTextFile(): Promise<PickedFile | null>;
@@ -28,8 +32,12 @@ export const CHANNELS = {
   cancel: 'desktop:cancel',
   saveAuthCookie: 'desktop:saveAuthCookie',
   sendRequest: 'desktop:sendRequest',
+  authVaultAvailable: 'desktop:authVaultAvailable',
+  authVaultLoad: 'desktop:authVaultLoad',
+  authVaultSave: 'desktop:authVaultSave',
   login: 'desktop:login',
   logout: 'desktop:logout',
+  oauthLogin: 'desktop:oauthLogin',
   copyText: 'desktop:copyText',
   openExternal: 'desktop:openExternal',
   pickTextFile: 'desktop:pickTextFile',

@@ -1,9 +1,17 @@
 import * as vscode from 'vscode';
 import { isAbsolute, resolve } from 'node:path';
 import { loadSpecFromSource, originOf } from '@qapi/node';
-import { LOAD_SPEC_TIMEOUT_MS, type LoadSpecPayload } from '../../shared/protocol';
+import { oauthLogin } from '@qapi/node/oauth-login';
+import { sendHttpRequest } from '@qapi/node/request-sender';
+import type { HostRequest, HostRequestResult } from '@qapi/plugin-sdk/host';
+import {
+  LOAD_SPEC_TIMEOUT_MS,
+  SEND_REQUEST_TIMEOUT_MS,
+  type LoadSpecPayload,
+} from '../../shared/protocol';
 
 const SECRET_PREFIX = 'openapi-parser:cookie:';
+const AUTH_VAULT_KEY = 'qapi:auth-profiles';
 
 /**
  * Загрузка спеки на стороне extension host: Node-процесс, поэтому ни CORS,
@@ -42,6 +50,35 @@ export class SpecService {
     const value = cookie.trim();
     if (value) await this.secrets.store(SECRET_PREFIX + key, value);
     else await this.secrets.delete(SECRET_PREFIX + key);
+  }
+
+  oauthLogin(url: string, redirectUri: string): Promise<string> {
+    return oauthLogin(url, redirectUri, {
+      openBrowser: async (target) => {
+        if (!(await vscode.env.openExternal(vscode.Uri.parse(target)))) {
+          throw new Error('OAuth browser could not be opened');
+        }
+      },
+    });
+  }
+
+  /** Пакет сохранённых auth-профилей целиком шифрует SecretStorage VSCode. */
+  async loadAuthVault(): Promise<string | null> {
+    return (await this.secrets.get(AUTH_VAULT_KEY)) ?? null;
+  }
+
+  async saveAuthVault(data: string): Promise<void> {
+    await this.secrets.store(AUTH_VAULT_KEY, data);
+  }
+
+  /** Try it через ту же отправку Node, что и остальные оболочки. */
+  async sendRequest(req: HostRequest): Promise<HostRequestResult> {
+    const result = await sendHttpRequest(req, {
+      getCookie: (origin) => this.secrets.get(SECRET_PREFIX + origin),
+      timeoutMs: SEND_REQUEST_TIMEOUT_MS,
+    });
+    if (result.ok) delete result.headers['set-cookie'];
+    return result;
   }
 
   /**

@@ -1,5 +1,6 @@
 import { technicalError, type ErrorParams, type RequestErrorCode, type SpecErrorCode } from '@qapi/core';
 import type { HostBridge, HostRequest, HostRequestResult, PickedFile, SpecLoadResult } from '@qapi/plugin-sdk/host';
+import { oauthLoginWeb, WEB_OAUTH_CALLBACK_PATH } from './oauth-login';
 
 /**
  * Реализация хоста для веб-версии: спеку грузит через middleware /__spec дев-сервера,
@@ -11,6 +12,25 @@ export function createWebHost(): HostBridge {
 
     // navigator.language бывает 'ru-RU', 'ru', 'en-GB' — приводим к нашим двум
     locale: navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en',
+
+    oauthRedirectUri: window.location.origin + WEB_OAUTH_CALLBACK_PATH,
+    oauthLogin(url: string, redirectUri: string): Promise<string> {
+      return oauthLoginWeb(url, redirectUri, {
+        origin: location.origin,
+        openPopup: (target) =>
+          window.open(target, 'qapi-oauth', 'popup=yes,width=520,height=680'),
+        prompt: (message, defaultValue) => window.prompt(message, defaultValue),
+        onMessage: (handler) => {
+          const listener = (event: MessageEvent) => handler(event.data, event.origin, event.source);
+          window.addEventListener('message', listener);
+          return () => window.removeEventListener('message', listener);
+        },
+        setTimeout: (fn, ms) => window.setTimeout(fn, ms),
+        clearTimeout: (id) => window.clearTimeout(id as number),
+        setInterval: (fn, ms) => window.setInterval(fn, ms),
+        clearInterval: (id) => window.clearInterval(id as number),
+      });
+    },
 
     async loadSpec(source: string, signal?: AbortSignal): Promise<SpecLoadResult> {
       try {
@@ -81,6 +101,7 @@ export function createWebHost(): HostBridge {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ...req, url }),
+          ...(req.omitCookies ? { credentials: 'omit' as const } : {}),
         });
         // не res.json(): при неожиданном статусе тело может быть не JSON
         let data: { ok?: boolean; code?: RequestErrorCode; params?: ErrorParams };

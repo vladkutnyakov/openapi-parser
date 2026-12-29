@@ -5,10 +5,11 @@ import EndpointList from './components/EndpointList.vue';
 import EndpointTabs from './components/EndpointTabs.vue';
 import OperationView from './components/OperationView.vue';
 import PluginManager from './components/PluginManager.vue';
+import AuthManager from './components/AuthManager.vue';
 import PluginSurfaces from './components/PluginSurfaces.vue';
 import PluginFeedback from './components/PluginFeedback.vue';
 import {
-  activePanel, blocks, hostStorage, invoke, overlays, toolbar, useWorkspace, visiblePanels,
+  activePanel, blocks, hostStorage, invoke, overlays, toolbar, useAuth, useWorkspace, visiblePanels,
 } from '@qapi/platform';
 import type { QapiPlugin } from '@qapi/plugin-sdk';
 import { t } from '@qapi/plugin-sdk/i18n';
@@ -20,6 +21,24 @@ const {
   search, method, selectedId, selected, tagOrder, tabEntries, pinned,
   selectEndpoint, closeTab, reorderTabs, onTabAction, managerOpen, setPanel, closePanel,
 } = useWorkspace(props.plugins);
+
+const { editor: authEditor, open: openAuth } = useAuth();
+
+function specOrigin(source: string): string {
+  const base = /^https?:\/\//i.test(source) ? source : undefined;
+  const server = spec.value?.servers?.[0]?.url;
+  try {
+    if (server) return new URL(server, base).origin;
+    return base ? new URL(base).origin : '';
+  } catch {
+    return '';
+  }
+}
+
+function openAuthManager() {
+  const key = sessionSource.value || source.value;
+  openAuth(key, specOrigin(key));
+}
 
 // ------------------------------------------------------------ ресайз сайдбара
 
@@ -99,6 +118,7 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
       :actions="toolbar"
       @run="invoke"
       @open-plugins="managerOpen = true"
+      @open-auth="openAuthManager"
     />
     <div class="content" :style="{ gridTemplateColumns: columns }">
       <!--
@@ -196,6 +216,7 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
       :active="true"
     />
     <PluginManager v-if="managerOpen" @close="managerOpen = false" />
+    <AuthManager v-if="authEditor" />
     <PluginFeedback />
   </div>
 </template>

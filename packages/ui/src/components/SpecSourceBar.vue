@@ -27,6 +27,7 @@ const emit = defineEmits<{
   load: [];
   run: [action: () => unknown];
   openPlugins: [];
+  openAuth: [];
   submitCookie: [cookie: string];
   pickRecent: [source: string];
   forgetRecent: [source: string];
@@ -309,6 +310,9 @@ function highlight(text: string): { text: string; match: boolean }[] {
       <button class="theme-btn plugins-btn" :title="t('plugins.open')" @click="emit('openPlugins')">
         {{ t('plugins.open') }}
       </button>
+      <button class="theme-btn auth-btn" :title="t('authManager.title')" @click="emit('openAuth')">
+        {{ t('authManager.open') }}
+      </button>
       <!--
         Язык переключается в обеих оболочках, в отличие от темы: язык интерфейса
         VSCode может не совпадать с тем, на котором человек хочет читать типы.
@@ -531,7 +535,8 @@ function highlight(text: string): { text: string; match: boolean }[] {
 }
  /* текстовая подпись вместо символа: флаг для языка был бы неверен */
 .lang-btn,
-.plugins-btn {
+.plugins-btn,
+.auth-btn {
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.03em;

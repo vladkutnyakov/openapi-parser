@@ -10,6 +10,7 @@
     "@qapi/core": "*",
     "@qapi/plugin-runtime": "*",
     "@qapi/plugin-sdk": "*",
+    "@qapi/auth-standard": "*",
     "@qapi/overview": "*",
     "@qapi/request": "*",
     "@qapi/schemas": "*",
