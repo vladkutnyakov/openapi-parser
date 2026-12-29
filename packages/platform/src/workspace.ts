@@ -140,10 +140,14 @@ export function useWorkspace(extraPlugins: readonly QapiPlugin[] = []) {
   watch([spec, selected], ([current, entry], [previous]) => {
     if (current !== previous) {
       // Берём источник успешной загрузки, а не редактируемое поле source.
-      const key = current ? `qapi:endpoint-favorites:${recent.value[0].source}` : '';
+      const suffix = current ? recent.value[0].source : '';
+      const key = suffix ? `openapi-parser:endpoint-favorites:${suffix}` : '';
       if (key !== favoritesKey) visits.value = [];
       favoritesKey = key;
-      favorites.value = new Set(key ? parseOpenTabs(hostStorage.get(key)) : []);
+      const stored = key
+        ? hostStorage.get(key) ?? hostStorage.get(`qapi:endpoint-favorites:${suffix}`)
+        : null;
+      favorites.value = new Set(stored ? parseOpenTabs(stored) : []);
     }
     if (!entry || visits.value[0] === entry.id) return;
     visits.value = [entry.id, ...visits.value.filter(id => id !== entry.id)].slice(0, 30);
