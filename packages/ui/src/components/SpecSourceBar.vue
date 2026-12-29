@@ -245,7 +245,6 @@ function highlight(text: string): { text: string; match: boolean }[] {
           <button @click="emit('search')">{{ t('workspace.search') }}</button>
           <button @click="emit('openPlugins')">{{ t('plugins.open') }}</button>
           <button @click="emit('openAuth')">{{ t('authManager.title') }}</button>
-          <button @click="settings?.showModal()">{{ t('plugins.settings') }}</button>
           <button v-for="action in actions" :key="action.id" @click="emit('run', action.run)">{{ action.title }}</button>
         </div>
       </div>
