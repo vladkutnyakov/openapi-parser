@@ -47,6 +47,7 @@ function submitCookie() {
 // ------------------------------------------------------------ автокомплит по истории
 
 const menu = ref(false);
+const settings = ref<HTMLDialogElement>();
 const menuRoot = ref<HTMLElement | null>(null);
 const editing = ref(false);
 let originalSource = '';
@@ -238,8 +239,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
           <button @click="emit('search')">{{ t('workspace.search') }}</button>
           <button @click="emit('openPlugins')">{{ t('plugins.open') }}</button>
           <button @click="emit('openAuth')">{{ t('authManager.title') }}</button>
-          <button @click="toggleLocale">{{ t('locale.switch') }} · {{ locale.toUpperCase() }}</button>
-          <button v-if="host.kind === 'web'" @click="toggle">{{ theme === 'dark' ? t('theme.light') : t('theme.dark') }}</button>
+          <button @click="settings?.showModal()">{{ t('plugins.settings') }}</button>
           <button v-for="action in actions" :key="action.id" @click="emit('run', action.run)">{{ action.title }}</button>
         </div>
       </div>
@@ -364,7 +364,40 @@ function highlight(text: string): { text: string; match: boolean }[] {
       <button class="theme-btn auth-btn" :title="t('authManager.title')" @click="emit('openAuth')">
         {{ t('authManager.open') }}
       </button>
+      <button class="theme-btn preferences" :title="t('plugins.settings')" :aria-label="t('plugins.settings')" @click="settings?.showModal()">
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M2 5h4m4 0h8M2 15h8m4 0h4" />
+          <circle cx="8" cy="5" r="2" /><circle cx="12" cy="15" r="2" />
+        </svg>
+      </button>
     </div>
+    <dialog ref="settings" class="preferences-dialog" :aria-label="t('plugins.settings')" @click.self="settings?.close()">
+      <div class="preferences-inner">
+        <div class="pref-row">
+          <h2>{{ t('plugins.settings') }}</h2>
+          <button class="theme-btn" :aria-label="t('docs.closePanel')" @click="settings?.close()">×</button>
+        </div>
+        <div class="pref-row">
+          <span>{{ t('workspace.language') }}</span>
+          <div class="row">
+            <button v-for="lang in ['ru', 'en']" :key="lang" class="theme-btn" :aria-pressed="locale === lang" @click="locale !== lang && toggleLocale()">
+              {{ lang.toUpperCase() }}
+            </button>
+          </div>
+        </div>
+        <div v-if="host.kind === 'web'" class="pref-row">
+          <span>{{ t('workspace.theme') }}</span>
+          <div class="row">
+            <button class="theme-btn" :aria-pressed="theme === 'light'" @click="theme !== 'light' && toggle()">{{ t('theme.light') }}</button>
+            <button class="theme-btn" :aria-pressed="theme === 'dark'" @click="theme !== 'dark' && toggle()">{{ t('theme.dark') }}</button>
+          </div>
+        </div>
+        <div class="pref-row">
+          <button class="theme-btn" @click="settings?.close(); emit('openPlugins')">{{ t('plugins.open') }} →</button>
+          <button class="theme-btn" @click="settings?.close(); emit('openAuth')">{{ t('authManager.title') }} →</button>
+        </div>
+      </div>
+    </dialog>
     <!--
       Полоса неопределённого прогресса на нижней границе панели. Загрузка иначе
       видна только вращением иконки в кнопке 34×34 — в углу экрана, куда никто не
@@ -557,7 +590,30 @@ function highlight(text: string): { text: string; match: boolean }[] {
   opacity: 0.5;
   cursor: default;
 }
-.brand, .project, .auth-btn { height: 34px; background: transparent; border: none; font-weight: 600; }
+.brand, .project, .auth-btn, .preferences { height: 34px; background: transparent; border: none; font-weight: 600; }
+.preferences-dialog {
+  width: min(460px, 94vw);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+}
+.preferences-dialog::backdrop { background: color-mix(in srgb, var(--bg) 75%, transparent); }
+.preferences-inner { padding: 4px 20px; }
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px 0;
+  font-size: 13px;
+}
+.pref-row + .pref-row { border-top: 1px solid var(--border); }
+.pref-row h2 { margin: 0; font-size: 18px; }
+.pref-row .theme-btn { font-size: 13px; }
+.pref-row .theme-btn[aria-pressed='true'] { background: var(--selected); border-color: var(--accent); }
 .brand { color: var(--accent); font-size: 17px; }
 .project, .quick { display: flex; align-items: center; gap: 8px; }
 .project { max-width: 100%; }

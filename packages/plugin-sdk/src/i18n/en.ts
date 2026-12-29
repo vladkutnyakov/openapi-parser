@@ -124,6 +124,8 @@ export const en: Messages = {
   'endpoints.noRecent': 'Endpoints you open will appear here.',
   'workspace.search': 'Find endpoint',
   'workspace.menu': 'Main menu',
+  'workspace.language': 'Interface language',
+  'workspace.theme': 'Appearance',
   'workspace.open': 'Open specification',
   'endpoints.search': 'Search: /users/{id}, operationId…',
   'endpoints.empty': 'Load a spec to see its endpoints',

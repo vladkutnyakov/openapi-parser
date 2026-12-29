@@ -134,6 +134,8 @@ export const ru = {
   'endpoints.noRecent': 'Здесь появятся открытые эндпоинты.',
   'workspace.search': 'Найти эндпоинт',
   'workspace.menu': 'Главное меню',
+  'workspace.language': 'Язык интерфейса',
+  'workspace.theme': 'Оформление',
   'workspace.open': 'Открыть спецификацию',
   'endpoints.empty': 'Загрузите спеку, чтобы увидеть эндпоинты',
   'endpoints.loading': 'Загружаем спеку…',

@@ -214,7 +214,7 @@ function onTab(event: KeyboardEvent): void {
   <div class="overlay" @mousedown.left.self="emit('close')">
     <div class="manager" role="dialog" aria-modal="true" :aria-label="t('plugins.title')">
       <header class="head">
-        <span class="title">{{ t('plugins.title') }} · SDK {{ SDK_VERSION }}</span>
+        <span class="title">{{ t('plugins.title') }} <small class="version">SDK {{ SDK_VERSION }}</small></span>
         <div class="tools">
           <button class="new-btn" type="button" @click="edit()">＋ {{ t('plugins.new') }}</button>
           <button class="btn btn--primary" type="button" @click="importPlugin">{{ t('plugins.import') }}</button>
@@ -224,18 +224,18 @@ function onTab(event: KeyboardEvent): void {
         </button>
       </header>
 
-      <nav class="categories">
-        <button v-for="key in categories" :key="key" type="button" :aria-pressed="category === key" @click="switchGroup(key)">
-          {{ t(`plugins.${key}`) }} <span>{{ groups[key].length }}</span>
-        </button>
-      </nav>
       <div class="body">
         <aside class="sidebar">
+          <nav class="categories" :aria-label="t('plugins.title')">
+            <button v-for="key in categories" :key="key" type="button" :aria-pressed="category === key" @click="switchGroup(key)">
+              {{ t(`plugins.${key}`) }} <span>{{ groups[key].length }}</span>
+            </button>
+          </nav>
           <input v-model="query" class="field-control" type="search" :placeholder="t('plugins.filter')" :aria-label="t('plugins.filter')" @input="select()" />
           <ul class="list">
             <li v-for="row in rows" :key="row.id">
               <div class="item" :class="{ 'item--active': row.id === selected?.id }">
-                <button class="item-main" type="button" @click="select(row.id)">
+                <button class="item-main" type="button" :aria-pressed="row.id === selected?.id" @click="select(row.id)">
                   <span class="item-name">{{ row.name }}</span>
                   <span class="item-status" :class="`item-status--${describeStatus(row).tone}`">
                     {{ describeStatus(row).label }} <span v-if="row.manifest">· {{ row.manifest.version }}</span>
@@ -249,9 +249,8 @@ function onTab(event: KeyboardEvent): void {
           </ul>
           <p v-if="category === 'updates'" class="note">{{ t('plugins.updateHint') }}</p>
 
-          <div class="commands">
+          <div v-if="commands.length || commandError" class="commands">
             <p class="commands-title">{{ t('plugins.commands') }}</p>
-            <p v-if="!commands.length" class="note">{{ t('plugins.noCommands') }}</p>
             <button
               v-for="command in commands"
               :key="command.id"
@@ -495,7 +494,7 @@ function onTab(event: KeyboardEvent): void {
 }
 .body {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-columns: clamp(250px, 30%, 320px) minmax(0, 1fr);
   flex: 1;
   min-height: 0;
 }
@@ -531,8 +530,8 @@ function onTab(event: KeyboardEvent): void {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 4px;
-  padding: 4px 6px 4px 0;
+  margin-bottom: 5px;
+  padding: 6px 8px 6px 4px;
   border: 1px solid transparent;
   border-radius: 6px;
 }
@@ -540,7 +539,7 @@ function onTab(event: KeyboardEvent): void {
   background: var(--hover);
 }
 .item--active {
-  border-color: var(--accent);
+  box-shadow: inset 3px 0 var(--accent);
   background: var(--selected);
 }
 .item-main {
@@ -558,7 +557,7 @@ function onTab(event: KeyboardEvent): void {
 }
 .item-name {
   overflow: hidden;
-  font-size: 12px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -703,7 +702,8 @@ function onTab(event: KeyboardEvent): void {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  padding: 12px 14px 14px;
+  padding: 20px;
+  background: var(--bg);
 }
 .name-input {
   flex: none;
@@ -760,9 +760,11 @@ function onTab(event: KeyboardEvent): void {
 }
 .settings {
   flex: none;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
   overflow-y: auto;
 }
 .settings-section + .settings-section {
@@ -855,17 +857,20 @@ function onTab(event: KeyboardEvent): void {
 }
 
 .categories, .heading, .tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.categories { padding: 0 12px; border-bottom: 1px solid var(--border); }
+.categories { flex: none; flex-direction: column; align-items: stretch; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
 .categories button {
   background: transparent;
   color: var(--muted);
   font-size: 13px;
   border: none;
-  padding: 10px 6px;
-  border-bottom: 2px solid transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-radius: 6px;
   cursor: pointer;
 }
-.categories button[aria-pressed=true] { border-color: var(--accent); color: var(--text); }
+.categories button[aria-pressed=true] { background: var(--selected); color: var(--text); }
 .categories button:hover { color: var(--accent); }
 .categories span, .chip, .version {
   display: inline-block;
@@ -876,9 +881,9 @@ function onTab(event: KeyboardEvent): void {
 }
 .chip { margin: 0 4px 3px 0; }
 .title { margin-right: auto; }
-.heading h2 { margin: 0; font-size: 18px; }
+.heading h2 { margin: 0; font-size: 21px; }
 .pane { overflow: auto; overflow-wrap: anywhere; font-size: 13px; }
-.metadata { margin-top: 12px; background: var(--bg); padding: 14px; border-radius: 8px; line-height: 1.55; }
+.metadata { margin-top: 16px; background: var(--panel); padding: 14px; border: 1px solid var(--border); border-radius: 8px; line-height: 1.55; }
 .metadata p { margin: 0 0 10px; }
 dl { display: grid; grid-template-columns: minmax(100px, 30%) minmax(0, 1fr); gap: 7px 12px; margin: 0; }
 dt { color: var(--muted); }
@@ -890,6 +895,8 @@ dd { margin: 0; }
 @media (max-width: 760px) {
   .overlay { padding: 4px; }
   .head, .categories { flex-wrap: wrap; gap: 4px; padding: 4px; }
+  .categories { flex-direction: row; }
+  .categories button { gap: 4px; }
   .categories button, .new-btn { font-size: 11px; padding: 5px; }
   .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(90px, 28%) 1fr; }
   .sidebar { border-right: 0; border-bottom: 1px solid var(--border); }
