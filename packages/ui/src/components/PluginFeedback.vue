@@ -12,7 +12,12 @@ watchPostEffect(() => {
 
 <template>
   <Teleport to="body">
-    <dialog ref="dialog" aria-labelledby="plugin-dialog-title" @cancel="modal = undefined">
+    <dialog
+      ref="dialog"
+      aria-labelledby="plugin-dialog-title"
+      @cancel="modal = undefined"
+      @click.self="modal = undefined"
+    >
       <template v-if="modal">
         <header>
           <strong id="plugin-dialog-title">{{ modal.title }}</strong>
@@ -26,18 +31,66 @@ watchPostEffect(() => {
 </template>
 
 <style scoped>
-dialog, .plugin-notice {
+dialog {
+  width: min(680px, 85vw);
+  max-height: 80vh;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
   background: var(--panel);
   color: var(--text);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+dialog::backdrop {
+  background: color-mix(in srgb, var(--bg) 75%, transparent);
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: center;
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+}
+button {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: 12px var(--font-ui);
+  cursor: pointer;
+}
+button:hover {
+  background: var(--hover);
+  border-color: var(--accent);
+}
+pre {
+  max-height: 60vh;
+  margin: 0;
+  padding: 16px 18px;
+  overflow: auto;
+  color: var(--text);
+  font: 12px/1.6 var(--font-mono);
+  white-space: pre-wrap;
+}
+.plugin-notice {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  z-index: 10000;
+  max-width: min(520px, 88vw);
+  max-height: 40vh;
+  padding: 10px 16px;
+  overflow: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 16px;
+  background: var(--panel);
+  color: var(--text);
   overflow-wrap: anywhere;
-  max-width: min(680px, 85vw);
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--bg) 65%, transparent);
+  transform: translateX(-50%);
 }
-dialog { max-height: 80vh; }
-header { display: flex; justify-content: space-between; gap: 20px; align-items: center; }
-button { color: var(--accent); background: transparent; border: 0; cursor: pointer; }
-pre { white-space: pre-wrap; }
-.plugin-notice { position: fixed; bottom: 20px; right: 20px; z-index: 10000; max-height: 40vh; overflow: auto; }
 </style>

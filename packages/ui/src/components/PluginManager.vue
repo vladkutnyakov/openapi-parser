@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import UiIcon from './UiIcon.vue';
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { PLUGIN_EXAMPLE, SDK_VERSION, parsePluginManifest, type PluginManifest, type SettingField, type SettingOption } from '@vladkutnyakov/qapi-plugin-sdk';
 import { t, type MessageKey } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 import {
@@ -25,6 +25,9 @@ const draftName = ref('');
 const draftCode = ref('');
 const confirmDelete = ref(false);
 const commandError = ref('');
+const dialog = ref<HTMLDialogElement>();
+
+onMounted(() => dialog.value?.showModal());
 const runningCommand = ref<string | null>(null);
 
 interface Entry {
@@ -212,8 +215,13 @@ function onTab(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <div class="overlay" @mousedown.left.self="emit('close')">
-    <div class="manager" role="dialog" aria-modal="true" :aria-label="t('plugins.title')">
+  <dialog
+    ref="dialog"
+    class="manager"
+    :aria-label="t('plugins.title')"
+    @cancel.prevent="emit('close')"
+    @mousedown.left.self="emit('close')"
+  >
       <header class="head">
         <span class="title">{{ t('plugins.title') }} <small class="version">SDK {{ SDK_VERSION }}</small></span>
         <div class="tools">
@@ -443,29 +451,23 @@ function onTab(event: KeyboardEvent): void {
           <p v-else class="placeholder">{{ query ? t('plugins.noResults') : category === 'updates' ? t('plugins.emptyUpdates') : t('plugins.noInstalled') }}</p>
         </section>
       </div>
-    </div>
-  </div>
+  </dialog>
 </template>
 
 <style scoped>
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 11;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
+.manager::backdrop {
   background: color-mix(in srgb, var(--bg) 75%, transparent);
 }
-.manager {
+.manager[open] {
   display: flex;
   flex-direction: column;
-  width: min(1040px, 100%);
-  height: min(780px, 100%);
+  width: min(1040px, 94vw);
+  height: min(780px, 92vh);
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--panel);
+  color: var(--text);
   overflow: hidden;
 }
 .head {
@@ -894,7 +896,7 @@ dd { margin: 0; }
 .actions { flex-wrap: wrap; }
 .item-name { max-width: 100%; font-weight: 600; }
 @media (max-width: 760px) {
-  .overlay { padding: 4px; }
+  .manager[open] { width: 96vw; height: 94vh; }
   .head, .categories { flex-wrap: wrap; gap: 4px; padding: 4px; }
   .categories { flex-direction: row; }
   .categories button { gap: 4px; }
