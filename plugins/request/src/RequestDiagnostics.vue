@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { EndpointEntry, OpenApiSpec } from '@qapi/core';
 import type { AuthService, HostRequestResult } from '@qapi/plugin-sdk';
 import { t } from '@qapi/plugin-sdk/i18n';
-import { isAnonymousRequest, openAuthEditor, responseToken } from './requestAuth';
+import { isAnonymousRequest, mayNeedLogin, openAuthEditor, responseToken } from './requestAuth';
 
 const props = defineProps<{
   result: HostRequestResult;
@@ -12,6 +12,7 @@ const props = defineProps<{
   endpoint: EndpointEntry | null;
   serverUrl?: string;
   auth?: AuthService;
+  browserId?: string;
 }>();
 
 const status = computed(() =>
@@ -27,6 +28,23 @@ const wwwAuthenticate = computed(() => {
 });
 const anonymous = computed(() => isAnonymousRequest(props.spec, props.endpoint));
 const token = computed(() => responseToken(props.result));
+const offerLogin = computed(() => !!props.browserId && mayNeedLogin(props.result));
+const busy = ref(false);
+const failed = ref(false);
+watch(() => [props.result, props.browserId], () => { failed.value = false; });
+
+async function login() {
+  if (!props.auth || !props.browserId || busy.value) return;
+  busy.value = true;
+  failed.value = false;
+  try {
+    failed.value = !await props.auth.login(props.source, props.browserId);
+  } catch {
+    failed.value = true;
+  } finally {
+    busy.value = false;
+  }
+}
 
 function configure() {
   if (!props.auth || !props.source) return;
@@ -47,8 +65,8 @@ function useToken() {
 </script>
 
 <template>
-  <div v-if="status" class="diagnostics" role="status">
-    <p class="error">
+  <div v-if="status || offerLogin || token" class="diagnostics" role="status">
+    <p v-if="status" class="error">
       {{ t(status === 401 ? 'requestAuth.diagnostics401' : 'requestAuth.diagnostics403') }}
     </p>
     <p v-if="wwwAuthenticate" class="hint">
@@ -56,7 +74,11 @@ function useToken() {
     </p>
     <p v-if="anonymous" class="hint">{{ t('requestAuth.diagnosticsAnonymous') }}</p>
     <div class="actions">
-      <button v-if="auth" type="button" class="action" @click="configure">
+      <button v-if="offerLogin" type="button" class="action" :disabled="busy" @click="login">
+        {{ t('browser.relogin') }}
+      </button>
+      <span v-if="failed" class="error">{{ t('browser.failed') }}</span>
+      <button v-if="status && auth && !offerLogin" type="button" class="action" @click="configure">
         {{ t('requestAuth.setupAction') }}
       </button>
       <button v-if="auth && token" type="button" class="action" @click="useToken">

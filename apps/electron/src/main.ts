@@ -6,10 +6,10 @@ import { technicalError } from '@qapi/core';
 import { loadSpecFromSource, type LoadOutcome } from '@qapi/node';
 import { oauthLogin } from '@qapi/node/oauth-login';
 import { sendHttpRequest, type HttpRequestInput } from '@qapi/node/request-sender';
-import type { SpecLoadResult } from '@qapi/plugin-sdk/host';
+import type { BrowserProfile, SpecLoadResult } from '@qapi/plugin-sdk/host';
 import { isAuthVaultAvailable, loadAuthVault, saveAuthVault } from './auth-vault';
 import { CHANNELS } from './ipc';
-import { clearLogin, openLogin, sessionFetch } from './request-sessions';
+import { clearLogin, loginProfile, logoutProfile, openLogin, profileCookieNames, profileFetch, sessionFetch } from './request-sessions';
 
 app.setName('Qapi');
 // Сохраняем плагины, историю и сессии Chromium при обновлении без копирования профиля.
@@ -82,6 +82,9 @@ function registerIpc() {
     return { ok: true };
   });
 
+  ipcMain.handle(CHANNELS.profileLogin, (event, profile: BrowserProfile) => loginProfile(profile, event.sender));
+  ipcMain.handle(CHANNELS.profileLogout, (_event, profile: BrowserProfile) => logoutProfile(profile));
+  ipcMain.handle(CHANNELS.profileCookies, (_event, profile: BrowserProfile) => profileCookieNames(profile));
   ipcMain.handle(CHANNELS.login, (event, source: string, url: string) => openLogin(source, url, event.sender));
   ipcMain.handle(CHANNELS.logout, async (_event, source: string) => {
     authCookies.delete(source);
@@ -91,9 +94,9 @@ function registerIpc() {
     oauthLogin(url, redirectUri, { openBrowser: (target) => shell.openExternal(target) }),
   );
 
-  ipcMain.handle(CHANNELS.sendRequest, async (_event, req: HttpRequestInput, source: string) => {
+  ipcMain.handle(CHANNELS.sendRequest, async (_event, req: HttpRequestInput, source: string, profile?: BrowserProfile) => {
     try {
-      const fetch = sessionFetch(source, req.omitCookies === true);
+      const fetch = profile ? await profileFetch(profile) : sessionFetch(source, req.omitCookies === true);
       const manualCookie = authCookies.get(source);
       const result = await sendHttpRequest(req, {
         fetch,

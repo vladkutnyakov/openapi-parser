@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EndpointEntry, OpenApiSpec } from '@qapi/core';
 import type { AuthService, HostRequestResult } from '@qapi/plugin-sdk';
-import { authSuggestions, isAnonymousRequest, openAuthEditor, responseToken } from '../src/requestAuth';
+import { authSuggestions, isAnonymousRequest, mayNeedLogin, openAuthEditor, responseToken } from '../src/requestAuth';
 
 function endpoint(): EndpointEntry {
   return {
@@ -24,7 +24,7 @@ function spec(security?: OpenApiSpec['security'], schemes?: NonNullable<OpenApiS
   };
 }
 
-function ok(body: string, status = 200): HostRequestResult {
+function ok(body: string, status = 200): Extract<HostRequestResult, { ok: true }> {
   return { ok: true, status, statusText: '', headers: {}, body, truncated: false, durationMs: 1 };
 }
 
@@ -52,6 +52,15 @@ describe('подсказки авторизации из OpenAPI', () => {
     expect(isAnonymousRequest(spec(undefined), endpoint())).toBe(false);
     expect(isAnonymousRequest(spec([{ bearer: [] }]), { ...endpoint(), operation: { security: [] } })).toBe(true);
   });
+});
+
+it('предлагает повторный вход при отказе и редиректе на SSO, но не на обычный ресурс', () => {
+  expect(mayNeedLogin(ok('', 401))).toBe(true);
+  expect(mayNeedLogin(ok('', 403))).toBe(true);
+  expect(mayNeedLogin({ ...ok('', 302), headers: { Location: 'https://id.test/realms/corp/protocol/openid-connect/auth' } })).toBe(true);
+  expect(mayNeedLogin({ ...ok('', 302), headers: { location: '/login?next=/' } })).toBe(true);
+  expect(mayNeedLogin({ ...ok('', 302), headers: { location: '/users/1' } })).toBe(false);
+  expect(mayNeedLogin(ok('', 200))).toBe(false);
 });
 
 describe('токен из JSON-ответа', () => {

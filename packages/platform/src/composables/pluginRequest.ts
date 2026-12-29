@@ -195,10 +195,10 @@ export async function sendRequest(
   let response: HostRequestResult;
   try {
     const outgoing = cloneRequest(current);
-    if (auth) await authorize(outgoing, auth);
-    response = session && !outgoing.omitCookies
-      ? await host.sendRequest(outgoing, session)
-      : await host.sendRequest(outgoing);
+    const profile = auth && await authorize(outgoing, auth);
+    if (profile) response = await host.sendRequest(outgoing, undefined, profile);
+    else if (session && !outgoing.omitCookies) response = await host.sendRequest(outgoing, session);
+    else response = await host.sendRequest(outgoing);
   } catch (error) {
     response = {
       ok: false,

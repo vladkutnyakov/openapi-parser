@@ -64,6 +64,24 @@ export type HostRequestResult =
     }
   | { ok: false; code: RequestErrorCode; params?: ErrorParams };
 
+/** Значения cookies остаются в оболочке. */
+export interface BrowserProfile {
+  id: string;
+  origin: string;
+  remember: boolean;
+  loginUrl: string;
+  successUrl?: string;
+  cookieName?: string;
+  csrfCookie?: string;
+  csrfHeader?: string;
+}
+
+export interface BrowserSessions {
+  login(profile: BrowserProfile): Promise<boolean>;
+  logout(profile: BrowserProfile): Promise<void>;
+  names(profile: BrowserProfile): Promise<string[]>;
+}
+
 export interface HostBridge {
   authVault?: { load(): Promise<string | null>; save(data: string): Promise<void> };
   readonly oauthRedirectUri?: string;
@@ -90,8 +108,9 @@ export interface HostBridge {
    * Try it: отправить запрос на целевой сервер через оболочку (браузеру мешает CORS).
    * Без этого метода платформа не регистрирует сервис отправки запросов.
    */
-  sendRequest?(req: HostRequest, sessionSource?: string): Promise<HostRequestResult>;
+  sendRequest?(req: HostRequest, sessionSource?: string, profile?: BrowserProfile): Promise<HostRequestResult>;
   requestSession?: {
+    browser?: BrowserSessions;
     login(source: string, url: string): Promise<boolean>;
     logout(source: string): Promise<void>;
   };

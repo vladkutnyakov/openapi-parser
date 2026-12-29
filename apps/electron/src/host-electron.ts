@@ -43,7 +43,7 @@ export function createElectronHost(): HostBridge {
     },
 
     saveAuthCookie: (origin, cookie, source = '') => api.saveAuthCookie(origin, cookie, source),
-    sendRequest: (req, source = '') => api.sendRequest(req, source),
+    sendRequest: (req, source = '', profile) => api.sendRequest(req, source, profile),
     // Без защищённого backend не показываем «сохранять»: платформа считает vault доступным
     ...(api.authVaultAvailable
       ? {
@@ -53,7 +53,7 @@ export function createElectronHost(): HostBridge {
           },
         }
       : {}),
-    requestSession: { login: api.login, logout: api.logout },
+    requestSession: { login: api.login, logout: api.logout, browser: api.browser },
     oauthLogin: (url, redirectUri) => api.oauthLogin(url, redirectUri),
     copyText: api.copyText,
     openExternal: api.openExternal,

@@ -83,6 +83,15 @@ function serverOrigin(url: string | undefined, source: string): string {
   }
 }
 
+/** 403 не обязательно означает истечение сессии, поэтому предлагаем вход, но не повторяем запрос. */
+export function mayNeedLogin(result: HostRequestResult | null): boolean {
+  if (!result?.ok) return false;
+  if (result.status === 401 || result.status === 403) return true;
+  if (result.status < 300 || result.status >= 400) return false;
+  const location = Object.entries(result.headers).find(([key]) => key.toLowerCase() === 'location')?.[1];
+  return !!location && /(?:^|\/)(?:login|signin|sso|oauth2?|auth|realms)(?:[/?#]|$)/i.test(location);
+}
+
 const TOKEN_KEYS = ['access_token', 'token', 'accessToken', 'id_token'];
 
 /** Токен из JSON-ответа (например, ответа на логин) для предзаполнения профиля. */

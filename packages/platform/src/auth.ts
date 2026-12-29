@@ -3,6 +3,7 @@ import type { AuthProfile, AuthProvider, AuthService, HostRequest, PluginContext
 import { t } from '@qapi/plugin-sdk/i18n';
 import { getHost } from './host';
 import type * as TokenModule from './token';
+import type { BrowserProfile } from '@qapi/plugin-sdk/host';
 
 const registry = shallowReactive(new Map<string, AuthProvider>());
 const providers = computed(() => [...registry.values()]);
@@ -63,31 +64,68 @@ function open(source: string, origin: string, providerId?: string, values?: Reco
   editor.value = { source, origin, providerId, values };
 }
 
-function save(source: string, profile: AuthProfile) {
+function browserProfile({ id, origin, remember, values }: AuthProfile): BrowserProfile {
+  return {
+    id, origin, remember: !!remember, loginUrl: values.loginUrl.trim(),
+    successUrl: values.successUrl?.trim() || undefined, cookieName: values.cookieName?.trim() || undefined,
+    csrfCookie: values.csrfCookie?.trim(), csrfHeader: values.csrfHeader?.trim(),
+  };
+}
+
+async function clearSession(profile: AuthProfile) {
+  try {
+    await getHost().requestSession?.browser?.logout(browserProfile(profile));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function save(source: string, profile: AuthProfile) {
+  const prior = accounts.get(source)?.find(p => p.id === profile.id);
+  if (prior?.providerId === 'browser' && (profile.providerId !== 'browser' || prior.origin !== profile.origin
+    || prior.remember !== profile.remember || prior.values.loginUrl !== profile.values.loginUrl)) {
+    if (!await clearSession(prior)) return false;
+  }
   const id = profile.id || crypto.randomUUID();
   void tokens?.then(module => module.clearTokenCache(id));
   const saved = JSON.parse(JSON.stringify({ ...profile, id })) as AuthProfile;
   accounts.set(source, [...(accounts.get(source) ?? []).filter(p => p.id !== id), saved]);
   select(source, id);
   if (!saved.remember) persist();
+  return true;
 }
 
-function remove(source: string, id: string) {
+async function remove(source: string, id: string) {
+  const prior = accounts.get(source)?.find(p => p.id === id);
+  if (prior?.providerId === 'browser' && !await clearSession(prior)) return false;
   void tokens?.then(module => module.clearTokenCache(id));
   accounts.set(source, accounts.get(source)?.filter(p => p.id !== id) ?? []);
   if (selection(source) === id) select(source, 'none');
   persist();
+  return true;
 }
 
 export function useAuth() {
   void load();
-  return { providers, profiles, editor, selection, select, open, save, remove, persistent, vaultError };
+  return { providers, profiles, editor, selection, select, open, save, remove, persistent, vaultError,
+    browser: getHost().requestSession?.browser, browserProfile };
 }
 
 export function authService(ctx: PluginContext): AuthService {
   return {
+    get browserAvailable() { return !!getHost().requestSession?.browser; },
+    async login(source, id) {
+      const profile = accounts.get(source)?.find(p => p.id === id);
+      const browser = getHost().requestSession?.browser;
+      if (!browser || profile?.providerId !== 'browser' || !registry.has('browser')) return false;
+      return browser.login(browserProfile(profile));
+    },
     registerProvider(provider) {
-      if (!provider.id || registry.has(provider.id) || !provider.rules.length) throw new Error('Invalid auth provider');
+      const invalid = provider.id === 'browser'
+        ? ctx.pluginId !== 'builtin:auth-standard' || !getHost().requestSession?.browser
+        : !provider.rules.length;
+      if (!provider.id || registry.has(provider.id) || invalid) throw new Error('Invalid auth provider');
       return ctx.effect(() => {
         if (provider.tokenFlow === 'pkce') {
           const redirect = getHost().oauthRedirectUri ?? 'http://127.0.0.1:43821/callback';
@@ -99,7 +137,7 @@ export function authService(ctx: PluginContext): AuthService {
       });
     },
     list: source => (accounts.get(source) ?? []).map(({ id, name, origin, providerId }) => ({
-      id, name, origin, available: registry.has(providerId),
+      id, name, origin, providerId, available: registry.has(providerId),
     })),
     selection, select, open,
   };
@@ -162,4 +200,10 @@ export async function authorize(request: HostRequest, { source, endpoint, anonym
     } else blocked();
   }
   for (const { name, value } of profile.headers ?? []) header(name, value);
+  if (profile.providerId === 'browser') {
+    if (!getHost().requestSession?.browser) blocked();
+    clearHeader(request.headers, 'Cookie');
+    delete request.omitCookies;
+    return browserProfile(profile);
+  }
 }

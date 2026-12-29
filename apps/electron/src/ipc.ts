@@ -1,5 +1,5 @@
 import type { ErrorParams, SpecErrorCode } from '@qapi/core';
-import type { HostRequest, HostRequestResult, PickedFile, SpecLoadResult } from '@qapi/plugin-sdk/host';
+import type { BrowserProfile, BrowserSessions, HostRequest, HostRequestResult, PickedFile, SpecLoadResult } from '@qapi/plugin-sdk/host';
 
 /**
  * Контракт между preload и обеими половинами оболочки. Единственное место, где
@@ -14,7 +14,8 @@ export interface DesktopApi {
     cookie: string,
     source: string,
   ): Promise<{ ok: boolean; code?: SpecErrorCode; params?: ErrorParams }>;
-  sendRequest(req: HostRequest, source: string): Promise<HostRequestResult>;
+  sendRequest(req: HostRequest, source: string, profile?: BrowserProfile): Promise<HostRequestResult>;
+  browser: BrowserSessions;
   readonly authVaultAvailable: boolean;
   authVaultLoad(): Promise<string | null>;
   authVaultSave(data: string): Promise<void>;
@@ -35,6 +36,9 @@ export const CHANNELS = {
   authVaultAvailable: 'desktop:authVaultAvailable',
   authVaultLoad: 'desktop:authVaultLoad',
   authVaultSave: 'desktop:authVaultSave',
+  profileLogin: 'desktop:profileLogin',
+  profileLogout: 'desktop:profileLogout',
+  profileCookies: 'desktop:profileCookies',
   login: 'desktop:login',
   logout: 'desktop:logout',
   oauthLogin: 'desktop:oauthLogin',

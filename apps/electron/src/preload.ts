@@ -8,7 +8,13 @@ contextBridge.exposeInMainWorld('desktop', {
   cancel: (id: string) => ipcRenderer.send(CHANNELS.cancel, id),
   saveAuthCookie: (origin: string, cookie: string, source: string) =>
     ipcRenderer.invoke(CHANNELS.saveAuthCookie, origin, cookie, source),
-  sendRequest: (req: unknown, source: string) => ipcRenderer.invoke(CHANNELS.sendRequest, req, source),
+  sendRequest: (req: unknown, source: string, profile?: unknown) =>
+    ipcRenderer.invoke(CHANNELS.sendRequest, req, source, profile),
+  browser: {
+    login: (profile: unknown) => ipcRenderer.invoke(CHANNELS.profileLogin, profile),
+    logout: (profile: unknown) => ipcRenderer.invoke(CHANNELS.profileLogout, profile),
+    names: (profile: unknown) => ipcRenderer.invoke(CHANNELS.profileCookies, profile),
+  },
   authVaultAvailable: ipcRenderer.sendSync(CHANNELS.authVaultAvailable) as boolean,
   authVaultLoad: () => ipcRenderer.invoke(CHANNELS.authVaultLoad),
   authVaultSave: (data: string) => ipcRenderer.invoke(CHANNELS.authVaultSave, data),

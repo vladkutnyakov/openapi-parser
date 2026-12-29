@@ -52,6 +52,10 @@ function selectServer(url: string) {
   if (authSource.value) props.storage.set(serverKey.value, url);
 }
 const anonymous = computed(() => isAnonymousRequest(props.spec, props.endpoint));
+const authId = computed(() => props.auth.selection(authSource.value, props.endpoint.id)
+  || (anonymous.value ? 'none' : props.auth.selection(authSource.value)) || 'session');
+const browserId = computed(() => props.auth.list(authSource.value)
+  .find(p => p.id === authId.value && p.providerId === 'browser' && p.available)?.id);
 const values = ref<Record<string, string>>({});
 /** Ручные правки тела по Content-Type: переключение формата и вкладки их не затирает. */
 const drafts = reactive(new Map<string, string>());
@@ -249,7 +253,7 @@ async function sendRequest() {
           :auth="auth"
         />
         <RequestSession
-          v-if="sessionSource"
+          v-if="sessionSource && authId === 'session'"
           :key="sessionSource"
           :source="sessionSource"
           :session="requestSession"
@@ -323,6 +327,7 @@ async function sendRequest() {
             </div>
             <RequestDiagnostics
               :result="result"
+              :browser-id="browserId"
               :source="authSource"
               :spec="spec"
               :endpoint="endpoint"

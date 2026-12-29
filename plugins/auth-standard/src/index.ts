@@ -64,5 +64,19 @@ export const authStandardPlugin = definePlugin({
     for (const provider of authProviders) {
       ctx.auth.registerProvider(provider);
     }
+    if (ctx.auth.browserAvailable) {
+      ctx.auth.registerProvider({
+        id: 'browser',
+        name: 'browser.name',
+        fields: [
+          { key: 'loginUrl', label: 'browser.loginUrl' },
+          { key: 'successUrl', label: 'browser.successUrl', optional: true },
+          { key: 'cookieName', label: 'browser.cookieName', optional: true },
+          { key: 'csrfCookie', label: 'browser.csrfCookie', optional: true, defaultValue: 'XSRF-TOKEN' },
+          { key: 'csrfHeader', label: 'browser.csrfHeader', optional: true, defaultValue: 'X-XSRF-TOKEN' },
+        ],
+        rules: [],
+      });
+    }
   },
 });

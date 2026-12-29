@@ -30,8 +30,10 @@ export interface RequestAuth {
 }
 
 export interface AuthService {
+  readonly browserAvailable: boolean;
+  login(source: string, id: string): Promise<boolean>;
   registerProvider(provider: AuthProvider): () => void;
-  list(source: string): { id: string; name: string; origin: string; available: boolean }[];
+  list(source: string): { id: string; name: string; origin: string; available: boolean; providerId: string }[];
   selection(source: string, endpoint?: string): string;
   select(source: string, id: string, endpoint?: string): void;
   open(source: string, origin: string, providerId?: string, values?: Record<string, string>): void;

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { compilePlugin, PluginRuntime, ScopedService } from '@qapi/plugin-runtime';
 import { readFileSync } from 'node:fs';
 import type { HostBridge, HostRequest } from '@qapi/plugin-sdk';
-import { authProviders } from '@qapi/auth-standard';
+import { authProviders, authStandardPlugin } from '@qapi/auth-standard';
 import { authService, useAuth } from '../src/auth';
 import { requestService, sendRequest } from '../src/composables/pluginRequest';
 import { setHost } from '../src/host';
@@ -28,6 +28,31 @@ beforeEach(() => {
   useAuth().select(source, '', auth.endpoint);
 });
 afterEach(() => runtime.dispose());
+
+it('изолирует браузерные профили и не передаёт сессию загрузчика', async () => {
+  runtime.dispose();
+  const browser = { login: vi.fn(async () => true), logout: vi.fn(), names: vi.fn() };
+  setHost({ sendRequest: send, requestSession: { browser } } as unknown as HostBridge);
+  runtime = new PluginRuntime();
+  runtime.provide('auth', new ScopedService(authService));
+  runtime.load(authStandardPlugin.id, authStandardPlugin);
+  const manager = useAuth();
+  const values = { loginUrl: origin + '/login', csrfCookie: 'CSRF', csrfHeader: 'X-CSRF' };
+  const account = { origin, providerId: 'browser', values, name: 'SSO' };
+  const key = 'sso.json';
+  await manager.save(key, { ...account, id: 'alice' });
+  await manager.save(key, { ...account, id: 'bob' });
+  const request = { ...req, headers: { Cookie: 'wrong=1', Authorization: 'stale' } };
+  await sendRequest(request, key, { ...auth, source: key });
+  expect(send).toHaveBeenLastCalledWith(req, undefined, { ...values, id: 'bob', origin, remember: false });
+  manager.select(key, 'alice', auth.endpoint);
+  await sendRequest(request, key, { ...auth, source: key });
+  expect(send).toHaveBeenLastCalledWith(req, undefined, { ...values, id: 'alice', origin, remember: false });
+  await manager.remove(key, 'alice');
+  expect(browser.logout).toHaveBeenCalledWith(expect.objectContaining({ id: 'alice' }));
+  await sendRequest(request, key, { ...auth, source: key });
+  expect(send).toHaveBeenCalledTimes(2);
+});
 
 it('импортируемый OAuth-плагин получает токен вне перехватчиков запроса', async () => {
   const script = readFileSync(new URL('../../../external/qapi-oauth-plugin.js', import.meta.url), 'utf8');
