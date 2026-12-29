@@ -69,6 +69,11 @@ const bodyFormat = computed(() => contentType.value.split(';')[0].trim().toLower
 const jsonBody = computed(() => bodyFormat.value === 'application/json' || bodyFormat.value.endsWith('+json'));
 const sending = ref(false);
 const result = ref<HostRequestResult | null>(null);
+const section = ref<'params' | 'body' | 'auth'>('params');
+const showHeaders = ref(false);
+const requestUrl = computed(() =>
+  selectedServer.value + substitutePath(props.endpoint.path, valuesOf('path')) + buildQueryString(valuesOf('query')),
+);
 
 /** Начальные значения формы из примеров спеки: параметр заполняется, только если пример задан. */
 function exampleValues(spec: OpenApiSpec | null): Record<string, string> {
@@ -93,7 +98,8 @@ function restoreState(spec: OpenApiSpec | null, id: string | undefined) {
       : (overviewContentTypes.value[0]?.type ?? '');
   result.value = saved?.result ?? null;
   copied.value = null;
-
+  showHeaders.value = false;
+  section.value = orderedParameters.value.length ? 'params' : contentType.value ? 'body' : 'auth';
 }
 
 function saveState(spec: OpenApiSpec | null, id: string | undefined) {
@@ -214,13 +220,11 @@ async function sendRequest() {
 
   sending.value = true;
   result.value = null;
+  showHeaders.value = false;
   try {
     const response = await props.sendRequest(
       {
-        url:
-          serverUrl.value +
-          substitutePath(props.endpoint.path, valuesOf('path')) +
-          buildQueryString(valuesOf('query')),
+        url: requestUrl.value,
         method,
         headers,
         body: withBody ? bodyText.value : undefined,
@@ -244,6 +248,39 @@ async function sendRequest() {
           :model-value="selectedServer"
           @update:model-value="selectServer"
         />
+        <div class="request-line">
+          <span class="method-badge" :data-method="endpoint.method">{{ endpoint.method }}</span>
+          <code>{{ requestUrl }}</code>
+          <button
+            class="btn"
+            type="button"
+            :title="t('output.copyPathTitle')"
+            :aria-label="t('output.copyPathTitle')"
+            @click="copy(endpoint.path, 'path')"
+          >{{ copied === 'path' ? '✓' : '⧉' }}</button>
+          <button
+            class="send"
+            type="button"
+            :title="t('request.sendTitle')"
+            aria-keyshortcuts="Shift+Enter"
+            :disabled="sending"
+            @click="sendRequest"
+          >
+            {{ sending ? t('request.sending') : t('request.send') }}
+          </button>
+        </div>
+        <div class="switches">
+          <button v-if="orderedParameters.length" :aria-pressed="section === 'params'" @click="section = 'params'">
+            {{ t('request.params') }} · {{ orderedParameters.length }}
+          </button>
+          <button v-if="overviewContentTypes.length" :aria-pressed="section === 'body'" @click="section = 'body'">
+            {{ t('request.body') }}
+          </button>
+          <button v-if="authSource" :aria-pressed="section === 'auth'" @click="section = 'auth'">
+            {{ t('authManager.open') }}
+          </button>
+        </div>
+        <div v-show="section === 'auth'">
         <RequestAuth
           v-if="authSource"
           :source="authSource"
@@ -259,9 +296,11 @@ async function sendRequest() {
           :session="requestSession"
           :storage="storage"
         />
-        <div v-for="p in orderedParameters" :key="`f-${p.in}:${p.name}`" class="field">
+        </div>
+        <div v-show="section === 'params'">
+        <div v-for="p in orderedParameters" :key="`f-${p.in}:${p.name}`" class="field param">
           <label>
-            <span class="field-name">{{ p.in }} · {{ p.name }}</span>
+            <span class="field-name">{{ p.in }} · {{ p.name }}<b v-if="p.required"> *</b></span>
             <input
               v-model="values[`${p.in}:${p.name}`]"
               type="text"
@@ -270,7 +309,9 @@ async function sendRequest() {
             />
           </label>
         </div>
-        <div v-if="overviewContentTypes.length" class="field">
+        </div>
+        <div v-if="overviewContentTypes.length" v-show="section === 'body'" class="body-editor">
+        <div class="field">
           <label>
             <span class="field-name">{{ t('request.contentType') }}</span>
             <select v-model="contentType">
@@ -280,7 +321,7 @@ async function sendRequest() {
             </select>
           </label>
         </div>
-        <div v-if="overviewContentTypes.length" class="field field--body">
+        <div class="field field--body">
           <!--
             JSON-формат получает редактор с подсветкой и подсказками по схеме,
             остальные — прежнее поле ввода. Ключ закрывает старые подсказки при
@@ -298,19 +339,11 @@ async function sendRequest() {
             <textarea v-model="bodyText" rows="6" spellcheck="false"></textarea>
           </label>
         </div>
-        <button
-          class="send"
-          type="button"
-          :title="t('request.sendTitle')"
-          aria-keyshortcuts="Shift+Enter"
-          :disabled="sending"
-          @click="sendRequest"
-        >
-          {{ sending ? t('request.sending') : t('request.send') }}
-        </button>
-
-        <div v-if="result" class="result">
-          <template v-if="result.ok">
+        </div>
+        <div class="result">
+          <h3>{{ t('request.response') }}</h3>
+          <p v-if="!result" class="hint">{{ sending ? t('request.sending') : t('request.awaiting') }}</p>
+          <template v-else-if="result.ok">
             <div class="result-line">
               <span class="status" :class="result.status < 400 ? 'status--ok' : 'status--fail'">
                 {{ result.status }} {{ result.statusText }}
@@ -334,14 +367,18 @@ async function sendRequest() {
               :server-url="serverUrl"
               :auth="auth"
             />
-            <details class="resp-headers">
-              <summary>{{ t('request.headers') }}</summary>
-              <pre>{{ responseHeaders.join('\n') }}</pre>
-            </details>
-            <p v-if="result.truncated" class="hint">{{ t('request.truncated') }}</p>
-            <!-- statusText и тело — данные сервера, не переводятся -->
-            <pre v-if="formattedBody" class="resp-body">{{ formattedBody }}</pre>
-            <p v-else class="hint">{{ t('request.emptyBody') }}</p>
+            <div class="switches">
+              <button :aria-pressed="!showHeaders" @click="showHeaders = false">{{ t('request.body') }}</button>
+              <button :aria-pressed="showHeaders" @click="showHeaders = true">
+                {{ t('request.headers') }} · {{ responseHeaders.length }}
+              </button>
+            </div>
+            <pre v-if="showHeaders" class="resp-body">{{ responseHeaders.join('\n') }}</pre>
+            <template v-else>
+              <p v-if="result.truncated" class="hint">{{ t('request.truncated') }}</p>
+              <pre v-if="formattedBody" class="resp-body">{{ formattedBody }}</pre>
+              <p v-else class="hint">{{ t('request.emptyBody') }}</p>
+            </template>
           </template>
           <p v-else class="error">{{ errorText }}</p>
         </div>
@@ -367,6 +404,7 @@ async function sendRequest() {
   flex-direction: column;
   min-height: 0;
 }
+.body-editor,
 .field--body,
 .field--body > label {
   display: flex;
@@ -374,6 +412,7 @@ async function sendRequest() {
   flex-direction: column;
   min-height: 0;
 }
+.body-editor { min-height: 220px; }
 /* min-height — низ формы при множестве параметров: ниже него поле не сжимается */
 .field--body textarea {
   flex: 1;
@@ -410,15 +449,59 @@ async function sendRequest() {
 .field textarea {
   resize: vertical;
 }
-/* Главная кнопка формы — тот же вид, что у «Загрузить» в шапке: залитая акцентом,
-   а не растянутая на всю ширину колонки полоса. */
+.request-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 5px 5px 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.request-line code {
+  flex: 1 1 130px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 12px/1.5 var(--font-mono);
+}
+.switches {
+  display: flex;
+  flex: none;
+  overflow-x: auto;
+  margin: 10px 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+.switches button {
+  white-space: nowrap;
+  padding: 8px 12px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: 13px var(--font-ui);
+  cursor: pointer;
+}
+.switches button:hover { background: var(--hover); }
+.switches button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.param label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 8px;
+}
+.param .field-name { margin: 0; overflow-wrap: anywhere; font-size: 12px; }
+.param b { color: var(--danger); }
 .send {
   align-self: flex-start;
   padding: 8px 20px;
   border: none;
   border-radius: 6px;
   background: var(--accent);
-  color: #fff;
+  color: var(--bg);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -428,9 +511,14 @@ async function sendRequest() {
   cursor: default;
 }
 .result {
-  margin-top: 10px;
-  padding-top: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
   border-top: 1px solid var(--border);
+}
+.result h3 { margin: 0 0 12px; font-size: 15px; }
+.result-line .btn { margin-left: auto; }
+.status {
+  font: 600 12px var(--font-mono);
 }
 .status--ok {
   color: var(--success);
@@ -451,15 +539,6 @@ async function sendRequest() {
   background: var(--hover);
   color: var(--text);
 }
-.resp-headers {
-  margin-top: 6px;
-  font-size: 12px;
-}
-.resp-headers summary {
-  color: var(--muted);
-  cursor: pointer;
-}
-.resp-headers pre,
 .resp-body {
   margin: 4px 0 0;
   padding: 8px;

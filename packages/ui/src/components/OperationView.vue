@@ -71,7 +71,7 @@ watch([visibleTabs, activeTab], ([list, active]) => {
           <span v-if="entry.operation.deprecated" class="badge-deprecated">{{ t('docs.deprecated') }}</span>
         </div>
         <h2 v-if="entry.summary" class="op-title" :title="entry.summary">{{ entry.summary }}</h2>
-        <div class="endpoint-bar">
+        <div v-if="activeTab?.id !== 'builtin:request' || !serverUrl" class="endpoint-bar">
           <span class="method-badge" :data-method="entry.method">{{ entry.method }}</span>
           <span class="endpoint-url" :title="endpointUrl">
             <span v-if="serverUrl" class="server-url">{{ serverUrl }}</span>
