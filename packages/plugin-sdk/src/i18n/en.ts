@@ -114,6 +114,7 @@ export const en: Messages = {
   'auth.submit': 'Save and retry',
 
   // ---------------------------------------------------------------- список эндпоинтов
+  'workspace.endpoints': 'Endpoints',
   'endpoints.search': 'Search: /users/{id}, operationId…',
   'endpoints.empty': 'Load a spec to see its endpoints',
   'endpoints.loading': 'Loading the spec…',

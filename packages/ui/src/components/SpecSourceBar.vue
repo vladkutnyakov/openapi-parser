@@ -375,17 +375,6 @@ function highlight(text: string): { text: string; match: boolean }[] {
         </button>
       </div>
     </div>
-    <!--
-      Во время загрузки строка статуса называет источник, а не прежнюю спеку:
-      иначе при смене источника внизу панели продолжало бы висеть название той,
-      что уже не имеет отношения к происходящему.
-    -->
-    <p v-else-if="loading" class="status status--loading">{{ t('load.status', { source: model }) }}</p>
-    <p v-else-if="spec" class="status status--ok">
-      <!-- title — из самой спеки, то есть текст бэкенда: не переводится -->
-      {{ spec.info?.title ?? t('spec.untitled') }}<template v-if="spec.info?.version"> v{{ spec.info.version }}</template>
-      · OpenAPI {{ spec.openapi }}
-    </p>
   </header>
 </template>
 

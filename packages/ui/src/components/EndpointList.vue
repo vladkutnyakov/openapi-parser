@@ -195,6 +195,7 @@ watch(
 
 <template>
   <aside class="endpoint-list">
+    <strong class="heading">{{ t('workspace.endpoints') }}</strong>
     <div class="filters">
       <input
         v-model="search"
@@ -293,6 +294,10 @@ watch(
   min-height: 0;
   border-right: 1px solid var(--border);
   background: var(--panel);
+}
+.heading {
+  padding: 15px 12px 0;
+  font-size: 14px;
 }
 .filters {
   display: flex;

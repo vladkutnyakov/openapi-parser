@@ -46,8 +46,6 @@ const SIDEBAR_KEY = 'openapi-parser:sidebar-width';
 const SIDEBAR_COLLAPSED_KEY = 'openapi-parser:sidebar-collapsed';
 const MIN_SIDEBAR = 220;
 const MAX_SIDEBAR = 800;
-// Ширина свёрнутой полосы: узкая кнопка разворота с запасом по бокам.
-const RAIL_WIDTH = 28;
 // Ручку, утянутую левее, схлопываем, как сайдбар VSCode: между полосой и
 // минимальной шириной промежуточных состояний нет.
 const COLLAPSE_AT = MIN_SIDEBAR / 2;
@@ -55,7 +53,7 @@ const COLLAPSE_AT = MIN_SIDEBAR / 2;
 const sidebarWidth = ref(readSidebarWidth());
 // Ширина при сворачивании не трогается — разворот возвращает список к прежней.
 const sidebarCollapsed = ref(hostStorage.get(SIDEBAR_COLLAPSED_KEY) === '1');
-const columnWidth = computed(() => (sidebarCollapsed.value ? RAIL_WIDTH : sidebarWidth.value));
+const columnWidth = computed(() => (sidebarCollapsed.value ? 0 : sidebarWidth.value));
 
 function readSidebarWidth(): number {
   const saved = Number(hostStorage.get(SIDEBAR_KEY));
@@ -120,27 +118,35 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
       @open-plugins="managerOpen = true"
       @open-auth="openAuthManager"
     />
-    <div class="content" :style="{ gridTemplateColumns: columns }">
-      <!--
-        Свёрнутый список — полоса с кнопкой, а не нулевая колонка: вернуть его надо
-        и тогда, когда эндпоинт не выбран и шапки вывода с кнопками нет вовсе.
-        v-if, а не v-show: виртуальный список мерил бы строки в колонке шириной в полосу.
-      -->
-      <div v-if="sidebarCollapsed" class="rail">
+    <div class="shell">
+      <nav class="rail">
         <button
           class="rail-btn"
-          type="button"
-          :title="t('endpoints.expand')"
-          :aria-label="t('endpoints.expand')"
-          @click="setSidebarCollapsed(false)"
+          :aria-pressed="!sidebarCollapsed"
+          :title="t(sidebarCollapsed ? 'endpoints.expand' : 'endpoints.collapse')"
+          @click="setSidebarCollapsed(!sidebarCollapsed)"
         >
-          <svg class="rail-icon" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M3.5 4l4 4-4 4M7.5 4l4 4-4 4" />
+          <svg class="rail-icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M2 4h6l2 2h8v10H2Z" />
           </svg>
         </button>
-      </div>
+        <button
+          v-for="panel in visiblePanels"
+          :key="panel.id"
+          class="rail-btn"
+          :aria-pressed="activePanel === panel"
+          :title="panel.title"
+          @click="setPanel(activePanel === panel ? '' : panel.id)"
+        >
+          <svg v-if="visiblePanels.length === 1" class="rail-icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="m2 6 8-4 8 4-8 4Z M2 10l8 4 8-4 M2 14l8 4 8-4" />
+          </svg>
+          <template v-else>{{ panel.title.slice(0, 2) }}</template>
+        </button>
+      </nav>
+      <div class="content" :style="{ gridTemplateColumns: columns }">
       <EndpointList
-        v-else
+        v-if="!sidebarCollapsed"
         v-model:search="search"
         v-model:method="method"
         :endpoints="endpoints"
@@ -157,7 +163,6 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
         @pointerdown.prevent="startResize"
       />
       <div class="main">
-        <!-- Вкладки эндпоинтов; панель схем — спековая, поэтому её кнопка вынесена в отдельную строку с линией и отступом -->
         <div class="main-head">
           <EndpointTabs
             :tabs="tabEntries"
@@ -168,20 +173,6 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
             @reorder="reorderTabs"
             @action="onTabAction"
           />
-          <div v-if="visiblePanels.length" class="schemas-bar">
-            <button
-              v-for="panel in visiblePanels"
-              :key="panel.id"
-              class="schemas-toggle"
-              :class="{ 'schemas-toggle--active': activePanel === panel }"
-              type="button"
-              :aria-pressed="activePanel === panel"
-              :title="panel.title"
-              @click="setPanel(activePanel === panel ? '' : panel.id)"
-            >
-              {{ panel.title }}
-            </button>
-          </div>
         </div>
         <div class="workspace">
           <OperationView :spec="spec" :entry="selected" :blocks="blocks" :session-source="sessionSource" />
@@ -206,6 +197,14 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
         </div>
       </div>
     </div>
+    </div>
+    <footer v-if="!error && !authPrompt && (loading || spec)" class="status" role="status">
+      <template v-if="loading">{{ t('load.status', { source }) }}</template>
+      <template v-else-if="spec">
+        {{ spec.info?.title ?? t('spec.untitled') }}<template v-if="spec.info?.version"> v{{ spec.info.version }}</template>
+        · OpenAPI {{ spec.openapi }} · {{ t('workspace.endpoints') }}: {{ endpoints.length }}
+      </template>
+    </footer>
     <PluginSurfaces
       v-for="overlay in overlays.visible.value"
       :key="overlay.key"
@@ -370,14 +369,35 @@ body {
   flex-direction: column;
   height: 100%;
 }
+.shell {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  background: var(--panel);
+}
+.status {
+  padding: 4px 12px;
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--panel);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .content {
   display: grid;
+  min-width: 0;
   position: relative;
   flex: 1;
   min-height: 0;
 }
 /* правая колонка: полоса вкладок сверху, экран под ней забирает остаток высоты */
 .main {
+  grid-column: 2;
+  margin: 8px 8px 4px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -391,35 +411,6 @@ body {
   min-width: 0;
   border-bottom: 1px solid var(--border);
   background: var(--panel);
-}
-/* Кнопка панели схем — отдельной строкой под вкладками, с горизонтальной линией и отступом */
-.schemas-bar {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  justify-content: safe flex-end;
-  padding: 6px 8px;
-  border-top: 1px solid var(--border);
-}
-.schemas-toggle {
-  flex: none;
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.schemas-toggle:hover,
-.schemas-toggle--active {
-  border-color: var(--accent);
-}
-.schemas-toggle--active {
-  background: var(--selected);
 }
 .panel-contents { display: contents; }
 .plugin-panel {
@@ -472,19 +463,23 @@ body {
 }
 .rail {
   display: flex;
-  justify-content: center;
-  padding-top: 10px;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  padding: 10px 6px;
+  overflow-y: auto;
   border-right: 1px solid var(--border);
   background: var(--panel);
 }
 /* иконка рисуется currentColor, поэтому color обязателен — иначе чёрная в тёмной теме */
-/* в пару кнопке сворачивания в шапке списка: узкая, без рамки */
 .rail-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: var(--control-height);
+  width: 34px;
+  height: 34px;
+  flex: none;
   padding: 0;
   border: 0;
   border-radius: 4px;
@@ -496,9 +491,13 @@ body {
   background: var(--hover);
   color: var(--text);
 }
+.rail-btn[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--accent);
+}
 .rail-icon {
-  width: 14px;
-  height: 14px;
+  width: 19px;
+  height: 19px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.3;
