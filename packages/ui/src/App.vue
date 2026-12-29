@@ -25,6 +25,11 @@ const {
 } = useWorkspace(props.plugins);
 
 const { editor: authEditor, open: openAuth } = useAuth();
+const specBar = ref<{ focusSource: () => void }>();
+
+function openSource() {
+  specBar.value?.focusSource();
+}
 
 function specOrigin(source: string): string {
   const base = /^https?:\/\//i.test(source) ? source : undefined;
@@ -195,6 +200,7 @@ const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
 <template>
   <div class="app">
     <SpecSourceBar
+      ref="specBar"
       v-model="source"
       :loading="loading"
       :error="error"
@@ -304,7 +310,17 @@ const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
           </button>
         </div>
         <div class="workspace">
-          <OperationView :inert="drawerOpen" :spec="spec" :entry="selected" :blocks="blocks" :session-source="sessionSource" />
+          <OperationView
+            :inert="drawerOpen"
+            :spec="spec"
+            :entry="selected"
+            :blocks="blocks"
+            :session-source="sessionSource"
+            :loading="loading"
+            :recent="recent"
+            @open-source="openSource"
+            @pick-recent="loadRecent"
+          />
           <div
             v-if="shownPanel"
             :key="shownPanel.key"

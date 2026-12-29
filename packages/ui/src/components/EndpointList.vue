@@ -241,11 +241,19 @@ watch(
       как «ничего не происходит». Скелетон здесь был бы враньём о количестве строк —
       сколько их будет, мы не знаем, — поэтому обычная подпись с пульсацией.
     -->
-    <p v-if="loading && !endpoints.length" class="empty empty--loading">{{ t('endpoints.loading') }}</p>
-    <p v-else-if="!endpoints.length" class="empty">{{ t('endpoints.empty') }}</p>
-    <p v-else-if="mode === 'recent' && !recent.length" class="empty">{{ t('endpoints.noRecent') }}</p>
-    <p v-else-if="mode === 'favorites' && !favorites.size" class="empty">{{ t('endpoints.noFavorites') }}</p>
-    <p v-else-if="!filtered.length" class="empty">{{ t('endpoints.notFound') }}</p>
+    <div v-if="loading && !endpoints.length" class="empty empty--loading">{{ t('endpoints.loading') }}</div>
+    <div v-else-if="!endpoints.length" class="empty">
+      <UiIcon name="layers" /><p>{{ t('endpoints.empty') }}</p>
+    </div>
+    <div v-else-if="mode === 'recent' && !recent.length" class="empty">
+      <UiIcon name="recent" /><p>{{ t('endpoints.noRecent') }}</p>
+    </div>
+    <div v-else-if="mode === 'favorites' && !favorites.size" class="empty">
+      <UiIcon name="favorites" /><p>{{ t('endpoints.noFavorites') }}</p>
+    </div>
+    <div v-else-if="!filtered.length" class="empty">
+      <UiIcon name="search" /><p>{{ t('endpoints.notFound') }}</p>
+    </div>
 
     <!--
       Повторная загрузка: список остаётся на месте, но гасится и перестаёт принимать
@@ -422,10 +430,20 @@ watch(
   stroke-linejoin: round;
 }
 .empty {
-  padding: 16px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
   color: var(--muted);
   font-size: 13px;
+  text-align: center;
 }
+.empty :deep(svg) { width: 28px; height: 28px; opacity: 0.6; }
+.empty--loading { color: var(--accent); }
+.empty p { margin: 0; max-width: 220px; line-height: 1.5; }
 /* мягкая пульсация: подпись сама сообщает, что процесс идёт, а не завис */
 .empty--loading {
   animation: endpoints-pulse 1.6s ease-in-out infinite;

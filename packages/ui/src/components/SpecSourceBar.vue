@@ -73,6 +73,11 @@ function editSource() {
     sourceInput.value?.select();
   });
 }
+function focusSource() {
+  editSource();
+}
+
+defineExpose({ focusSource });
 
 function dismiss() {
   menu.value = false;

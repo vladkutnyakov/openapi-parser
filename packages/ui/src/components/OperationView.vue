@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue';
+import UiIcon from './UiIcon.vue';
 import type { EndpointEntry, OpenApiSpec } from '@vladkutnyakov/qapi-core';
 import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 import { getHost, activeTab, openTab, visibleTabs } from '@qapi/platform';
@@ -11,6 +12,13 @@ const props = defineProps<{
   entry: EndpointEntry | null;
   blocks: unknown[];
   sessionSource?: string;
+  loading?: boolean;
+  recent?: readonly { source: string; name?: string }[];
+}>();
+
+const emit = defineEmits<{
+  openSource: [];
+  pickRecent: [source: string];
 }>();
 
 const { copied, copy } = useOperationCopy(text => getHost().copyText(text));
@@ -30,7 +38,41 @@ watch([visibleTabs, activeTab], ([list, active]) => {
 
 <template>
   <section class="operation">
-    <p v-if="!entry" class="empty">{{ t('docs.empty') }}</p>
+    <div v-if="!entry && loading" class="empty empty--loading">{{ t('docs.loadingSpec') }}</div>
+    <div v-else-if="!entry && !spec" class="empty">
+      <div class="welcome-card">
+        <span class="welcome-icon"><UiIcon name="layers" /></span>
+        <h2>{{ t('docs.welcomeTitle') }}</h2>
+        <p>{{ t('docs.welcomeText') }}</p>
+        <ol class="welcome-steps">
+          <li>{{ t('docs.welcomeStepSource') }}</li>
+          <li>{{ t('docs.welcomeStepEndpoint') }}</li>
+          <li>{{ t('docs.welcomeStepExplore') }}</li>
+        </ol>
+        <button class="welcome-primary" type="button" @click="emit('openSource')">
+          {{ t('docs.welcomeOpen') }}
+        </button>
+        <div v-if="recent?.length" class="welcome-recent">
+          <h3>{{ t('docs.recentSpecs') }}</h3>
+          <button
+            v-for="item in recent.slice(0, 5)"
+            :key="item.source"
+            class="recent-item"
+            type="button"
+            @click="emit('pickRecent', item.source)"
+          >
+            <strong>{{ item.name || item.source }}</strong>
+            <span v-if="item.name">{{ item.source }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div v-else-if="!entry" class="empty">
+      <div class="empty-card">
+        <span class="welcome-icon"><UiIcon name="search" /></span>
+        <p>{{ t('docs.empty') }}</p>
+      </div>
+    </div>
     <template v-else>
       <!--
         Шапка общая для всех трёх режимов: чей это эндпоинт — вопрос, не зависящий
@@ -135,10 +177,125 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   overflow: hidden;
 }
 .empty {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
   margin: 0;
-  padding: 12px 16px;
-  color: var(--muted);
+  padding: 32px 24px;
+  overflow: auto;
+  color: var(--text);
   font-size: 14px;
+}
+.empty > p { color: var(--muted); }
+.empty--loading { color: var(--muted); }
+.welcome-card,
+.empty-card {
+  width: min(560px, 100%);
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  text-align: left;
+}
+.empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(360px, 100%);
+  padding: 24px;
+  border-style: dashed;
+  text-align: center;
+}
+.welcome-card h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  line-height: 1.25;
+}
+.welcome-card > p { margin: 0; color: var(--muted); line-height: 1.6; }
+.welcome-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 18px;
+  border-radius: 12px;
+  background: var(--selected);
+  color: var(--accent);
+}
+.empty-card .welcome-icon { margin-bottom: 0; }
+.welcome-icon :deep(svg) { width: 26px; height: 26px; }
+.welcome-steps {
+  display: grid;
+  gap: 8px;
+  margin: 20px 0 22px;
+  padding-left: 20px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.welcome-steps::marker,
+.welcome-steps li::marker { color: var(--muted); }
+.welcome-primary {
+  padding: 9px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--bg);
+  font: 600 13px var(--font-ui);
+  cursor: pointer;
+}
+.welcome-primary:hover { filter: brightness(1.08); }
+.welcome-recent {
+  display: grid;
+  gap: 6px;
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.welcome-recent h3 {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.recent-item {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.recent-item:hover {
+  border-color: var(--border);
+  background: var(--hover);
+}
+.recent-item strong,
+.recent-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recent-item strong { font-size: 13px; }
+.recent-item span {
+  color: var(--muted);
+  font: 11px/1.4 var(--font-mono);
+}
+.empty-card p { margin: 0; max-width: 280px; line-height: 1.55; }
+@media (max-width: 520px) {
+  .empty { padding: 16px 10px; }
+  .welcome-card { padding: 20px; }
+  .welcome-card h2 { font-size: 20px; }
 }
 .head {
   flex: none;
