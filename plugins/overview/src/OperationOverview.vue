@@ -363,10 +363,8 @@ function exampleText(media: OverviewMedia): string {
   font-size: 12px;
 }
 .content-type-name {
-  padding: 1px 6px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  font-family: var(--font-mono);
+  color: var(--muted);
+  font: 11px/1.5 var(--font-mono);
 }
 /* Дерево схемы — отдельной строкой под бейджем Content-Type, а не в его flex-строке */
 .content-schema {
@@ -374,8 +372,8 @@ function exampleText(media: OverviewMedia): string {
   min-width: 0;
 }
 .response {
-  margin-bottom: 12px;
-  padding: 12px 14px;
+  margin-bottom: 14px;
+  padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg);
@@ -432,17 +430,17 @@ function exampleText(media: OverviewMedia): string {
   margin-top: 6px;
   font-size: 12px;
 }
-/* Тумблер примера — заметная кнопка-пилюля, а не серая подпись: пример легко пропустить */
+/* Пример — тихий раскрывающийся блок: рамка остаётся только у карточки ответа */
 .example summary {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   width: max-content;
-  padding: 4px 11px 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--hover);
-  color: var(--text);
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
   font-family: inherit;
   font-size: 11px;
   font-weight: 600;
@@ -465,26 +463,22 @@ function exampleText(media: OverviewMedia): string {
 }
 .example summary:hover,
 .example[open] summary {
-  border-color: var(--accent);
-}
-.example[open] summary {
-  background: var(--selected);
+  color: var(--text);
 }
 .example-content {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
-  margin-top: 6px;
-  padding: 8px;
-  border: 1px solid var(--border);
+  gap: 8px;
+  margin-top: 4px;
+  padding: 10px;
   border-radius: 6px;
   background: var(--panel);
 }
 .copy-example {
-  padding: 4px 10px;
-  border: 1px solid var(--accent);
-  border-radius: 6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
   background: transparent;
   color: var(--accent);
   font-family: inherit;
@@ -493,21 +487,19 @@ function exampleText(media: OverviewMedia): string {
   cursor: pointer;
 }
 .copy-example:hover {
-  background: var(--selected);
+  background: var(--hover);
 }
 .copy-example--done {
-  border-color: var(--success);
   color: var(--success);
 }
 .example pre {
   width: 100%;
   margin: 0;
-  padding: 8px;
+  padding: 0;
   max-height: 240px;
   overflow: auto;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--panel);
+  border: 0;
+  background: transparent;
   font-size: 12px;
   line-height: 1.5;
   white-space: pre-wrap;
