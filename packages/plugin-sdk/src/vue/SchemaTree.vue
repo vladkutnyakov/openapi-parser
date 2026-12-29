@@ -137,6 +137,9 @@ function childKey(child: SchemaDocChild): string {
           :aria-label="t('docs.toggleSchemaNode')"
           @click="open = !open"
         >
+          <svg class="toggle-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4.5 6l3.5 4 3.5-4" />
+          </svg>
           {{ t('docs.schema') }}
         </button>
         <template v-else>
@@ -175,7 +178,9 @@ function childKey(child: SchemaDocChild): string {
               :aria-label="t('docs.toggleSchemaNode')"
               @click="open = !open"
             >
-              {{ open ? '▾' : '▸' }}
+              <svg class="caret-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4.5 6l3.5 4 3.5-4" />
+              </svg>
             </button>
             <span v-else class="caret-gap" aria-hidden="true"></span>
             <span class="key" :class="{ 'key--service': isService }">{{ rowLabel }}</span>
@@ -230,9 +235,17 @@ function childKey(child: SchemaDocChild): string {
   border-radius: 3px;
   background: transparent;
   color: var(--muted);
-  font-size: 11px;
-  line-height: 1;
   cursor: pointer;
+}
+.caret-icon,
+.toggle-icon {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.caret[aria-expanded='true'] .caret-icon,
+.schema-toggle--open .toggle-icon {
+  transform: rotate(180deg);
 }
 .caret:hover {
   background: var(--hover);
@@ -358,14 +371,8 @@ function childKey(child: SchemaDocChild): string {
   cursor: pointer;
   user-select: none;
 }
-.schema-toggle::before {
-  content: '▸';
+.toggle-icon {
   color: var(--accent);
-  font-size: 10px;
-  line-height: 1;
-}
-.schema-toggle--open::before {
-  content: '▾';
 }
 .schema-toggle:hover,
 .schema-toggle--open {
@@ -377,9 +384,6 @@ function childKey(child: SchemaDocChild): string {
 .schema-toggle--static {
   padding: 4px 11px;
   cursor: default;
-}
-.schema-toggle--static::before {
-  display: none;
 }
 .req {
   flex: none;

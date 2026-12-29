@@ -161,7 +161,12 @@ function exampleText(media: OverviewMedia): string {
             <p v-else class="hint">{{ t('docs.schemaMissing') }}</p>
           </div>
           <details v-if="media.exampleValue !== undefined" class="example">
-            <summary>{{ t('docs.example') }}</summary>
+            <summary>
+              <svg class="example-caret" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4.5 6l3.5 4 3.5-4" />
+              </svg>
+              {{ t('docs.example') }}
+            </summary>
             <div class="example-content">
               <button
                 class="copy-example"
@@ -204,7 +209,12 @@ function exampleText(media: OverviewMedia): string {
               <p v-else class="hint">{{ t('docs.schemaMissing') }}</p>
             </div>
             <details v-if="media.exampleValue !== undefined" class="example">
-              <summary>{{ t('docs.example') }}</summary>
+              <summary>
+                <svg class="example-caret" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4.5 6l3.5 4 3.5-4" />
+                </svg>
+                {{ t('docs.example') }}
+              </summary>
               <div class="example-content">
                 <button
                   class="copy-example"
@@ -444,14 +454,14 @@ function exampleText(media: OverviewMedia): string {
 .example summary::-webkit-details-marker {
   display: none;
 }
-.example summary::before {
-  content: '▸';
+.example-caret {
+  width: 12px;
+  height: 12px;
+  flex: none;
   color: var(--accent);
-  font-size: 10px;
-  line-height: 1;
 }
-.example[open] summary::before {
-  content: '▾';
+.example[open] .example-caret {
+  transform: rotate(180deg);
 }
 .example summary:hover,
 .example[open] summary {

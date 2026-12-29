@@ -200,7 +200,9 @@ function onFilterEsc(event: KeyboardEvent) {
         :aria-label="t('docs.closePanel')"
         @click="emit('close')"
       >
-        ✕
+        <svg class="close-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 4l8 8M12 4l-8 8" />
+        </svg>
       </button>
     </header>
     <div class="filter">
@@ -232,7 +234,11 @@ function onFilterEsc(event: KeyboardEvent) {
               :title="schema.description || name"
               @click="toggle(name)"
             >
-              <span class="caret" aria-hidden="true">{{ expanded.has(name) ? '▾' : '▸' }}</span>
+              <span class="caret" aria-hidden="true">
+                <svg class="caret-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4.5 6l3.5 4 3.5-4" />
+                </svg>
+              </span>
               <span class="schema-name">{{ name }}</span>
               <span class="schema-hint">{{ schemaSummary(schema, spec) }}</span>
             </button>
@@ -405,12 +411,22 @@ function onFilterEsc(event: KeyboardEvent) {
   background: var(--selected);
 }
 .schema-row[aria-expanded='true'] .caret { color: var(--accent); }
+.schema-row[aria-expanded='true'] .caret-icon { transform: rotate(180deg); }
 .caret {
+  display: grid;
+  place-items: center;
   flex: none;
   width: 12px;
+  height: 12px;
   color: var(--muted);
-  font-size: 10px;
-  line-height: 1;
+}
+.caret-icon {
+  width: 12px;
+  height: 12px;
+}
+.close-btn svg {
+  width: 14px;
+  height: 14px;
 }
 .schema-name {
   min-width: 0;
