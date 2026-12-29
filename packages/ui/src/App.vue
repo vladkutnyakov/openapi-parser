@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import UiIcon from './components/UiIcon.vue';
 import SpecSourceBar from './components/SpecSourceBar.vue';
 import EndpointList from './components/EndpointList.vue';
 import EndpointTabs from './components/EndpointTabs.vue';
@@ -67,9 +68,9 @@ function setSidebarCollapsed(on: boolean) {
 }
 
 const activities = [
-  { mode: 'all', title: 'workspace.endpoints', path: 'M2 4h6l2 2h8v10H2Z' },
-  { mode: 'favorites', title: 'endpoints.favorites', path: 'M10 2l2.5 5 5.5.8-4 4 .9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-4L7.5 7Z' },
-  { mode: 'recent', title: 'endpoints.recent', path: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M10 5v5l4 2' },
+  { mode: 'all', title: 'workspace.endpoints' },
+  { mode: 'favorites', title: 'endpoints.favorites' },
+  { mode: 'recent', title: 'endpoints.recent' },
 ] as const;
 type ListMode = typeof activities[number]['mode'];
 const listMode = ref<ListMode>('all');
@@ -183,9 +184,7 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
           :aria-label="t(activity.title)"
           @click="toggleActivity(activity.mode)"
         >
-          <svg class="rail-icon" viewBox="0 0 20 20" aria-hidden="true">
-            <path :d="activity.path" />
-          </svg>
+          <UiIcon :name="activity.mode" class="rail-icon" />
         </button>
         <button
           class="rail-btn"
@@ -193,9 +192,7 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
           :aria-label="t('workspace.search')"
           @click="openSearch"
         >
-          <svg class="rail-icon" viewBox="0 0 20 20" aria-hidden="true">
-            <circle cx="8" cy="8" r="6" /><path d="m13 13 5 5" />
-          </svg>
+          <UiIcon name="search" class="rail-icon" />
         </button>
         <button
           v-for="panel in visiblePanels"
@@ -206,9 +203,7 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
           :aria-label="panel.title"
           @click="setPanel(activePanel === panel ? '' : panel.id)"
         >
-          <svg v-if="visiblePanels.length === 1" class="rail-icon" viewBox="0 0 20 20" aria-hidden="true">
-            <path d="m2 6 8-4 8 4-8 4Z M2 10l8 4 8-4 M2 14l8 4 8-4" />
-          </svg>
+          <UiIcon v-if="visiblePanels.length === 1" name="layers" class="rail-icon" />
           <template v-else>{{ panel.title.slice(0, 2) }}</template>
         </button>
         <button
@@ -217,9 +212,7 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
           :aria-label="t('plugins.open')"
           @click="managerOpen = true"
         >
-          <svg class="rail-icon" viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M2 3h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM11 12h6v6h-6z" />
-          </svg>
+          <UiIcon name="plugins" class="rail-icon" />
         </button>
       </nav>
       <div class="content" :style="{ gridTemplateColumns: columns }">
@@ -255,7 +248,9 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
             @reorder="reorderTabs"
             @action="onTabAction"
           />
-          <button class="rail-btn new-tab" :title="t('workspace.search')" :aria-label="t('workspace.search')" @click="openSearch">+</button>
+          <button class="rail-btn new-tab" :title="t('workspace.search')" :aria-label="t('workspace.search')" @click="openSearch">
+            <UiIcon name="add" />
+          </button>
         </div>
         <div class="workspace">
           <OperationView :spec="spec" :entry="selected" :blocks="blocks" :session-source="sessionSource" />
@@ -266,7 +261,7 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
           >
             <header v-if="!activePanel.frameless">
               <strong>{{ activePanel.title }}</strong>
-              <button type="button" :aria-label="t('docs.closePanel')" @click="setPanel('')">×</button>
+              <button type="button" :aria-label="t('docs.closePanel')" @click="setPanel('')"><UiIcon name="close" /></button>
             </header>
             <PluginSurfaces
               :view="activePanel"
@@ -307,19 +302,19 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
 :root {
   --font-ui: -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --bg: #0d1117;
-  --panel: #161b22;
-  --border: #30363d;
-  --text: #e6edf3;
-  --muted: #8b949e;
-  --accent: #2f81f7;
+  --bg: #181b22;
+  --panel: #20242d;
+  --border: #383f4c;
+  --text: #e4e9f2;
+  --muted: #a3aec1;
+  --accent: #86b5ff;
   --danger: #f85149;
   --success: #3fb950;
   --warning: #d29922;
   --diff-add-bg: rgba(63, 185, 80, 0.17);
   --diff-del-bg: rgba(248, 81, 73, 0.17);
-  --hover: #1f2733;
-  --selected: #26334a;
+  --hover: #2b3140;
+  --selected: #2c405e;
   /*
    * Высота элементов управления в шапках. Размер, а не цвет, поэтому живёт только
    * здесь и в темах не переопределяется. Нужен, чтобы шапка сайдбара (поиск,
@@ -341,18 +336,18 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
 }
 :root[data-theme='light'] {
   --bg: #ffffff;
-  --panel: #f6f8fa;
-  --border: #d0d7de;
-  --text: #1f2328;
-  --muted: #59636e;
-  --accent: #0969da;
+  --panel: #f3f5f9;
+  --border: #d7dfea;
+  --text: #202938;
+  --muted: #59677c;
+  --accent: #245ec0;
   --danger: #cf222e;
   --success: #1a7f37;
   --warning: #9a6700;
   --diff-add-bg: #e6ffec;
   --diff-del-bg: #ffebe9;
-  --hover: #eaeef2;
-  --selected: #ddf4ff;
+  --hover: #e9edf5;
+  --selected: #dceaff;
   /* здесь наоборот непрозрачные: полупрозрачный жёлтый на белом фоне выцветает */
   --find-match-bg: #fff2a8;
   --find-match-active-bg: #ffab40;
@@ -378,6 +373,17 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-ui);
+}
+:where(button, input, select, textarea) {
+  font-family: var(--font-ui);
+  accent-color: var(--accent);
+}
+:where(button, summary, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(button) { transition: background-color 120ms, border-color 120ms, color 120ms; }
 }
 /* подсветка highlight.js на CSS-переменных — переключается вместе с темой */
 .hljs {
@@ -518,7 +524,7 @@ body {
   border-bottom: 1px solid var(--border);
   background: var(--panel);
 }
-.new-tab { margin: 0 3px; font-size: 19px; }
+.new-tab { margin: 0 4px; }
 .panel-contents { display: contents; }
 .plugin-panel {
   width: min(360px, 42%);
@@ -595,7 +601,6 @@ body {
   cursor: pointer;
 }
 .rail-plugins { margin-top: auto; }
-.rail-btn:focus-visible { outline: 2px solid var(--accent); }
 .rail-btn:hover {
   background: var(--hover);
   color: var(--text);
@@ -607,10 +612,5 @@ body {
 .rail-icon {
   width: 19px;
   height: 19px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 </style>

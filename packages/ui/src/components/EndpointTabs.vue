@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from './UiIcon.vue';
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { EndpointEntry } from '@vladkutnyakov/qapi-core';
 import { moveEndpointTab, type EndpointTabAction } from '@qapi/platform';
@@ -216,7 +217,7 @@ watch(
         :aria-label="t('tabs.close')"
         @click="emit('close', tab.id)"
       >
-        ✕
+        <UiIcon name="close" />
       </button>
     </div>
   </nav>
@@ -423,9 +424,10 @@ watch(
 }
 .tab-close {
   flex: none;
-  padding: 4px 8px;
+  padding: 4px;
+  margin-right: 5px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 5px;
   background: transparent;
   color: var(--muted);
   font-size: 11px;

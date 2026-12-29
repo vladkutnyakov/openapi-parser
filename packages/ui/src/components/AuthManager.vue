@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from './UiIcon.vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useAuth } from '@qapi/platform';
 import type { AuthProfile, AuthProvider } from '@vladkutnyakov/qapi-plugin-sdk';
@@ -328,10 +329,10 @@ function choose(value: string) {
       <header class="head">
         <span class="title">{{ t('authManager.title') }}</span>
         <button v-if="source && !formOpen" ref="newButton" class="btn btn--primary" type="button" @click="startNew">
-          ＋ {{ t('authManager.new') }}
+          <UiIcon name="add" /> {{ t('authManager.new') }}
         </button>
         <button class="close-btn" type="button" :title="t('authManager.close')" :aria-label="t('authManager.close')" @click="close">
-          ✕
+          <UiIcon name="close" />
         </button>
       </header>
       <div class="body">

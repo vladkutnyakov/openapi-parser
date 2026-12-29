@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from './UiIcon.vue';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { OpenApiSpec } from '@vladkutnyakov/qapi-core';
 import { filterRecentSources, type RecentSource } from '@vladkutnyakov/qapi-plugin-sdk/helpers';
@@ -233,7 +234,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
           :aria-label="t('workspace.menu')"
           :title="t('workspace.menu')"
           @click="toggleMenu"
-        >Q ☰</button>
+        >Q <UiIcon name="menu" /></button>
         <div v-if="menu" class="menu" @click="menu = false">
           <button @click="editSource">{{ t('workspace.open') }}</button>
           <button @click="emit('search')">{{ t('workspace.search') }}</button>
@@ -288,8 +289,8 @@ function highlight(text: string): { text: string; match: boolean }[] {
                 @keydown.enter.prevent="commitRename"
                 @keydown.esc.stop.prevent="cancelRename"
               />
-              <button class="combo__icon" :title="t('spec.saveName')" @click="commitRename">✓</button>
-              <button class="combo__icon" :title="t('spec.cancel')" @click="cancelRename">✕</button>
+              <button class="combo__icon" :title="t('spec.saveName')" @click="commitRename"><UiIcon name="check" /></button>
+              <button class="combo__icon" :title="t('spec.cancel')" @click="cancelRename"><UiIcon name="close" /></button>
             </template>
             <template v-else>
               <button class="combo__pick" :title="item.source" @click="pick(item.source)">
@@ -305,14 +306,14 @@ function highlight(text: string): { text: string; match: boolean }[] {
                 :title="item.name ? t('spec.rename') : t('spec.setName')"
                 @click="startRename(item)"
               >
-                ✎
+                <UiIcon name="edit" />
               </button>
               <button
                 class="combo__icon combo__icon--danger"
                 :title="t('spec.forget')"
                 @click="forget(item.source)"
               >
-                ✕
+                <UiIcon name="close" />
               </button>
             </template>
           </li>
@@ -356,9 +357,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
         </svg>
       </button>
       <button class="theme-btn quick" :title="t('workspace.search')" @click="emit('search')">
-        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-          <circle cx="8" cy="8" r="6" /><path d="m13 13 5 5" />
-        </svg>
+        <UiIcon name="search" />
         <span>{{ t('workspace.search') }}</span><kbd>Ctrl K</kbd>
       </button>
       <button class="theme-btn auth-btn" :title="t('authManager.title')" @click="emit('openAuth')">
@@ -375,7 +374,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
       <div class="preferences-inner">
         <div class="pref-row">
           <h2>{{ t('plugins.settings') }}</h2>
-          <button class="theme-btn" :aria-label="t('docs.closePanel')" @click="settings?.close()">×</button>
+          <button class="theme-btn" :aria-label="t('docs.closePanel')" @click="settings?.close()"><UiIcon name="close" /></button>
         </div>
         <div class="pref-row">
           <span>{{ t('workspace.language') }}</span>
@@ -535,7 +534,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
   border: none;
   border-radius: 6px;
   background: var(--accent);
-  color: #fff;
+  color: var(--bg);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -614,7 +613,9 @@ function highlight(text: string): { text: string; match: boolean }[] {
 .pref-row h2 { margin: 0; font-size: 18px; }
 .pref-row .theme-btn { font-size: 13px; }
 .pref-row .theme-btn[aria-pressed='true'] { background: var(--selected); border-color: var(--accent); }
-.brand { color: var(--accent); font-size: 17px; }
+.brand { color: var(--accent); font-size: 18px; white-space: nowrap; }
+.brand:hover, .preferences:hover, .auth-btn:hover, .project:hover { background: var(--hover); }
+.brand[aria-expanded='true'] { background: var(--selected); }
 .project, .quick { display: flex; align-items: center; gap: 8px; }
 .project { max-width: 100%; }
 .project span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

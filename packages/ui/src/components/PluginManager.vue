@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from './UiIcon.vue';
 import { computed, ref } from 'vue';
 import { PLUGIN_EXAMPLE, SDK_VERSION, parsePluginManifest, type PluginManifest, type SettingField, type SettingOption } from '@vladkutnyakov/qapi-plugin-sdk';
 import { t, type MessageKey } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
@@ -216,11 +217,11 @@ function onTab(event: KeyboardEvent): void {
       <header class="head">
         <span class="title">{{ t('plugins.title') }} <small class="version">SDK {{ SDK_VERSION }}</small></span>
         <div class="tools">
-          <button class="new-btn" type="button" @click="edit()">＋ {{ t('plugins.new') }}</button>
+          <button class="new-btn" type="button" @click="edit()"><UiIcon name="add" /> {{ t('plugins.new') }}</button>
           <button class="btn btn--primary" type="button" @click="importPlugin">{{ t('plugins.import') }}</button>
         </div>
         <button class="close-btn" :title="t('plugins.close')" :aria-label="t('plugins.close')" @click="emit('close')">
-          ✕
+          <UiIcon name="close" />
         </button>
       </header>
 
@@ -278,7 +279,7 @@ function onTab(event: KeyboardEvent): void {
                     :aria-label="t('plugins.themeOverrides.reset')"
                     @click="removePluginThemeOverride(entry.id)"
                   >
-                    ✕
+                    <UiIcon name="close" />
                   </button>
                 </div>
                 <div v-for="(value, token) in entry.tokens" :key="token" class="override-token">
@@ -472,11 +473,11 @@ function onTab(event: KeyboardEvent): void {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 14px;
+  padding: 14px 18px;
   border-bottom: 1px solid var(--border);
 }
 .title {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
 }
 .close-btn {

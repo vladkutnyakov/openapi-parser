@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from './UiIcon.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
   computeVirtualWindow, scrollTopForIndex,
@@ -303,7 +304,9 @@ watch(
                 :title="t(favorites.has(row.entry.id) ? 'endpoints.unstar' : 'endpoints.star')"
                 :aria-label="`${t('endpoints.favorites')}: ${row.entry.method} ${row.entry.path}`"
                 @click="emit('favorite', row.entry.id)"
-              >{{ favorites.has(row.entry.id) ? '★' : '☆' }}</button>
+              >
+                <UiIcon name="favorites" />
+              </button>
             </template>
           </li>
         </ul>
@@ -358,6 +361,7 @@ watch(
   width: 28px;
   font-size: 17px;
 }
+.favorite[aria-pressed='true'] svg { fill: currentColor; }
 .favorite[aria-pressed='true'], .favorite:hover {
   color: var(--warning);
 }
@@ -532,10 +536,8 @@ watch(
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .section-count {
   flex: none;
