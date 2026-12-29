@@ -216,9 +216,6 @@ watch(
         :placeholder="t('endpoints.search')"
         :aria-label="t('workspace.search')"
       />
-      <select v-model="methodFilter" class="method-filter" :aria-label="t('endpoints.methodFilter')">
-        <option v-for="m in methods" :key="m" :value="m">{{ m }}</option>
-      </select>
       <button
         class="collapse-btn"
         type="button"
@@ -229,6 +226,18 @@ watch(
         <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
           <path d="M8.5 4L4.5 8l4 4M12.5 4L8.5 8l4 4" />
         </svg>
+      </button>
+    </div>
+    <div class="method-chips" role="group" :aria-label="t('endpoints.methodFilter')">
+      <button
+        v-for="m in methods"
+        :key="m"
+        class="method-chip"
+        type="button"
+        :aria-pressed="methodFilter === m"
+        @click="methodFilter = m"
+      >
+        {{ m === 'ALL' ? t('endpoints.allMethods') : m }}
       </button>
     </div>
 
@@ -399,14 +408,28 @@ watch(
   outline: none;
   border-color: var(--accent);
 }
-.method-filter {
-  height: var(--control-height);
-  padding: 0 6px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
+.method-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 10px 8px;
+}
+.method-chip {
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font: 600 10.5px/1.5 var(--font-mono);
+  cursor: pointer;
+}
+.method-chip:hover {
+  background: var(--hover);
   color: var(--text);
-  font-size: 12px;
+}
+.method-chip[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--accent);
 }
 /*
  * Узкая и без рамки: это служебная кнопка, а не поле фильтра, и место в шапке нужнее
