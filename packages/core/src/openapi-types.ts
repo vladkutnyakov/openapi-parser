@@ -72,6 +72,20 @@ export interface ResponseObject {
   content?: Record<string, MediaTypeObject>;
 }
 
+export interface SecurityScheme {
+  $ref?: string;
+  type?: string;
+  description?: string;
+  name?: string;
+  in?: 'query' | 'header' | 'cookie' | string;
+  scheme?: string;
+  bearerFormat?: string;
+  flows?: Record<string, unknown>;
+  openIdConnectUrl?: string;
+}
+
+export type SecurityRequirement = Record<string, string[]>;
+
 export interface OperationObject {
   operationId?: string;
   summary?: string;
@@ -81,6 +95,7 @@ export interface OperationObject {
   parameters?: ParameterObject[];
   requestBody?: RequestBodyObject;
   responses?: Record<string, ResponseObject>;
+  security?: SecurityRequirement[];
 }
 
 export interface PathItem {
@@ -104,8 +119,10 @@ export interface OpenApiSpec {
   /** Корневые теги спеки: задают порядок секций в списке эндпоинтов. */
   tags?: Array<{ name?: string; description?: string }>;
   paths?: Record<string, PathItem>;
+  security?: SecurityRequirement[];
   components?: {
     schemas?: Record<string, SchemaObject>;
+    securitySchemes?: Record<string, SecurityScheme>;
     [key: string]: unknown;
   };
 }
