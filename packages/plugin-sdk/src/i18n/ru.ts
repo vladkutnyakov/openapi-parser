@@ -126,7 +126,6 @@ export const ru = {
   // ---------------------------------------------------------------- список эндпоинтов
   'endpoints.search': 'Поиск: /users/{id}, operationId…',
   'endpoints.methodFilter': 'Фильтр по HTTP-методу',
-  'endpoints.allMethods': 'Все методы',
   'workspace.endpoints': 'Эндпоинты',
   'endpoints.all': 'Все',
   'endpoints.favorites': 'Избранное',

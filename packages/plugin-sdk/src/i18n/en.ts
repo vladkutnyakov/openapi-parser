@@ -130,7 +130,6 @@ export const en: Messages = {
   'workspace.open': 'Open specification',
   'endpoints.search': 'Search: /users/{id}, operationId…',
   'endpoints.methodFilter': 'Filter by HTTP method',
-  'endpoints.allMethods': 'All methods',
   'endpoints.empty': 'Load a spec to see its endpoints',
   'endpoints.loading': 'Loading the spec…',
   'endpoints.notFound': 'Nothing found',

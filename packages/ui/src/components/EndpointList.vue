@@ -237,7 +237,7 @@ watch(
         :aria-pressed="methodFilter === m"
         @click="methodFilter = m"
       >
-        {{ m === 'ALL' ? t('endpoints.allMethods') : m }}
+        {{ m === 'ALL' ? t('endpoints.all') : m }}
       </button>
     </div>
 
