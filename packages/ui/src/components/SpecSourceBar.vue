@@ -649,6 +649,12 @@ function highlight(text: string): { text: string; match: boolean }[] {
 @media (max-width: 780px) {
   .quick { width: auto; }
   .quick span, .quick kbd, .auth-btn { display: none; }
+  .row .combo { flex: 1; }
+  .spec-bar { padding: 5px 6px; }
+  .row { gap: 4px; }
+  .theme-btn { padding-inline: 6px; }
+  .source-input { min-width: 0; }
+  .combo .combo__list { max-height: min(320px, 65vh); }
 }
 .combo {
   min-width: 0;

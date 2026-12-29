@@ -168,7 +168,7 @@ function onFilterEsc(event: KeyboardEvent) {
 </script>
 
 <template>
-  <aside class="schema-panel" :aria-label="t('docs.schemas')" :style="{ width: `${width}px` }">
+  <aside class="schema-panel" :aria-label="t('docs.schemas')" :style="{ '--schema-width': `${width}px` }">
     <div
       class="panel-resizer"
       :title="t('docs.resizePanel')"
@@ -251,10 +251,19 @@ function onFilterEsc(event: KeyboardEvent) {
   position: relative;
   display: flex;
   flex: 0 0 auto;
+  width: min(var(--schema-width), 48%);
   flex-direction: column;
   min-height: 0;
   border-left: 1px solid var(--border);
   background: var(--panel);
+}
+@media (max-width: 900px) {
+  .schema-panel {
+    flex: 1;
+    width: 100%;
+    border-left: 0;
+  }
+  .panel-resizer { display: none; }
 }
 /* Ручка на границе с обзором — как у сайдбара, только тянется влево */
 .panel-resizer {

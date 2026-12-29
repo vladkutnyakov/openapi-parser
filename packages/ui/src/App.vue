@@ -21,7 +21,7 @@ const {
   load, loadRecent, forgetRecent, renameRecent, saveCookieAndRetry,
   search, method, selectedId, selected, tagOrder, tabEntries, pinned,
   favorites, toggleFavorite, recentEndpoints,
-  selectEndpoint, closeTab, reorderTabs, onTabAction, managerOpen, setPanel, closePanel,
+  selectEndpoint, closeTab, reorderTabs, onTabAction, managerOpen, setPanel,
 } = useWorkspace(props.plugins);
 
 const { editor: authEditor, open: openAuth } = useAuth();
@@ -55,7 +55,41 @@ const COLLAPSE_AT = MIN_SIDEBAR / 2;
 const sidebarWidth = ref(readSidebarWidth());
 // Ширина при сворачивании не трогается — разворот возвращает список к прежней.
 const sidebarCollapsed = ref(hostStorage.get(SIDEBAR_COLLAPSED_KEY) === '1');
-const columnWidth = computed(() => (sidebarCollapsed.value ? 0 : sidebarWidth.value));
+// В узком окне панели открываются по одной, не меняя сохранённую раскладку.
+const media = window.matchMedia('(max-width: 900px)');
+const compact = ref(media.matches);
+const drawer = ref<'list' | 'panel' | null>(null);
+const drawerPanel = ref('');
+const listVisible = computed(() => compact.value ? drawer.value === 'list' : !sidebarCollapsed.value);
+const shownPanel = computed(() => compact.value
+  ? drawer.value === 'panel' && visiblePanels.value.find(panel => panel.id === drawerPanel.value)
+  : activePanel.value);
+const drawerOpen = computed(() => compact.value && !!(shownPanel.value || listVisible.value));
+const columnWidth = computed(() => sidebarCollapsed.value || compact.value ? '0px' : `min(${sidebarWidth.value}px, 100% - 480px)`);
+
+function updateLayout() {
+  compact.value = media.matches;
+  drawer.value = null;
+}
+
+function togglePanel(id: string) {
+  if (!compact.value) {
+    setPanel(activePanel.value?.id === id ? '' : id);
+    return;
+  }
+  drawer.value = shownPanel.value && shownPanel.value.id === id ? null : 'panel';
+  drawerPanel.value = id;
+}
+
+function closePanel() {
+  if (compact.value) drawer.value = null;
+  else setPanel('');
+}
+
+function navigate(id: string) {
+  selectEndpoint(id);
+  drawer.value = null;
+}
 
 function readSidebarWidth(): number {
   const saved = Number(hostStorage.get(SIDEBAR_KEY));
@@ -63,6 +97,10 @@ function readSidebarWidth(): number {
 }
 
 function setSidebarCollapsed(on: boolean) {
+  if (compact.value) {
+    drawer.value = on ? null : 'list';
+    return;
+  }
   sidebarCollapsed.value = on;
   hostStorage.set(SIDEBAR_COLLAPSED_KEY, on ? '1' : '0');
 }
@@ -76,7 +114,7 @@ type ListMode = typeof activities[number]['mode'];
 const listMode = ref<ListMode>('all');
 
 function toggleActivity(mode: ListMode) {
-  if (sidebarCollapsed.value || listMode.value === mode) setSidebarCollapsed(!sidebarCollapsed.value);
+  if (!listVisible.value || listMode.value === mode) setSidebarCollapsed(listVisible.value);
   listMode.value = mode;
 }
 const palette = ref<HTMLDialogElement>();
@@ -98,16 +136,27 @@ function openSearch() {
 }
 
 function onShortcut(event: KeyboardEvent) {
-  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.defaultPrevented) return;
+  if (event.defaultPrevented) return;
   if (managerOpen.value || authEditor.value || document.querySelector('dialog[open], [aria-modal="true"]')) return;
+  if (event.key === 'Escape' && drawer.value) {
+    drawer.value = null;
+    return;
+  }
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
   if (event.code === 'KeyK') openSearch();
-  else if (event.code === 'KeyB') setSidebarCollapsed(!sidebarCollapsed.value);
+  else if (event.code === 'KeyB') setSidebarCollapsed(listVisible.value);
   else return;
   event.preventDefault();
 }
 
-onMounted(() => document.addEventListener('keydown', onShortcut));
-onBeforeUnmount(() => document.removeEventListener('keydown', onShortcut));
+onMounted(() => {
+  media.addEventListener('change', updateLayout);
+  document.addEventListener('keydown', onShortcut);
+});
+onBeforeUnmount(() => {
+  media.removeEventListener('change', updateLayout);
+  document.removeEventListener('keydown', onShortcut);
+});
 
 function startResize(e: PointerEvent) {
   const handle = e.currentTarget as HTMLElement;
@@ -140,7 +189,7 @@ function startResize(e: PointerEvent) {
 
 // Экран операции живёт в правой колонке: max-content широкого кода иначе распирал бы
 // сетку, и прокручивался бы не он, а страница.
-const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
+const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
 </script>
 
 <template>
@@ -166,20 +215,20 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
     <dialog ref="palette" class="palette" :aria-label="t('workspace.search')" @click.self="palette?.close()">
       <form method="dialog">
         <input v-model="query" autofocus :placeholder="t('endpoints.search')" :aria-label="t('workspace.search')" />
-        <button v-for="item in matches" :key="item.id" @click="selectEndpoint(item.id)">
+        <button v-for="item in matches" :key="item.id" @click="navigate(item.id)">
           <span class="method-badge" :data-method="item.method">{{ item.method }}</span>
           {{ item.path }}
         </button>
         <p v-if="!matches.length">{{ t('endpoints.notFound') }}</p>
       </form>
     </dialog>
-    <div class="shell">
+    <div class="shell" :class="{ compact }">
       <nav class="rail">
         <button
           class="rail-btn"
           v-for="activity in activities"
           :key="activity.mode"
-          :aria-pressed="!sidebarCollapsed && listMode === activity.mode"
+          :aria-pressed="listVisible && listMode === activity.mode"
           :title="t(activity.title)"
           :aria-label="t(activity.title)"
           @click="toggleActivity(activity.mode)"
@@ -198,10 +247,10 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
           v-for="panel in visiblePanels"
           :key="panel.id"
           class="rail-btn"
-          :aria-pressed="activePanel === panel"
+          :aria-pressed="shownPanel === panel"
           :title="panel.title"
           :aria-label="panel.title"
-          @click="setPanel(activePanel === panel ? '' : panel.id)"
+          @click="togglePanel(panel.id)"
         >
           <UiIcon v-if="visiblePanels.length === 1" name="layers" class="rail-icon" />
           <template v-else>{{ panel.title.slice(0, 2) }}</template>
@@ -216,8 +265,9 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
         </button>
       </nav>
       <div class="content" :style="{ gridTemplateColumns: columns }">
+      <div v-if="drawerOpen" class="scrim" @click="drawer = null" />
       <EndpointList
-        v-if="!sidebarCollapsed"
+        v-if="listVisible"
         v-model:search="search"
         v-model:mode="listMode"
         :favorites="favorites"
@@ -228,17 +278,18 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
         :selected-id="selectedId"
         :loading="loading"
         :tag-order="tagOrder"
-        @select="(e) => selectEndpoint(e.id)"
+        @select="(e) => navigate(e.id)"
         @collapse="setSidebarCollapsed(true)"
       />
       <div
+        v-if="!compact"
         class="resizer"
-        :style="{ left: `${columnWidth}px` }"
+        :style="{ left: columnWidth }"
         :title="t('output.resize')"
         @pointerdown.prevent="startResize"
       />
       <div class="main">
-        <div class="main-head">
+        <div class="main-head" :inert="drawerOpen">
           <EndpointTabs
             :tabs="tabEntries"
             :active-id="selectedId"
@@ -253,18 +304,18 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
           </button>
         </div>
         <div class="workspace">
-          <OperationView :spec="spec" :entry="selected" :blocks="blocks" :session-source="sessionSource" />
+          <OperationView :inert="drawerOpen" :spec="spec" :entry="selected" :blocks="blocks" :session-source="sessionSource" />
           <div
-            v-if="activePanel"
-            :key="activePanel.key"
-            :class="activePanel.frameless ? 'panel-contents' : 'plugin-panel'"
+            v-if="shownPanel"
+            :key="shownPanel.key"
+            :class="shownPanel.frameless ? 'panel-contents' : 'plugin-panel'"
           >
-            <header v-if="!activePanel.frameless">
-              <strong>{{ activePanel.title }}</strong>
-              <button type="button" :aria-label="t('docs.closePanel')" @click="setPanel('')"><UiIcon name="close" /></button>
+            <header v-if="!shownPanel.frameless">
+              <strong>{{ shownPanel.title }}</strong>
+              <button type="button" :aria-label="t('docs.closePanel')" @click="closePanel"><UiIcon name="close" /></button>
             </header>
             <PluginSurfaces
-              :view="activePanel"
+              :view="shownPanel"
               :spec="spec"
               :endpoint="selected"
               :blocks="blocks"
@@ -526,6 +577,31 @@ body {
 }
 .new-tab { margin: 0 4px; }
 .panel-contents { display: contents; }
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+.compact .main { margin: 4px; }
+.compact .endpoint-list,
+.compact .workspace > .plugin-panel,
+.compact .panel-contents {
+  display: flex;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: min(340px, 100%);
+  z-index: 5;
+  background: var(--panel);
+}
+.compact .workspace > .plugin-panel,
+.compact .panel-contents {
+  inset: 0 0 0 auto;
+  width: min(420px, 100%);
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+}
+.compact .panel-contents { overflow: auto; }
 .plugin-panel {
   width: min(360px, 42%);
   overflow: auto;
