@@ -9,7 +9,7 @@ import {
   groupEndpointsBySection,
   type EndpointEntry,
 } from '@vladkutnyakov/qapi-core';
-import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
+import { t, type MessageKey } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 
 const props = defineProps<{
   endpoints: EndpointEntry[];
@@ -22,8 +22,10 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{ select: [entry: EndpointEntry]; collapse: []; favorite: [id: string] }>();
-const modes = ['all', 'favorites', 'recent'] as const;
-const mode = defineModel<typeof modes[number]>('mode', { required: true });
+const mode = defineModel<'all' | 'favorites' | 'recent'>('mode', { required: true });
+const headingKey = computed<MessageKey>(() =>
+  mode.value === 'all' ? 'workspace.endpoints' : mode.value === 'favorites' ? 'endpoints.favorites' : 'endpoints.recent',
+);
 
 // состояние фильтров живёт в URL (см. useUrlState), сюда приходит через v-model
 const search = defineModel<string>('search', { required: true });
@@ -206,7 +208,7 @@ watch(
 
 <template>
   <aside class="endpoint-list">
-    <strong class="heading">{{ t('workspace.endpoints') }}</strong>
+    <strong class="heading">{{ t(headingKey) }}</strong>
     <div class="filters">
       <input
         v-model="search"
@@ -241,11 +243,6 @@ watch(
       </button>
     </div>
 
-    <div class="list-modes" role="group" :aria-label="t('workspace.endpoints')">
-      <button v-for="key in modes" :key="key" :aria-pressed="mode === key" @click="mode = key">
-        {{ t(`endpoints.${key}`) }}
-      </button>
-    </div>
     <!--
       Первая загрузка: списка ещё нет, и «Загрузите спеку» в этот момент читалось бы
       как «ничего не происходит». Скелетон здесь был бы враньём о количестве строк —
@@ -350,28 +347,11 @@ watch(
   gap: 6px;
   padding: 10px 10px 4px;
 }
-.list-modes {
-  display: flex;
-  gap: 2px;
-  padding: 0 10px 8px;
-  border-bottom: 1px solid var(--border);
-}
-.list-modes button, .favorite {
+.favorite {
   background: transparent;
   border: none;
   color: var(--muted);
   cursor: pointer;
-}
-.list-modes button {
-  flex: 1;
-  padding: 6px 4px;
-  border-radius: 6px;
-  font: 12px var(--font-ui);
-}
-.list-modes button:hover { background: var(--hover); color: var(--text); }
-.list-modes button[aria-pressed='true'] {
-  background: var(--selected);
-  color: var(--accent);
 }
 .window li[data-row='item'] { position: relative; }
 .favorite {
