@@ -245,22 +245,24 @@ const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
     />
     <dialog ref="palette" class="palette" :aria-label="t('workspace.search')" @click.self="palette?.close()">
       <form method="dialog" @submit.prevent="chooseActive">
-        <input
-          ref="paletteInput"
-          v-model="query"
-          type="search"
-          role="combobox"
-          aria-autocomplete="list"
-          aria-controls="palette-results"
-          :aria-expanded="matches.length > 0"
-          :aria-activedescendant="activeId"
-          :placeholder="t('endpoints.search')"
-          :aria-label="t('workspace.search')"
-          @keydown.down.prevent="movePalette(1)"
-          @keydown.up.prevent="movePalette(-1)"
-          @keydown.enter.prevent="chooseActive"
-        />
-        <div id="palette-results" role="listbox" :aria-label="t('workspace.search')">
+        <div class="palette-head">
+          <input
+            ref="paletteInput"
+            v-model="query"
+            type="search"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls="palette-results"
+            :aria-expanded="matches.length > 0"
+            :aria-activedescendant="activeId"
+            :placeholder="t('endpoints.search')"
+            :aria-label="t('workspace.search')"
+            @keydown.down.prevent="movePalette(1)"
+            @keydown.up.prevent="movePalette(-1)"
+            @keydown.enter.prevent="chooseActive"
+          />
+        </div>
+        <div id="palette-results" class="palette-results" role="listbox" :aria-label="t('workspace.search')">
           <button
             v-for="(item, index) in matches"
             :id="`palette-option-${index}`"
@@ -275,7 +277,7 @@ const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
             {{ item.path }}
           </button>
         </div>
-        <p v-if="!matches.length" role="status">{{ t('endpoints.notFound') }}</p>
+        <p v-if="!matches.length" class="palette-empty" role="status">{{ t('endpoints.notFound') }}</p>
       </form>
     </dialog>
     <div class="shell" :class="{ compact }">
@@ -572,13 +574,34 @@ body {
   width: min(540px, 92vw);
   max-height: 65vh;
   padding: 0;
+  overflow: hidden;
   background: var(--panel);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 10px;
 }
-.palette form { padding: 10px; }
-#palette-results { display: grid; gap: 2px; }
+.palette form {
+  display: flex;
+  flex-direction: column;
+  max-height: 65vh;
+}
+.palette-head {
+  flex: none;
+  padding: 10px 10px 6px;
+  background: var(--panel);
+}
+.palette-results {
+  display: grid;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 10px 10px;
+}
+.palette-empty {
+  margin: 0;
+  padding: 4px 10px 12px;
+  color: var(--muted);
+}
 .palette input, .palette button {
   width: 100%;
   padding: 10px;
@@ -589,7 +612,7 @@ body {
   text-align: left;
   overflow-wrap: anywhere;
 }
-.palette input { position: sticky; top: 0; margin-bottom: 6px; }
+.palette input { width: 100%; }
 .palette button { cursor: pointer; background: transparent; }
 .palette button:hover,
 .palette button:focus-visible,
