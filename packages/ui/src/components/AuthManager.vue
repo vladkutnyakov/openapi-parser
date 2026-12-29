@@ -265,7 +265,7 @@ function choose(value: string) {
                 </button>
               </div>
               <div v-if="jwtByField[field.key]" class="jwt">
-                <strong>JWT</strong>
+                <strong>{{ t('authManager.jwtPreview') }}</strong>
                 <span v-if="jwtByField[field.key].subject">
                   {{ t('authManager.jwtSubject') }}: {{ jwtByField[field.key].subject }}
                 </span>
@@ -280,6 +280,10 @@ function choose(value: string) {
                   {{ new Date(jwtByField[field.key].expiresAt ?? 0).toLocaleString(locale) }}
                 </span>
                 <span v-else>{{ t('authManager.jwtNoExp') }}</span>
+                <details>
+                  <summary>{{ t('authManager.payload') }}</summary>
+                  <pre>{{ JSON.stringify(jwtByField[field.key].payload, null, 2) }}</pre>
+                </details>
               </div>
             </div>
 

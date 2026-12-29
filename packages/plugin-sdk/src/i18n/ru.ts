@@ -44,6 +44,8 @@ export const ru = {
   'authManager.remove': 'Убрать',
   'authManager.showSecret': 'Показать',
   'authManager.hideSecret': 'Скрыть',
+  'authManager.jwtPreview': 'JWT · подпись не проверена',
+  'authManager.payload': 'Содержимое токена',
   'authManager.jwtSubject': 'Субъект',
   'authManager.jwtIssuer': 'Издатель',
   'authManager.jwtExpires': 'Истекает',

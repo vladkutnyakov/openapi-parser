@@ -6,6 +6,7 @@ export interface AuthRule {
 }
 
 export interface AuthProvider {
+  tokenFlow?: 'pkce' | 'client_credentials' | 'login';
   id: string;
   name: string;
   fields: { key: string; label: string; secret?: boolean; options?: string[]; optional?: boolean; defaultValue?: string }[];

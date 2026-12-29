@@ -38,6 +38,8 @@ export const en: Messages = {
   'authManager.remove': 'Remove',
   'authManager.showSecret': 'Show',
   'authManager.hideSecret': 'Hide',
+  'authManager.jwtPreview': 'JWT · signature not verified',
+  'authManager.payload': 'Token payload',
   'authManager.jwtSubject': 'Subject',
   'authManager.jwtIssuer': 'Issuer',
   'authManager.jwtExpires': 'Expires',

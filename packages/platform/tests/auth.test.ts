@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { PluginRuntime } from '@qapi/plugin-runtime';
+import { compilePlugin, PluginRuntime, ScopedService } from '@qapi/plugin-runtime';
+import { readFileSync } from 'node:fs';
 import type { HostBridge, HostRequest } from '@qapi/plugin-sdk';
 import { authProviders } from '@qapi/auth-standard';
 import { authService, useAuth } from '../src/auth';
@@ -27,6 +28,25 @@ beforeEach(() => {
   useAuth().select(source, '', auth.endpoint);
 });
 afterEach(() => runtime.dispose());
+
+it('импортируемый OAuth-плагин получает токен вне перехватчиков запроса', async () => {
+  const script = readFileSync(new URL('../../../external/qapi-oauth-plugin.js', import.meta.url), 'utf8');
+  const compiled = compilePlugin(script);
+  expect(compiled.error).toBeNull();
+  runtime.provide('auth', new ScopedService(authService));
+  runtime.provide('app', { locale: 'ru' });
+  runtime.load('qapi.oauth', compiled.plugin!);
+  const transport = vi.fn(async (request: HostRequest) => ({
+    ok: true, status: 200, body: request.url === origin + '/' ? '{}' : '{"access_token":"issued"}',
+    headers: {}, statusText: 'OK', truncated: false, durationMs: 1,
+  }));
+  setHost({ sendRequest: transport } as unknown as HostBridge);
+  save('oauth.client_credentials', { clientId: 'client', clientSecret: 'private', tokenUrl: 'https://id.test/token' });
+  await sendRequest(req, source, auth);
+  expect(transport.mock.calls[0][0].omitCookies).toBe(true);
+  expect(transport.mock.calls[1][0].headers.Authorization).toBe('Bearer issued');
+  expect(seen).toEqual([req, req]);
+});
 
 function save(providerId: string, values: Record<string, string>) {
   useAuth().save(source, { id: 'one', name: 'Test', origin, providerId, values });

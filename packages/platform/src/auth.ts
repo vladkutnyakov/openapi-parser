@@ -2,6 +2,7 @@ import { computed, ref, shallowReactive, shallowRef } from 'vue';
 import type { AuthProfile, AuthProvider, AuthService, HostRequest, PluginContext, RequestAuth } from '@qapi/plugin-sdk';
 import { t } from '@qapi/plugin-sdk/i18n';
 import { getHost } from './host';
+import type * as TokenModule from './token';
 
 const registry = shallowReactive(new Map<string, AuthProvider>());
 const providers = computed(() => [...registry.values()]);
@@ -13,6 +14,7 @@ const vaultError = ref(false);
 const persistent = computed(() => !!getHost().authVault && !vaultError.value);
 let ready: Promise<void> | undefined;
 let writing = Promise.resolve();
+let tokens: Promise<typeof TokenModule> | undefined;
 
 function load() {
   return ready ??= (async () => {
@@ -63,6 +65,7 @@ function open(source: string, origin: string, providerId?: string, values?: Reco
 
 function save(source: string, profile: AuthProfile) {
   const id = profile.id || crypto.randomUUID();
+  void tokens?.then(module => module.clearTokenCache(id));
   const saved = JSON.parse(JSON.stringify({ ...profile, id })) as AuthProfile;
   accounts.set(source, [...(accounts.get(source) ?? []).filter(p => p.id !== id), saved]);
   select(source, id);
@@ -70,6 +73,7 @@ function save(source: string, profile: AuthProfile) {
 }
 
 function remove(source: string, id: string) {
+  void tokens?.then(module => module.clearTokenCache(id));
   accounts.set(source, accounts.get(source)?.filter(p => p.id !== id) ?? []);
   if (selection(source) === id) select(source, 'none');
   persist();
@@ -85,6 +89,11 @@ export function authService(ctx: PluginContext): AuthService {
     registerProvider(provider) {
       if (!provider.id || registry.has(provider.id) || !provider.rules.length) throw new Error('Invalid auth provider');
       return ctx.effect(() => {
+        if (provider.tokenFlow === 'pkce') {
+          const redirect = getHost().oauthRedirectUri ?? 'http://127.0.0.1:43821/callback';
+          provider = { ...provider, fields: provider.fields.map(field =>
+            field.key === 'redirectUri' ? { ...field, defaultValue: redirect } : field) };
+        }
         registry.set(provider.id, provider);
         return () => { registry.delete(provider.id); };
       });
@@ -118,7 +127,15 @@ export async function authorize(request: HostRequest, { source, endpoint, anonym
   const url = new URL(request.url, /^https?:\/\//i.test(source) ? source : undefined);
   if (!/^https?:$/.test(url.protocol) || url.origin !== profile.origin || url.username || url.password) blocked();
   request.url = url.href;
-  const values = profile.values;
+  let values = profile.values;
+  if (provider.tokenFlow) {
+    tokens ??= import('./token');
+    const { accessToken } = await tokens;
+    const token = await accessToken({ ...profile, values: { ...values, flow: provider.tokenFlow } }, getHost());
+    // Вход через браузер может закончиться уже после удаления профиля или плагина.
+    if (!accounts.get(source)?.includes(profile) || registry.get(profile.providerId) !== provider) blocked();
+    values = { ...values, token };
+  }
   const expand = (pattern: string) => pattern.replace(/\{\{(\w+)\}\}/g, (_, key) => {
     const value = values[key];
     if (!Object.prototype.hasOwnProperty.call(values, key) || typeof value !== 'string' || !value) blocked();
