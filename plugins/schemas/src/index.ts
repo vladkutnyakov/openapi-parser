@@ -17,7 +17,7 @@ export const schemasPlugin = definePlugin({
       get title() { return t('docs.schemas'); },
       visible: () => Object.keys(ctx.spec.schemas ?? {}).length > 0,
       frameless: true,
-      defaultOpen: true,
+      defaultOpen: false,
       render: ({ spec, close }) => h(SchemaPanel, {
         spec, storage: ctx.app.storage, onClose: close,
       }),

@@ -330,7 +330,7 @@ watch(
   flex-direction: column;
   min-height: 0;
   border-right: 1px solid var(--border);
-  background: var(--panel);
+  background: var(--bg);
 }
 .heading {
   padding: 15px 12px 0;
@@ -343,7 +343,8 @@ watch(
 }
 .list-modes {
   display: flex;
-  padding: 0 6px;
+  gap: 2px;
+  padding: 0 10px 8px;
   border-bottom: 1px solid var(--border);
 }
 .list-modes button, .favorite {
@@ -354,14 +355,14 @@ watch(
 }
 .list-modes button {
   flex: 1;
-  padding: 8px 2px;
+  padding: 6px 4px;
+  border-radius: 6px;
   font: 12px var(--font-ui);
-  border-bottom: 2px solid transparent;
 }
-.list-modes button:hover { color: var(--text); }
+.list-modes button:hover { background: var(--hover); color: var(--text); }
 .list-modes button[aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--text);
+  background: var(--selected);
+  color: var(--accent);
 }
 .window li[data-row='item'] { position: relative; }
 .favorite {
@@ -369,6 +370,15 @@ watch(
   inset: 0 3px 0 auto;
   width: 28px;
   font-size: 17px;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.item:hover + .favorite,
+.favorite:hover,
+.favorite:focus-visible,
+.favorite[aria-pressed='true'] { opacity: 1; }
+@media (hover: none) {
+  .favorite { opacity: 1; }
 }
 .favorite[aria-pressed='true'] svg { fill: currentColor; }
 .favorite[aria-pressed='true'], .favorite:hover {
@@ -557,6 +567,7 @@ watch(
   white-space: nowrap;
   font-size: 12px;
   font-weight: 600;
+  text-transform: capitalize;
 }
 .section-count {
   flex: none;

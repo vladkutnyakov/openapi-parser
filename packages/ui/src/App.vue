@@ -99,7 +99,7 @@ function navigate(id: string) {
 
 function readSidebarWidth(): number {
   const saved = Number(hostStorage.get(SIDEBAR_KEY));
-  return saved >= MIN_SIDEBAR && saved <= MAX_SIDEBAR ? saved : 340;
+  return saved >= MIN_SIDEBAR && saved <= MAX_SIDEBAR ? saved : 280;
 }
 
 function setSidebarCollapsed(on: boolean) {
@@ -421,13 +421,13 @@ const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --bg: #181b22;
   --panel: #20242d;
-  --border: #383f4c;
+  --border: #343944;
   --text: #e4e9f2;
-  --muted: #a3aec1;
-  --accent: #86b5ff;
-  --danger: #f85149;
-  --success: #3fb950;
-  --warning: #d29922;
+  --muted: #9ba6b9;
+  --accent: #91bbff;
+  --danger: #ff8c95;
+  --success: #73d5ad;
+  --warning: #edbc75;
   --diff-add-bg: rgba(63, 185, 80, 0.17);
   --diff-del-bg: rgba(248, 81, 73, 0.17);
   --hover: #2b3140;
@@ -452,15 +452,15 @@ const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
   --hl-builtin: #ffa657;
 }
 :root[data-theme='light'] {
-  --bg: #ffffff;
-  --panel: #f3f5f9;
-  --border: #d7dfea;
+  --bg: #edf0f5;
+  --panel: #ffffff;
+  --border: #dce1ea;
   --text: #202938;
   --muted: #59677c;
   --accent: #245ec0;
-  --danger: #cf222e;
-  --success: #1a7f37;
-  --warning: #9a6700;
+  --danger: #be3145;
+  --success: #087856;
+  --warning: #975400;
   --diff-add-bg: #e6ffec;
   --diff-del-bg: #ffebe9;
   --hover: #e9edf5;
@@ -532,41 +532,31 @@ body {
 }
 
 /*
- * Бейдж HTTP-метода — общий для сайдбара, вкладок и шапок вывода, поэтому глобальный:
- * геометрия и цвет обязаны совпадать везде. Ширина фиксированная, чтобы GET и DELETE
- * занимали одинаковое место и столбцы методов выравнивались. От темы цвет намеренно
- * не зависит — он несёт смысл метода, и белый текст читается на любом фоне.
+ * HTTP-метод — общий для сайдбара, вкладок и шапок вывода, поэтому глобальный.
+ * Цвет несёт смысл метода и берётся из переменных темы; ширина фиксированная,
+ * чтобы строки списков выравнивались. В плашках URL и запроса вокруг метода
+ * добавляется лёгкая подложка.
  */
 .method-badge {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 46px;
+  width: 44px;
   height: 17px;
   border-radius: 3px;
-  color: #fff;
-  font: 700 9.5px/1 var(--font-mono);
+  color: var(--muted);
+  font: 700 10px/1 var(--font-ui);
   letter-spacing: 0.02em;
   text-transform: uppercase;
   white-space: nowrap;
-  background: #6b7280;
+  background: transparent;
 }
-.method-badge[data-method='GET'] {
-  background: #2563eb;
-}
-.method-badge[data-method='POST'] {
-  background: #16a34a;
-}
-.method-badge[data-method='PUT'] {
-  background: #d97706;
-}
-.method-badge[data-method='PATCH'] {
-  background: #9333ea;
-}
-.method-badge[data-method='DELETE'] {
-  background: #dc2626;
-}
+.method-badge[data-method='GET'] { color: var(--success); }
+.method-badge[data-method='POST'] { color: var(--accent); }
+.method-badge[data-method='PUT'] { color: var(--warning); }
+.method-badge[data-method='PATCH'] { color: var(--hl-title); }
+.method-badge[data-method='DELETE'] { color: var(--danger); }
 </style>
 
 <style scoped>
@@ -608,13 +598,13 @@ body {
   display: flex;
   flex: 1;
   min-height: 0;
-  background: var(--panel);
+  background: var(--bg);
 }
 .status {
-  padding: 4px 12px;
+  padding: 5px 14px;
   font-size: 11px;
   color: var(--muted);
-  background: var(--panel);
+  background: var(--bg);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -629,10 +619,10 @@ body {
 /* правая колонка: полоса вкладок сверху, экран под ней забирает остаток высоты */
 .main {
   grid-column: 2;
-  margin: 8px 8px 4px;
+  margin: 9px 10px 4px 0;
   border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--bg);
+  border-radius: 10px;
+  background: var(--panel);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -678,7 +668,7 @@ body {
   width: min(360px, 42%);
   overflow: auto;
   padding: 12px;
-  background: var(--panel);
+  background: var(--bg);
   border-left: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
@@ -731,7 +721,7 @@ body {
   padding: 10px 6px;
   overflow-y: auto;
   border-right: 1px solid var(--border);
-  background: var(--panel);
+  background: var(--bg);
 }
 /* иконка рисуется currentColor, поэтому color обязателен — иначе чёрная в тёмной теме */
 .rail-btn {

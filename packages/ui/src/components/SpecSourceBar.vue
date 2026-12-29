@@ -251,7 +251,8 @@ function highlight(text: string): { text: string; match: boolean }[] {
       </div>
       <div ref="comboRoot" class="combo">
         <button v-if="spec && !editing && !error && !authPrompt" class="theme-btn project" :title="model" @click="editSource">
-          <span>{{ spec.info?.title || t('spec.untitled') }}</span> ⌄
+          <span>{{ spec.info?.title || t('spec.untitled') }}</span>
+          <UiIcon name="chevron" class="project-chevron" />
         </button>
         <input
           v-else
@@ -454,9 +455,9 @@ function highlight(text: string): { text: string; match: boolean }[] {
 .spec-bar {
   /* контекст позиционирования для полосы прогресса на нижней границе */
   position: relative;
-  padding: 7px 10px;
+  padding: 7px 12px;
   border-bottom: 1px solid var(--border);
-  background: var(--panel);
+  background: var(--bg);
 }
 /*
  * Дорожка полосы прогресса. Лежит поверх нижнего бордера панели (bottom: -1px),
@@ -536,14 +537,15 @@ function highlight(text: string): { text: string; match: boolean }[] {
 }
 .load-btn {
   padding: 8px 20px;
-  border: none;
+  border: 1px solid transparent;
   border-radius: 6px;
-  background: var(--accent);
-  color: var(--bg);
+  background: var(--selected);
+  color: var(--accent);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
+.load-btn:hover:not(:disabled) { border-color: var(--accent); }
 .load-btn:disabled {
   opacity: 0.6;
   cursor: default;
@@ -618,12 +620,23 @@ function highlight(text: string): { text: string; match: boolean }[] {
 .pref-row h2 { margin: 0; font-size: 18px; }
 .pref-row .theme-btn { font-size: 13px; }
 .pref-row .theme-btn[aria-pressed='true'] { background: var(--selected); border-color: var(--accent); }
-.brand { color: var(--accent); font-size: 18px; white-space: nowrap; }
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-size: 22px;
+  white-space: nowrap;
+}
+.brand .ui-icon { width: 18px; height: 18px; }
 .brand:hover, .preferences:hover, .auth-btn:hover, .project:hover { background: var(--hover); }
 .brand[aria-expanded='true'] { background: var(--selected); }
 .project, .quick { display: flex; align-items: center; gap: 8px; }
+.project-chevron { width: 14px; height: 14px; }
+.quick { background: var(--panel); }
 .project { max-width: 100%; }
 .project span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.project-chevron { flex: none; }
 .quick { width: min(32vw, 380px); margin-right: auto; font-size: 13px; color: var(--muted); }
 .quick kbd { margin-left: auto; font: inherit; }
 .menu {

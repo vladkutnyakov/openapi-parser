@@ -196,7 +196,7 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   padding: 28px;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: var(--panel);
+  background: var(--bg);
   text-align: left;
 }
 .empty-card {
@@ -299,7 +299,7 @@ watch([visibleTabs, activeTab], ([list, active]) => {
 }
 .head {
   flex: none;
-  padding: 14px 16px 8px;
+  padding: 18px 20px 8px;
   max-height: 45%;
   overflow: auto;
 }
@@ -315,7 +315,7 @@ watch([visibleTabs, activeTab], ([list, active]) => {
 }
 .op-title {
   margin: 0 0 12px;
-  font-size: 21px;
+  font-size: 25px;
   font-weight: 600;
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -330,7 +330,14 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   padding: 7px 8px 7px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--bg);
+}
+.endpoint-bar .method-badge {
+  width: auto;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 5px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 .endpoint-url {
   display: flex;
@@ -433,10 +440,10 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   flex: none;
   margin-left: auto;
   padding: 7px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: 6px;
   background: var(--selected);
-  color: var(--text);
+  color: var(--accent);
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -457,14 +464,14 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   display: flex;
   flex: none;
   align-self: flex-start;
-  max-width: calc(100% - 32px);
-  margin: 12px 16px 0;
+  max-width: calc(100% - 40px);
+  margin: 12px 20px 0;
   overflow-x: auto;
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--bg);
 }
 .mode {
   padding: 6px 13px;
@@ -484,7 +491,7 @@ watch([visibleTabs, activeTab], ([list, active]) => {
 .mode--active {
   background: var(--selected);
   font-weight: 600;
-  color: var(--text);
+  color: var(--accent);
 }
 .pane {
   display: flex;

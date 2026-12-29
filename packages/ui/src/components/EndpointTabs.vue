@@ -348,7 +348,7 @@ watch(
 }
 .tab--active {
   border-top-color: var(--accent);
-  background: var(--bg);
+  background: var(--panel);
   color: var(--text);
 }
 .tab-main {

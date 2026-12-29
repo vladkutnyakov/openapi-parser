@@ -11,6 +11,7 @@ const paths = {
   recent: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M10 5v5l4 2',
   layers: 'm2 6 8-4 8 4-8 4Z M2 10l8 4 8-4 M2 14l8 4 8-4',
   plugins: 'M2 3h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM11 12h6v6h-6z',
+  chevron: 'm5 8 5 5 5-5',
 };
 </script>
 

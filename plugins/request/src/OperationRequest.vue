@@ -434,27 +434,28 @@ async function sendRequest() {
   font-size: 12px;
 }
 .field {
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 .field span {
   display: block;
-  margin-bottom: 3px;
+  margin-bottom: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .field input,
 .field select,
 .field textarea {
   width: 100%;
-  padding: 5px 7px;
+  min-height: var(--control-height, 30px);
+  padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--bg);
   color: var(--text);
-  font-size: 12px;
-  font-family: var(--font-mono);
+  font: 12px var(--font-mono);
 }
 .field textarea {
+  padding: 8px 10px;
   resize: vertical;
 }
 .request-line {
@@ -463,9 +464,16 @@ async function sendRequest() {
   align-items: center;
   gap: 10px;
   padding: 5px 5px 5px 10px;
-  background: var(--panel);
+  background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 8px;
+}
+.request-line .method-badge {
+  width: auto;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 5px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 .request-line code {
   flex: 1 1 130px;
@@ -493,7 +501,7 @@ async function sendRequest() {
 .switches button:hover { background: var(--hover); }
 .switches button[aria-pressed='true'] {
   border-color: var(--accent);
-  color: var(--text);
+  color: var(--accent);
 }
 .param label {
   display: grid;
@@ -506,14 +514,15 @@ async function sendRequest() {
 .send {
   align-self: flex-start;
   padding: 8px 20px;
-  border: none;
+  border: 1px solid transparent;
   border-radius: 6px;
-  background: var(--accent);
-  color: var(--bg);
+  background: var(--selected);
+  color: var(--accent);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
+.send:hover:not(:disabled) { border-color: var(--accent); }
 .send:disabled {
   opacity: 0.6;
   cursor: default;
@@ -568,7 +577,7 @@ async function sendRequest() {
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--panel);
+  background: var(--bg);
   font-size: 12px;
   line-height: 1.5;
   white-space: pre-wrap;
