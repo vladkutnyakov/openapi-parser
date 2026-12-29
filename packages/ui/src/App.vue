@@ -19,6 +19,7 @@ const {
   source, spec, sessionSource, endpoints, loading, error, authPrompt, recent,
   load, loadRecent, forgetRecent, renameRecent, saveCookieAndRetry,
   search, method, selectedId, selected, tagOrder, tabEntries, pinned,
+  favorites, toggleFavorite, recentEndpoints,
   selectEndpoint, closeTab, reorderTabs, onTabAction, managerOpen, setPanel, closePanel,
 } = useWorkspace(props.plugins);
 
@@ -65,6 +66,7 @@ function setSidebarCollapsed(on: boolean) {
   hostStorage.set(SIDEBAR_COLLAPSED_KEY, on ? '1' : '0');
 }
 
+const listMode = ref<'all' | 'favorites' | 'recent'>('all');
 const palette = ref<HTMLDialogElement>();
 const query = ref('');
 const matches = computed(() => {
@@ -189,6 +191,10 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
       <EndpointList
         v-if="!sidebarCollapsed"
         v-model:search="search"
+        v-model:mode="listMode"
+        :favorites="favorites"
+        :recent="recentEndpoints"
+        @favorite="toggleFavorite"
         v-model:method="method"
         :endpoints="endpoints"
         :selected-id="selectedId"

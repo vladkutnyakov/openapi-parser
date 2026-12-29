@@ -115,6 +115,13 @@ export const en: Messages = {
 
   // ---------------------------------------------------------------- список эндпоинтов
   'workspace.endpoints': 'Endpoints',
+  'endpoints.all': 'All',
+  'endpoints.favorites': 'Favorites',
+  'endpoints.recent': 'Recent',
+  'endpoints.star': 'Add to favorites',
+  'endpoints.unstar': 'Remove from favorites',
+  'endpoints.noFavorites': 'Select the star next to an endpoint to add it to favorites.',
+  'endpoints.noRecent': 'Endpoints you open will appear here.',
   'workspace.search': 'Find endpoint',
   'workspace.menu': 'Main menu',
   'workspace.open': 'Open specification',

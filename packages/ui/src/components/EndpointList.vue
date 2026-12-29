@@ -12,13 +12,17 @@ import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 
 const props = defineProps<{
   endpoints: EndpointEntry[];
+  favorites: ReadonlySet<string>;
+  recent: EndpointEntry[];
   selectedId: string;
   loading: boolean;
   /** Теги из корня спеки: задают порядок секций */
   tagOrder?: string[];
 }>();
 
-const emit = defineEmits<{ select: [entry: EndpointEntry]; collapse: [] }>();
+const emit = defineEmits<{ select: [entry: EndpointEntry]; collapse: []; favorite: [id: string] }>();
+const modes = ['all', 'favorites', 'recent'] as const;
+const mode = defineModel<typeof modes[number]>('mode', { required: true });
 
 // состояние фильтров живёт в URL (см. useUrlState), сюда приходит через v-model
 const search = defineModel<string>('search', { required: true });
@@ -28,7 +32,9 @@ const methods = computed(() => ['ALL', ...new Set(props.endpoints.map((e) => e.m
 
 const filtered = computed(() => {
   const needle = search.value.trim().toLowerCase();
-  return props.endpoints.filter((e) => {
+  const entries = mode.value === 'recent' ? props.recent : props.endpoints;
+  return entries.filter((e) => {
+    if (mode.value === 'favorites' && !props.favorites.has(e.id)) return false;
     if (methodFilter.value !== 'ALL' && e.method !== methodFilter.value) return false;
     if (!needle) return true;
     return (
@@ -53,6 +59,9 @@ type ListRow =
   | { type: 'item'; key: string; entry: EndpointEntry };
 
 const rows = computed<ListRow[]>(() => {
+  if (mode.value === 'recent') {
+    return filtered.value.map(entry => ({ type: 'item', key: entry.id, entry }));
+  }
   const sections = groupEndpointsBySection(filtered.value, props.tagOrder);
   const out: ListRow[] = [];
   for (const section of sections) {
@@ -135,14 +144,15 @@ function measure() {
 // двигает соседнюю панель или в расширении меняется размер вебвью.
 let observer: ResizeObserver | null = null;
 
-onMounted(() => {
-  measure();
-  if (typeof ResizeObserver !== 'undefined' && listRef.value) {
-    observer = new ResizeObserver(() => measure());
-    observer.observe(listRef.value);
+onMounted(measure);
+
+watch(listRef, el => {
+  observer?.disconnect();
+  if (el && typeof ResizeObserver !== 'undefined') {
+    observer ??= new ResizeObserver(measure);
+    observer.observe(el);
   }
 });
-
 onBeforeUnmount(() => observer?.disconnect());
 
 // Список появляется не сразу (сначала «Загружаем спеку…»), поэтому меряем ещё и в
@@ -160,7 +170,7 @@ watch(
 // Новый фильтр — новый список, и прежняя прокрутка к нему отношения не имеет: без
 // сброса поиск, набранный в прокрученном списке, открывался бы где-то посередине,
 // а при коротком результате — на пустом месте.
-watch([search, methodFilter], () => {
+watch([search, methodFilter, mode], () => {
   if (listRef.value) listRef.value.scrollTop = 0;
   scrollTop.value = 0;
 });
@@ -220,6 +230,11 @@ watch(
       </button>
     </div>
 
+    <div class="list-modes" role="group" :aria-label="t('workspace.endpoints')">
+      <button v-for="key in modes" :key="key" :aria-pressed="mode === key" @click="mode = key">
+        {{ t(`endpoints.${key}`) }}
+      </button>
+    </div>
     <!--
       Первая загрузка: списка ещё нет, и «Загрузите спеку» в этот момент читалось бы
       как «ничего не происходит». Скелетон здесь был бы враньём о количестве строк —
@@ -227,6 +242,8 @@ watch(
     -->
     <p v-if="loading && !endpoints.length" class="empty empty--loading">{{ t('endpoints.loading') }}</p>
     <p v-else-if="!endpoints.length" class="empty">{{ t('endpoints.empty') }}</p>
+    <p v-else-if="mode === 'recent' && !recent.length" class="empty">{{ t('endpoints.noRecent') }}</p>
+    <p v-else-if="mode === 'favorites' && !favorites.size" class="empty">{{ t('endpoints.noFavorites') }}</p>
     <p v-else-if="!filtered.length" class="empty">{{ t('endpoints.notFound') }}</p>
 
     <!--
@@ -269,17 +286,25 @@ watch(
               <span class="section-title">{{ row.title }}</span>
               <span class="section-count">{{ row.count }}</span>
             </button>
-            <button
-              v-else
-              class="item"
-              :class="{ 'item--selected': row.entry.id === selectedId }"
-              :data-selected="row.entry.id === selectedId"
-              :title="row.entry.summary"
-              @click="emit('select', row.entry)"
-            >
-              <span class="method-badge" :data-method="row.entry.method">{{ row.entry.method }}</span>
-              <span class="path">{{ row.entry.path }}</span>
-            </button>
+            <template v-else>
+              <button
+                class="item"
+                :class="{ 'item--selected': row.entry.id === selectedId }"
+                :data-selected="row.entry.id === selectedId"
+                :title="row.entry.summary"
+                @click="emit('select', row.entry)"
+              >
+                <span class="method-badge" :data-method="row.entry.method">{{ row.entry.method }}</span>
+                <span class="path">{{ row.entry.path }}</span>
+              </button>
+              <button
+                class="favorite"
+                :aria-pressed="favorites.has(row.entry.id)"
+                :title="t(favorites.has(row.entry.id) ? 'endpoints.unstar' : 'endpoints.star')"
+                :aria-label="`${t('endpoints.favorites')}: ${row.entry.method} ${row.entry.path}`"
+                @click="emit('favorite', row.entry.id)"
+              >{{ favorites.has(row.entry.id) ? '★' : '☆' }}</button>
+            </template>
           </li>
         </ul>
       </div>
@@ -302,8 +327,39 @@ watch(
 .filters {
   display: flex;
   gap: 6px;
-  padding: 10px;
+  padding: 10px 10px 4px;
+}
+.list-modes {
+  display: flex;
+  padding: 0 6px;
   border-bottom: 1px solid var(--border);
+}
+.list-modes button, .favorite {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.list-modes button {
+  flex: 1;
+  padding: 8px 2px;
+  font: 12px var(--font-ui);
+  border-bottom: 2px solid transparent;
+}
+.list-modes button:hover { color: var(--text); }
+.list-modes button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.window li[data-row='item'] { position: relative; }
+.favorite {
+  position: absolute;
+  inset: 0 3px 0 auto;
+  width: 28px;
+  font-size: 17px;
+}
+.favorite[aria-pressed='true'], .favorite:hover {
+  color: var(--warning);
 }
 .search {
   flex: 1;
@@ -491,7 +547,7 @@ watch(
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 7px 8px;
+  padding: 7px 33px 7px 8px;
   border: none;
   border-radius: 6px;
   background: transparent;

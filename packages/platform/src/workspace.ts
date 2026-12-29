@@ -132,6 +132,28 @@ export function useWorkspace(extraPlugins: readonly QapiPlugin[] = []) {
 
   const selected = computed<EndpointEntry | null>(() => endpointsById.value.get(selectedId.value) ?? null);
 
+  const favorites = ref(new Set<string>());
+  let favoritesKey = '';
+  const visits = ref<string[]>([]);
+  const recentEndpoints = computed(() => visits.value.flatMap(id => endpointsById.value.get(id) ?? []));
+
+  watch([spec, selected], ([current, entry], [previous]) => {
+    if (current !== previous) {
+      // Берём источник успешной загрузки, а не редактируемое поле source.
+      const key = current ? `qapi:endpoint-favorites:${recent.value[0].source}` : '';
+      if (key !== favoritesKey) visits.value = [];
+      favoritesKey = key;
+      favorites.value = new Set(key ? parseOpenTabs(hostStorage.get(key)) : []);
+    }
+    if (!entry || visits.value[0] === entry.id) return;
+    visits.value = [entry.id, ...visits.value.filter(id => id !== entry.id)].slice(0, 30);
+  });
+
+  function toggleFavorite(id: string) {
+    if (!favorites.value.delete(id)) favorites.value.add(id);
+    hostStorage.set(favoritesKey, serializeOpenTabs([...favorites.value]));
+  }
+
   const tagOrder = computed(() =>
     (spec.value?.tags ?? []).map((tag) => tag.name).filter((name): name is string => Boolean(name)),
   );
@@ -256,6 +278,7 @@ export function useWorkspace(extraPlugins: readonly QapiPlugin[] = []) {
     source, spec, sessionSource, endpoints, loading, error, authPrompt, recent,
     load, loadRecent, forgetRecent, renameRecent, saveCookieAndRetry,
     search, method, selectedId, selected, tagOrder, tabEntries, pinned,
+    favorites, toggleFavorite, recentEndpoints,
     selectEndpoint, closeTab, reorderTabs, onTabAction, managerOpen, setPanel, closePanel,
   };
 }

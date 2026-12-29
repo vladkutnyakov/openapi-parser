@@ -125,6 +125,13 @@ export const ru = {
   // ---------------------------------------------------------------- список эндпоинтов
   'endpoints.search': 'Поиск: /users/{id}, operationId…',
   'workspace.endpoints': 'Эндпоинты',
+  'endpoints.all': 'Все',
+  'endpoints.favorites': 'Избранное',
+  'endpoints.recent': 'Недавние',
+  'endpoints.star': 'Добавить в избранное',
+  'endpoints.unstar': 'Убрать из избранного',
+  'endpoints.noFavorites': 'Нажмите звезду рядом с эндпоинтом, чтобы добавить его в избранное.',
+  'endpoints.noRecent': 'Здесь появятся открытые эндпоинты.',
   'workspace.search': 'Найти эндпоинт',
   'workspace.menu': 'Главное меню',
   'workspace.open': 'Открыть спецификацию',
