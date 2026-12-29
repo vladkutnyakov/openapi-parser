@@ -27,6 +27,7 @@ const emit = defineEmits<{
   load: [];
   run: [action: () => unknown];
   openPlugins: [];
+  search: [];
   openAuth: [];
   submitCookie: [cookie: string];
   pickRecent: [source: string];
@@ -44,6 +45,38 @@ function submitCookie() {
 }
 
 // ------------------------------------------------------------ автокомплит по истории
+
+const menu = ref(false);
+const menuRoot = ref<HTMLElement | null>(null);
+const editing = ref(false);
+let originalSource = '';
+
+function cancelEdit() {
+  if (editing.value) model.value = originalSource;
+  dismiss();
+}
+
+function toggleMenu() {
+  const opening = !menu.value;
+  cancelEdit();
+  menu.value = opening;
+}
+
+function editSource() {
+  menu.value = false;
+  originalSource = model.value;
+  editing.value = true;
+  nextTick(() => {
+    sourceInput.value?.focus();
+    sourceInput.value?.select();
+  });
+}
+
+function dismiss() {
+  menu.value = false;
+  editing.value = false;
+  closeList();
+}
 
 const open = ref(false);
 const activeIndex = ref(-1);
@@ -79,7 +112,7 @@ function closeList() {
 }
 
 function pick(source: string) {
-  closeList();
+  dismiss();
   emit('pickRecent', source);
 }
 
@@ -96,7 +129,7 @@ function submit() {
     pick(active.source);
     return;
   }
-  closeList();
+  dismiss();
   emit('load');
 }
 
@@ -148,11 +181,14 @@ function cancelRename() {
 // ------------------------------------------------------------ закрытие по клику вне
 
 function onDocPointerDown(e: PointerEvent) {
-  if (!comboRoot.value?.contains(e.target as Node)) closeList();
+  const target = e.target as Element;
+  if (menuRoot.value?.contains(target)) return;
+  menu.value = false;
+  if (!comboRoot.value?.contains(target) && !target.closest('.load-btn--icon')) cancelEdit();
 }
 
-watch(open, (isOpen) => {
-  if (isOpen) document.addEventListener('pointerdown', onDocPointerDown);
+watch([open, menu, editing], () => {
+  if (open.value || menu.value || editing.value) document.addEventListener('pointerdown', onDocPointerDown);
   else document.removeEventListener('pointerdown', onDocPointerDown);
 });
 
@@ -187,10 +223,32 @@ function highlight(text: string): { text: string; match: boolean }[] {
 </script>
 
 <template>
-  <header class="spec-bar">
+  <header class="spec-bar" @keydown.esc="cancelEdit">
     <div class="row">
+      <div ref="menuRoot">
+        <button
+          class="theme-btn brand"
+          :aria-expanded="menu"
+          :aria-label="t('workspace.menu')"
+          :title="t('workspace.menu')"
+          @click="toggleMenu"
+        >Q ☰</button>
+        <div v-if="menu" class="menu" @click="menu = false">
+          <button @click="editSource">{{ t('workspace.open') }}</button>
+          <button @click="emit('search')">{{ t('workspace.search') }}</button>
+          <button @click="emit('openPlugins')">{{ t('plugins.open') }}</button>
+          <button @click="emit('openAuth')">{{ t('authManager.title') }}</button>
+          <button @click="toggleLocale">{{ t('locale.switch') }} · {{ locale.toUpperCase() }}</button>
+          <button v-if="host.kind === 'web'" @click="toggle">{{ theme === 'dark' ? t('theme.light') : t('theme.dark') }}</button>
+          <button v-for="action in actions" :key="action.id" @click="emit('run', action.run)">{{ action.title }}</button>
+        </div>
+      </div>
       <div ref="comboRoot" class="combo">
+        <button v-if="spec && !editing && !error && !authPrompt" class="theme-btn project" :title="model" @click="editSource">
+          <span>{{ spec.info?.title || t('spec.untitled') }}</span> ⌄
+        </button>
         <input
+          v-else
           ref="sourceInput"
           v-model="model"
           class="source-input"
@@ -228,7 +286,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
                 spellcheck="false"
                 :placeholder="t('spec.namePlaceholder')"
                 @keydown.enter.prevent="commitRename"
-                @keydown.esc.prevent="cancelRename"
+                @keydown.esc.stop.prevent="cancelRename"
               />
               <button class="combo__icon" :title="t('spec.saveName')" @click="commitRename">✓</button>
               <button class="combo__icon" :title="t('spec.cancel')" @click="cancelRename">✕</button>
@@ -272,7 +330,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
         :disabled="loading"
         :title="loading ? t('load.loading') : spec ? t('load.refresh') : t('load.load')"
         :aria-label="loading ? t('load.loading') : spec ? t('load.refresh') : t('load.load')"
-        @click="emit('load')"
+        @click="dismiss(); emit('load')"
       >
         <!--
           Форма взята дословно из Lucide rotate-cw (ISC), включая viewBox 24: свои
@@ -297,37 +355,14 @@ function highlight(text: string): { text: string; match: boolean }[] {
           <path d="M21 3v5h-5" />
         </svg>
       </button>
-      <button
-        v-for="action in actions"
-        :key="action.id"
-        class="theme-btn"
-        :title="action.title"
-        :aria-label="action.title"
-        @click="emit('run', action.run)"
-      >
-        {{ action.icon }}
-      </button>
-      <button class="theme-btn plugins-btn" :title="t('plugins.open')" @click="emit('openPlugins')">
-        {{ t('plugins.open') }}
+      <button class="theme-btn quick" :title="t('workspace.search')" @click="emit('search')">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <circle cx="8" cy="8" r="6" /><path d="m13 13 5 5" />
+        </svg>
+        <span>{{ t('workspace.search') }}</span><kbd>Ctrl K</kbd>
       </button>
       <button class="theme-btn auth-btn" :title="t('authManager.title')" @click="emit('openAuth')">
         {{ t('authManager.open') }}
-      </button>
-      <!--
-        Язык переключается в обеих оболочках, в отличие от темы: язык интерфейса
-        VSCode может не совпадать с тем, на котором человек хочет читать типы.
-      -->
-      <button class="theme-btn lang-btn" :title="t('locale.switch')" @click="toggleLocale">
-        {{ locale === 'ru' ? 'RU' : 'EN' }}
-      </button>
-      <!-- в расширении тему задаёт сам VSCode — свой тоггл рядом с ней выглядел бы рассинхроном -->
-      <button
-        v-if="host.kind === 'web'"
-        class="theme-btn"
-        :title="theme === 'dark' ? t('theme.light') : t('theme.dark')"
-        @click="toggle"
-      >
-        {{ theme === 'dark' ? '☀️' : '🌙' }}
       </button>
     </div>
     <!--
@@ -382,7 +417,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
 .spec-bar {
   /* контекст позиционирования для полосы прогресса на нижней границе */
   position: relative;
-  padding: 12px 16px;
+  padding: 7px 10px;
   border-bottom: 1px solid var(--border);
   background: var(--panel);
 }
@@ -522,30 +557,57 @@ function highlight(text: string): { text: string; match: boolean }[] {
   opacity: 0.5;
   cursor: default;
 }
- /* текстовая подпись вместо символа: флаг для языка был бы неверен */
-.lang-btn,
-.plugins-btn,
-.auth-btn {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+.brand, .project, .auth-btn { height: 34px; background: transparent; border: none; font-weight: 600; }
+.brand { color: var(--accent); font-size: 17px; }
+.project, .quick { display: flex; align-items: center; gap: 8px; }
+.project { max-width: 100%; }
+.project span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quick { width: min(32vw, 380px); margin-right: auto; font-size: 13px; color: var(--muted); }
+.quick kbd { margin-left: auto; font: inherit; }
+.menu {
+  position: absolute;
+  top: 100%;
+  left: 8px;
+  z-index: 12;
+  display: grid;
+  padding: 6px;
+  width: min(280px, 95vw);
+  max-height: 75vh;
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }
-/* обёртка нужна как контекст позиционирования выпадающего списка;
-   строку ввода она занимает целиком, поэтому flex-рост забирает на себя */
+.menu button {
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  border-radius: 5px;
+  padding: 9px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.menu button:hover { background: var(--selected); }
+@media (max-width: 780px) {
+  .quick { width: auto; }
+  .quick span, .quick kbd, .auth-btn { display: none; }
+}
 .combo {
-  position: relative;
-  flex: 1;
+  min-width: 0;
+  flex: 0 1 36vw;
   display: flex;
 }
 /* внутри обёртки строка ввода занимает всю её ширину: flex-рост забрала себе .combo */
 .combo > .source-input {
   width: 100%;
+  min-width: 0;
 }
 .combo__list {
   position: absolute;
   top: 100%;
-  left: 0;
-  right: 0;
+  left: 8px;
+  width: min(560px, 96vw);
   z-index: 10;
   margin: 4px 0 0;
   padding: 4px;
@@ -644,17 +706,6 @@ function highlight(text: string): { text: string; match: boolean }[] {
 }
 .status--error {
   color: var(--danger);
-}
-.status--ok {
-  color: var(--muted);
-}
-/* акцентом, а не приглушённым: это активное состояние, а не спокойная сводка */
-.status--loading {
-  color: var(--accent);
-  /* источник бывает длинным URL — в одну строку с обрезкой, чтобы шапка не росла */
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 .auth {
   margin-top: 8px;

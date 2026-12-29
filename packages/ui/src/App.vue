@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import SpecSourceBar from './components/SpecSourceBar.vue';
 import EndpointList from './components/EndpointList.vue';
 import EndpointTabs from './components/EndpointTabs.vue';
@@ -65,6 +65,36 @@ function setSidebarCollapsed(on: boolean) {
   hostStorage.set(SIDEBAR_COLLAPSED_KEY, on ? '1' : '0');
 }
 
+const palette = ref<HTMLDialogElement>();
+const query = ref('');
+const matches = computed(() => {
+  const needle = query.value.trim().toLowerCase();
+  const results = [];
+  for (const entry of endpoints.value) {
+    if (needle && !`${entry.method} ${entry.path} ${entry.operationId ?? ''} ${entry.summary ?? ''}`.toLowerCase().includes(needle)) continue;
+    results.push(entry);
+    if (results.length === 50) break;
+  }
+  return results;
+});
+
+function openSearch() {
+  query.value = '';
+  palette.value?.showModal();
+}
+
+function onShortcut(event: KeyboardEvent) {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.defaultPrevented) return;
+  if (managerOpen.value || authEditor.value || document.querySelector('dialog[open], [aria-modal="true"]')) return;
+  if (event.code === 'KeyK') openSearch();
+  else if (event.code === 'KeyB') setSidebarCollapsed(!sidebarCollapsed.value);
+  else return;
+  event.preventDefault();
+}
+
+onMounted(() => document.addEventListener('keydown', onShortcut));
+onBeforeUnmount(() => document.removeEventListener('keydown', onShortcut));
+
 function startResize(e: PointerEvent) {
   const handle = e.currentTarget as HTMLElement;
   // Ширина — от левого края области, а не приращением к стартовой: из свёрнутого
@@ -117,7 +147,18 @@ const columns = computed(() => `${columnWidth.value}px minmax(0, 1fr)`);
       @run="invoke"
       @open-plugins="managerOpen = true"
       @open-auth="openAuthManager"
+      @search="openSearch"
     />
+    <dialog ref="palette" class="palette" :aria-label="t('workspace.search')" @click.self="palette?.close()">
+      <form method="dialog">
+        <input v-model="query" autofocus :placeholder="t('endpoints.search')" :aria-label="t('workspace.search')" />
+        <button v-for="item in matches" :key="item.id" @click="selectEndpoint(item.id)">
+          <span class="method-badge" :data-method="item.method">{{ item.method }}</span>
+          {{ item.path }}
+        </button>
+        <p v-if="!matches.length">{{ t('endpoints.notFound') }}</p>
+      </form>
+    </dialog>
     <div class="shell">
       <nav class="rail">
         <button
@@ -369,6 +410,29 @@ body {
   flex-direction: column;
   height: 100%;
 }
+.palette {
+  width: min(540px, 92vw);
+  max-height: 65vh;
+  padding: 0;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.palette form { padding: 10px; }
+.palette input, .palette button {
+  width: 100%;
+  padding: 10px;
+  color: inherit;
+  background: var(--bg);
+  border: none;
+  border-radius: 6px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.palette input { position: sticky; top: 0; margin-bottom: 6px; }
+.palette button { cursor: pointer; background: transparent; }
+.palette button:hover, .palette button:focus-visible { background: var(--selected); }
 .shell {
   display: flex;
   flex: 1;

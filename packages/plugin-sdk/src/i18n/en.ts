@@ -115,6 +115,9 @@ export const en: Messages = {
 
   // ---------------------------------------------------------------- список эндпоинтов
   'workspace.endpoints': 'Endpoints',
+  'workspace.search': 'Find endpoint',
+  'workspace.menu': 'Main menu',
+  'workspace.open': 'Open specification',
   'endpoints.search': 'Search: /users/{id}, operationId…',
   'endpoints.empty': 'Load a spec to see its endpoints',
   'endpoints.loading': 'Loading the spec…',

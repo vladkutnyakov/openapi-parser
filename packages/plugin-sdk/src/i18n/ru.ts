@@ -125,6 +125,9 @@ export const ru = {
   // ---------------------------------------------------------------- список эндпоинтов
   'endpoints.search': 'Поиск: /users/{id}, operationId…',
   'workspace.endpoints': 'Эндпоинты',
+  'workspace.search': 'Найти эндпоинт',
+  'workspace.menu': 'Главное меню',
+  'workspace.open': 'Открыть спецификацию',
   'endpoints.empty': 'Загрузите спеку, чтобы увидеть эндпоинты',
   'endpoints.loading': 'Загружаем спеку…',
   'endpoints.notFound': 'Ничего не найдено',
