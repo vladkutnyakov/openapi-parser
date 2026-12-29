@@ -89,6 +89,9 @@ for (const pkg of packages) {
 
   console.log(`${source.name}@${source.version}: ${dist}`);
   if (publish) {
-    execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['publish', dist, '--access', 'public'], { stdio: 'inherit' });
+    const npmCli = process.env.npm_execpath;
+    const args = ['publish', dist, '--access', 'public'];
+    if (npmCli) execFileSync(process.execPath, [npmCli, ...args], { stdio: 'inherit' });
+    else execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, { stdio: 'inherit', shell: process.platform === 'win32' });
   }
 }
