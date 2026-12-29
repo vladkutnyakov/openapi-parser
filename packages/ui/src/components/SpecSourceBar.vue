@@ -375,7 +375,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
     </div>
     <dialog ref="settings" class="preferences-dialog" :aria-label="t('plugins.settings')" @click.self="settings?.close()">
       <div class="preferences-inner">
-        <div class="pref-row">
+        <div class="pref-head">
           <h2>{{ t('plugins.settings') }}</h2>
           <button class="theme-btn" :aria-label="t('docs.closePanel')" @click="settings?.close()"><UiIcon name="close" /></button>
         </div>
@@ -394,10 +394,16 @@ function highlight(text: string): { text: string; match: boolean }[] {
             <button class="theme-btn" :aria-pressed="theme === 'dark'" @click="theme !== 'dark' && toggle()">{{ t('theme.dark') }}</button>
           </div>
         </div>
-        <div class="pref-row">
-          <button class="theme-btn" @click="settings?.close(); emit('openPlugins')">{{ t('plugins.open') }} →</button>
-          <button class="theme-btn" @click="settings?.close(); emit('openAuth')">{{ t('authManager.title') }} →</button>
-        </div>
+        <nav class="pref-nav">
+          <button class="pref-link" type="button" @click="settings?.close(); emit('openPlugins')">
+            <span>{{ t('plugins.open') }}</span>
+            <UiIcon name="chevron" class="pref-chevron" />
+          </button>
+          <button class="pref-link" type="button" @click="settings?.close(); emit('openAuth')">
+            <span>{{ t('authManager.title') }}</span>
+            <UiIcon name="chevron" class="pref-chevron" />
+          </button>
+        </nav>
       </div>
     </dialog>
     <!--
@@ -620,20 +626,65 @@ function highlight(text: string): { text: string; match: boolean }[] {
   color: var(--text);
 }
 .preferences-dialog::backdrop { background: color-mix(in srgb, var(--bg) 75%, transparent); }
-.preferences-inner { padding: 4px 20px; }
+.preferences-inner { padding: 4px 20px 8px; }
+.pref-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.pref-head h2 { margin: 0; font-size: 18px; }
+.pref-head .theme-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
 .pref-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 16px 0;
+  padding: 14px 0;
   font-size: 13px;
 }
 .pref-row + .pref-row { border-top: 1px solid var(--border); }
-.pref-row h2 { margin: 0; font-size: 18px; }
 .pref-row .theme-btn { font-size: 13px; }
 .pref-row .theme-btn[aria-pressed='true'] { background: var(--selected); border-color: var(--accent); }
+.pref-nav {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0 4px;
+  border-top: 1px solid var(--border);
+}
+.pref-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: 13px var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.pref-link:hover { background: var(--hover); }
+.pref-chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  transform: rotate(-90deg);
+}
+.pref-link:hover .pref-chevron { color: var(--accent); }
 .brand {
   display: inline-flex;
   align-items: center;
