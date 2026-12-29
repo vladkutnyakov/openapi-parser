@@ -11,6 +11,7 @@ const publish = process.argv.includes('--publish');
 const packages = [
   {
     dir: 'packages/core',
+    publishName: '@vladkutnyakov/qapi-core',
     entries: ['src/index.ts', 'src/errors.ts'],
     exports: {
       '.': { types: './index.d.ts', import: './index.js' },
@@ -19,11 +20,13 @@ const packages = [
   },
   {
     dir: 'packages/plugin-runtime',
+    publishName: '@vladkutnyakov/qapi-plugin-runtime',
     entries: ['src/index.ts'],
     exports: { '.': { types: './index.d.ts', import: './index.js' } },
   },
   {
     dir: 'packages/plugin-sdk',
+    publishName: '@vladkutnyakov/qapi-plugin-sdk',
     entries: ['src/index.ts', 'src/i18n/index.ts', 'src/host.ts', 'src/helpers.ts', 'src/vue/index.ts'],
     external: ['@qapi/core', '@qapi/plugin-runtime', 'vue'],
     copy: ['src/vue/SchemaTree.vue', 'src/vue/operation-pane.css'],
@@ -36,8 +39,8 @@ const packages = [
       './operation-pane.css': './vue/operation-pane.css',
     },
     dependencies: {
-      '@qapi/core': '^0.1.0',
-      '@qapi/plugin-runtime': '^0.1.0',
+      '@qapi/core': 'npm:@vladkutnyakov/qapi-core@^0.1.0',
+      '@qapi/plugin-runtime': 'npm:@vladkutnyakov/qapi-plugin-runtime@^0.1.0',
       vue: '^3.5.18',
     },
   },
@@ -79,7 +82,7 @@ for (const pkg of packages) {
   }
 
   writeFileSync(resolve(dist, 'package.json'), JSON.stringify({
-    name: source.name,
+    name: pkg.publishName ?? source.name,
     version: source.version,
     type: 'module',
     exports: pkg.exports,
@@ -87,7 +90,7 @@ for (const pkg of packages) {
     publishConfig: { access: 'public' },
   }, null, 2) + '\n');
 
-  console.log(`${source.name}@${source.version}: ${dist}`);
+  console.log(`${pkg.publishName ?? source.name}@${source.version}: ${dist}`);
   if (publish) {
     const npmCli = process.env.npm_execpath;
     const args = ['publish', dist, '--access', 'public'];

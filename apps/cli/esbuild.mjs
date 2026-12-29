@@ -25,7 +25,7 @@ if (envDir) {
 
 if (!pluginEntry || !existsSync(pluginEntry)) {
   console.error(
-    'Плагин qapi-types-plugin не найден: установите @qapi/types-plugin или укажите ' +
+    'Плагин qapi-types-plugin не найден: установите @vladkutnyakov/qapi-types-plugin или укажите ' +
       'путь к репозиторию плагина в OPENAPI_TYPES_PLUGIN.',
   );
   process.exit(1);

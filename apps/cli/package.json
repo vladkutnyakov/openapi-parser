@@ -16,6 +16,6 @@
     "esbuild": "^0.24.0"
   },
   "dependencies": {
-    "@qapi/types-plugin": "^1.0.2"
+    "@qapi/types-plugin": "npm:@vladkutnyakov/qapi-types-plugin@^1.0.2"
   }
 }
