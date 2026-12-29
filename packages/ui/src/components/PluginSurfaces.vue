@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { h, isVNode, onErrorCaptured, ref, watch } from 'vue';
-import type { EndpointEntry, OpenApiSpec } from '@qapi/core';
-import type { Panel, Tab, ViewData } from '@qapi/plugin-sdk';
-import { t } from '@qapi/plugin-sdk/i18n';
+import type { EndpointEntry, OpenApiSpec } from '@vladkutnyakov/qapi-core';
+import type { Panel, Tab, ViewData } from '@vladkutnyakov/qapi-plugin-sdk';
+import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 import PluginTabView from './PluginTabView.vue';
 
 const props = defineProps<{

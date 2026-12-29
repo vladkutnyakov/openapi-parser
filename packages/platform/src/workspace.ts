@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { resolveJsonPointer, type EndpointEntry } from '@qapi/core';
-import { ScopedService } from '@qapi/plugin-runtime';
-import { SDK_VERSION, type QapiPlugin, type QapiServices } from '@qapi/plugin-sdk';
+import { resolveJsonPointer, type EndpointEntry } from '@vladkutnyakov/qapi-core';
+import { ScopedService } from '@vladkutnyakov/qapi-plugin-runtime';
+import { SDK_VERSION, type QapiPlugin, type QapiServices } from '@vladkutnyakov/qapi-plugin-sdk';
 import { authStandardPlugin } from '@qapi/auth-standard';
 import { overviewPlugin } from '@qapi/overview';
 import { requestPlugin } from '@qapi/request';

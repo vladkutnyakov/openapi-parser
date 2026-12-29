@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watchPostEffect } from 'vue';
 import { modal, notice } from '@qapi/platform';
-import { t } from '@qapi/plugin-sdk/i18n';
+import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 
 const dialog = ref<HTMLDialogElement>();
 watchPostEffect(() => {

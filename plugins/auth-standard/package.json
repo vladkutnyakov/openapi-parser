@@ -7,6 +7,6 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@qapi/plugin-sdk": "*"
+    "@vladkutnyakov/qapi-plugin-sdk": "*"
   }
 }

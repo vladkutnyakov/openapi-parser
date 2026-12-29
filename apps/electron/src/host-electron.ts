@@ -1,5 +1,5 @@
-import { technicalError } from '@qapi/core';
-import type { HostBridge } from '@qapi/plugin-sdk/host';
+import { technicalError } from '@vladkutnyakov/qapi-core';
+import type { HostBridge } from '@vladkutnyakov/qapi-plugin-sdk/host';
 import type { DesktopApi } from './ipc';
 
 declare global {

@@ -1,5 +1,5 @@
-import type { CompiledPlugin, PluginContext } from '@qapi/plugin-runtime';
-import type { EndpointEntry, OpenApiSpec, SpecErrorPayload } from '@qapi/core';
+import type { CompiledPlugin, PluginContext } from '@vladkutnyakov/qapi-plugin-runtime';
+import type { EndpointEntry, OpenApiSpec, SpecErrorPayload } from '@vladkutnyakov/qapi-core';
 import type { CommandRegistry } from './commands';
 import type { HostBridge, HostStorage } from './host';
 import type { Locale } from './i18n/types';
@@ -20,7 +20,7 @@ export * from './preferences';
 export * from './request';
 export * from './ui';
 export type { Locale } from './i18n/types';
-export type { PluginContext, PluginEvents, PluginStorage } from '@qapi/plugin-runtime';
+export type { PluginContext, PluginEvents, PluginStorage } from '@vladkutnyakov/qapi-plugin-runtime';
 
 /** Плагины могут типизировать собственные сервисы через module augmentation. */
 export interface QapiServices {

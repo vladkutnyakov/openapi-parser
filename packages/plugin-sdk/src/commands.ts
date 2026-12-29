@@ -1,4 +1,4 @@
-import type { PluginContext } from '@qapi/plugin-runtime';
+import type { PluginContext } from '@vladkutnyakov/qapi-plugin-runtime';
 
 export interface PluginCommand {
   id: string;

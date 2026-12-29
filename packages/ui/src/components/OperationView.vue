@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue';
-import type { EndpointEntry, OpenApiSpec } from '@qapi/core';
-import { t } from '@qapi/plugin-sdk/i18n';
+import type { EndpointEntry, OpenApiSpec } from '@vladkutnyakov/qapi-core';
+import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 import { getHost, activeTab, openTab, visibleTabs } from '@qapi/platform';
-import { useOperationCopy } from '@qapi/plugin-sdk/vue';
+import { useOperationCopy } from '@vladkutnyakov/qapi-plugin-sdk/vue';
 import PluginSurfaces from './PluginSurfaces.vue';
 
 const props = defineProps<{

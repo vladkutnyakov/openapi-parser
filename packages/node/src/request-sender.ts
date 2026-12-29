@@ -1,4 +1,4 @@
-import type { ErrorParams, RequestErrorCode } from '@qapi/core/errors';
+import type { ErrorParams, RequestErrorCode } from '@vladkutnyakov/qapi-core/errors';
 
 /**
  * Отправка запроса на целевой сервер (Try it). Живёт в пакете node, а не в оболочке:

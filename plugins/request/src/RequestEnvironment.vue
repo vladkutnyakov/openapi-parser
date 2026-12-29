@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '@qapi/plugin-sdk/i18n';
+import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 
 defineProps<{
   servers: Array<{ url: string; description?: string }>;

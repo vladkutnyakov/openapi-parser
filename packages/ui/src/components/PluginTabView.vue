@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue';
 import { getHost } from '@qapi/platform';
-import { t } from '@qapi/plugin-sdk/i18n';
+import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 
 const props = defineProps<{ text: string }>();
 const copied = ref(false);

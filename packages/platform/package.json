@@ -7,9 +7,9 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@qapi/core": "*",
-    "@qapi/plugin-runtime": "*",
-    "@qapi/plugin-sdk": "*",
+    "@vladkutnyakov/qapi-core": "*",
+    "@vladkutnyakov/qapi-plugin-runtime": "*",
+    "@vladkutnyakov/qapi-plugin-sdk": "*",
     "@qapi/auth-standard": "*",
     "@qapi/overview": "*",
     "@qapi/request": "*",

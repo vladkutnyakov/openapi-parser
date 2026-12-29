@@ -1,6 +1,6 @@
 {
-  "name": "@qapi/plugin-sdk",
-  "version": "1.0.0",
+  "name": "@vladkutnyakov/qapi-plugin-sdk",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "exports": {
@@ -12,8 +12,8 @@
     "./operation-pane.css": "./src/vue/operation-pane.css"
   },
   "dependencies": {
-    "@qapi/core": "*",
-    "@qapi/plugin-runtime": "*",
+    "@vladkutnyakov/qapi-core": "*",
+    "@vladkutnyakov/qapi-plugin-runtime": "*",
     "vue": "^3.5.18"
   }
 }

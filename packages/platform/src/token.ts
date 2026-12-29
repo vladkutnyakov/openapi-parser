@@ -1,4 +1,4 @@
-import type { AuthProfile, HostBridge, HostRequest, HostRequestResult } from '@qapi/plugin-sdk';
+import type { AuthProfile, HostBridge, HostRequest, HostRequestResult } from '@vladkutnyakov/qapi-plugin-sdk';
 
 /** Общий loopback-callback с обработчиком OAuth-входа в оболочке. */
 export const LOOPBACK_REDIRECT_URI = 'http://127.0.0.1:43821/callback';

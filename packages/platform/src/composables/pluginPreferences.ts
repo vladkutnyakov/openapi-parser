@@ -1,11 +1,11 @@
 import { reactive, shallowRef } from 'vue';
-import type { PluginContext } from '@qapi/plugin-runtime';
+import type { PluginContext } from '@vladkutnyakov/qapi-plugin-runtime';
 import {
   SAFE_THEME_TOKENS, type PluginSettingsSection, type SettingField, type SettingFieldType,
   type SettingOption, type SettingValue, type SettingsListener, type SettingsRegistration,
   type SettingsSectionDefinition, type SettingsService, type ThemeName, type ThemeService,
   type SafeThemeToken,
-} from '@qapi/plugin-sdk';
+} from '@vladkutnyakov/qapi-plugin-sdk';
 import { useTheme } from './useTheme';
 
 // ------------------------------------------------------------------ настройки плагинов

@@ -1,7 +1,7 @@
-import type { Button, TypeAction, PluginUi } from '@qapi/plugin-sdk';
+import type { Button, TypeAction, PluginUi } from '@vladkutnyakov/qapi-plugin-sdk';
 import * as vue from 'vue';
 import { computed, shallowRef } from 'vue';
-import type { PluginContext } from '@qapi/plugin-runtime';
+import type { PluginContext } from '@vladkutnyakov/qapi-plugin-runtime';
 import { overlays, panels, tabs } from './pluginTabs';
 
 // Скомпилированные SFC используют и внутренние хелперы Vue. Экземпляр общий с оболочкой.

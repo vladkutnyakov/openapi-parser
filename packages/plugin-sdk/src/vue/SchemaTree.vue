@@ -5,7 +5,7 @@ import {
   type OpenApiSpec,
   type SchemaDocChild,
   type SchemaObject,
-} from '@qapi/core';
+} from '@vladkutnyakov/qapi-core';
 import { t } from '../i18n';
 
 const props = defineProps<{

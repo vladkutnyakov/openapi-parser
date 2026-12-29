@@ -1,7 +1,7 @@
 import { readFile as readFileFs } from 'node:fs/promises';
 // Импортируем подпуть ядра, а не баррель: vite.config.ts грузится Vite
 // в strip-only режиме, а package exports указывает на реальный .ts-файл.
-import { technicalError, type ErrorParams, type SpecErrorCode } from '@qapi/core/errors';
+import { technicalError, type ErrorParams, type SpecErrorCode } from '@vladkutnyakov/qapi-core/errors';
 
 /**
  * Загрузка спеки с диска или по URL. Живёт в пакете node, а не в оболочке, потому что нужна

@@ -1,8 +1,8 @@
 import {
   compareVersions, parsePluginManifest, satisfiesVersion, SDK_VERSION,
   type PluginManifest,
-} from '@qapi/plugin-sdk';
-import type { CompiledPlugin } from '@qapi/plugin-runtime';
+} from '@vladkutnyakov/qapi-plugin-sdk';
+import type { CompiledPlugin } from '@vladkutnyakov/qapi-plugin-runtime';
 
 export interface StoredPlugin {
   id: string;

@@ -3,11 +3,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import {
   schemaSummary,
   type OpenApiSpec,
-} from '@qapi/core';
-import type { HostStorage } from '@qapi/plugin-sdk';
-import { t } from '@qapi/plugin-sdk/i18n';
-import { computeVirtualWindowForHeights } from '@qapi/plugin-sdk/helpers';
-import { SchemaTree } from '@qapi/plugin-sdk/vue';
+} from '@vladkutnyakov/qapi-core';
+import type { HostStorage } from '@vladkutnyakov/qapi-plugin-sdk';
+import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
+import { computeVirtualWindowForHeights } from '@vladkutnyakov/qapi-plugin-sdk/helpers';
+import { SchemaTree } from '@vladkutnyakov/qapi-plugin-sdk/vue';
 
 const props = defineProps<{ spec: OpenApiSpec; storage: HostStorage }>();
 const emit = defineEmits<{ close: [] }>();

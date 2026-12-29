@@ -6,7 +6,7 @@ import {
   removeRecentSource,
   renameRecentSource,
   serializeRecentSources,
-} from '@qapi/plugin-sdk/helpers';
+} from '@vladkutnyakov/qapi-plugin-sdk/helpers';
 import {
   buildEndpointIndex,
   SpecError,
@@ -14,10 +14,10 @@ import {
   type EndpointEntry,
   type OpenApiSpec,
   type SpecErrorPayload,
-} from '@qapi/core';
+} from '@vladkutnyakov/qapi-core';
 import { getHost, hostStorage } from '../host';
-import { t } from '@qapi/plugin-sdk/i18n';
-import type { MessageKey } from '@qapi/plugin-sdk/i18n';
+import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
+import type { MessageKey } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 
 const STORAGE_KEY = 'openapi-parser:spec-source';
 const RECENT_KEY = 'openapi-parser:recent-sources';

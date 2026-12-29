@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { EndpointEntry, OpenApiSpec } from '@qapi/core';
-import type { AuthService, HostRequestResult } from '@qapi/plugin-sdk';
+import type { EndpointEntry, OpenApiSpec } from '@vladkutnyakov/qapi-core';
+import type { AuthService, HostRequestResult } from '@vladkutnyakov/qapi-plugin-sdk';
 import { authSuggestions, isAnonymousRequest, mayNeedLogin, openAuthEditor, responseToken } from '../src/requestAuth';
 
 function endpoint(): EndpointEntry {

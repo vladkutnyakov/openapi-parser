@@ -1,6 +1,6 @@
 import type * as vue from 'vue';
 import type { Component, VNode } from 'vue';
-import type { EndpointEntry, OpenApiSpec } from '@qapi/core';
+import type { EndpointEntry, OpenApiSpec } from '@vladkutnyakov/qapi-core';
 
 export interface ViewData {
   spec: OpenApiSpec | null;

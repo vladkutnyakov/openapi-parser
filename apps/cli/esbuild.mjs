@@ -17,7 +17,7 @@ if (envDir) {
   pluginEntry = siblingEntry;
 } else {
   try {
-    pluginEntry = createRequire(import.meta.url).resolve('@qapi/types-plugin');
+    pluginEntry = createRequire(import.meta.url).resolve('@vladkutnyakov/qapi-types-plugin');
   } catch {
     pluginEntry = '';
   }
@@ -43,9 +43,9 @@ await build({
   banner: { js: '#!/usr/bin/env node' },
   sourcemap: true,
   alias: {
-    '@qapi/types-plugin': pluginEntry,
+    '@vladkutnyakov/qapi-types-plugin': pluginEntry,
     '@qapi/node': createRequire(import.meta.url).resolve('@qapi/node'),
-    '@qapi/core/errors': createRequire(import.meta.url).resolve('@qapi/core/errors'),
-    '@qapi/core': createRequire(import.meta.url).resolve('@qapi/core'),
+    '@vladkutnyakov/qapi-core/errors': createRequire(import.meta.url).resolve('@vladkutnyakov/qapi-core/errors'),
+    '@vladkutnyakov/qapi-core': createRequire(import.meta.url).resolve('@vladkutnyakov/qapi-core'),
   },
 });

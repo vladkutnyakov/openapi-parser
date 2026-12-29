@@ -8,8 +8,8 @@ import {
   type JsonCompletion,
   type OpenApiSpec,
   type SchemaObject,
-} from '@qapi/core';
-import { t } from '@qapi/plugin-sdk/i18n';
+} from '@vladkutnyakov/qapi-core';
+import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 
 hljs.registerLanguage('json', json);
 

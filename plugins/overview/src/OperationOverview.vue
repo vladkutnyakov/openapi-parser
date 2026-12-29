@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { resolveDocumentedObject, schemaSummary, type EndpointEntry, type OpenApiSpec } from '@qapi/core';
-import { renderMarkdown } from '@qapi/plugin-sdk/helpers';
-import { t, type MessageKey } from '@qapi/plugin-sdk/i18n';
-import { SchemaTree, overviewMedia, useOperationCopy, useOperationData, type OverviewMedia } from '@qapi/plugin-sdk/vue';
+import { resolveDocumentedObject, schemaSummary, type EndpointEntry, type OpenApiSpec } from '@vladkutnyakov/qapi-core';
+import { renderMarkdown } from '@vladkutnyakov/qapi-plugin-sdk/helpers';
+import { t, type MessageKey } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
+import { SchemaTree, overviewMedia, useOperationCopy, useOperationData, type OverviewMedia } from '@vladkutnyakov/qapi-plugin-sdk/vue';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
@@ -230,7 +230,7 @@ function exampleText(media: OverviewMedia): string {
     </div>
 </template>
 
-<style scoped src="@qapi/plugin-sdk/operation-pane.css"></style>
+<style scoped src="@vladkutnyakov/qapi-plugin-sdk/operation-pane.css"></style>
 <style scoped>
 /* Секции разделяются линией, а не карточкой каждая: описаний и ответов бывает много.
    Поля формы — не секции: линия между ними резала бы одну форму на куски. */

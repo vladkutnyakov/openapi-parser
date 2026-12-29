@@ -3,8 +3,8 @@ import {
   type EndpointEntry,
   type OpenApiSpec,
   type SecurityScheme,
-} from '@qapi/core';
-import type { AuthService, HostRequestResult } from '@qapi/plugin-sdk';
+} from '@vladkutnyakov/qapi-core';
+import type { AuthService, HostRequestResult } from '@vladkutnyakov/qapi-plugin-sdk';
 
 export interface AuthSuggestion {
   scheme: string;

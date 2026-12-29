@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
-import { buildQueryString, mediaExampleValue, parameterExampleValue, substitutePath, type EndpointEntry, type OpenApiSpec } from '@qapi/core';
-import type { AuthService, HostBridge, HostRequest, HostRequestResult, HostStorage, RequestAuth as RequestAuthContext } from '@qapi/plugin-sdk';
-import { t, type MessageKey } from '@qapi/plugin-sdk/i18n';
-import { useOperationCopy, useOperationData } from '@qapi/plugin-sdk/vue';
+import { buildQueryString, mediaExampleValue, parameterExampleValue, substitutePath, type EndpointEntry, type OpenApiSpec } from '@vladkutnyakov/qapi-core';
+import type { AuthService, HostBridge, HostRequest, HostRequestResult, HostStorage, RequestAuth as RequestAuthContext } from '@vladkutnyakov/qapi-plugin-sdk';
+import { t, type MessageKey } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
+import { useOperationCopy, useOperationData } from '@vladkutnyakov/qapi-plugin-sdk/vue';
 import { getRequestMemory, setRequestMemory } from './useRequestMemory';
 import RequestAuth from './RequestAuth.vue';
 import RequestDiagnostics from './RequestDiagnostics.vue';
@@ -350,7 +350,7 @@ async function sendRequest() {
     </div>
 </template>
 
-<style scoped src="@qapi/plugin-sdk/operation-pane.css"></style>
+<style scoped src="@vladkutnyakov/qapi-plugin-sdk/operation-pane.css"></style>
 <style scoped>
 /*
  * Форма запроса занимает всю высоту панели: тело здесь главное поле, а не шесть

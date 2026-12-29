@@ -1,5 +1,5 @@
-import { definePlugin, type AuthProvider } from '@qapi/plugin-sdk';
-import { t } from '@qapi/plugin-sdk/i18n';
+import { definePlugin, type AuthProvider } from '@vladkutnyakov/qapi-plugin-sdk';
+import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 
 /**
  * Встроенные схемы авторизации. Имена провайдеров и полей — ключи словаря

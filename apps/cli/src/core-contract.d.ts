@@ -1,5 +1,5 @@
 // Минимальная граница для typecheck оболочек без checkout плагина.
-import type { OpenApiSpec } from '@qapi/core';
+import type { OpenApiSpec } from '@vladkutnyakov/qapi-core';
 
 export interface HookError {
   code: string;

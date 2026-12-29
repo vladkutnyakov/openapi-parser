@@ -3,7 +3,7 @@ import { isAbsolute, resolve } from 'node:path';
 import { loadSpecFromSource, originOf } from '@qapi/node';
 import { oauthLogin } from '@qapi/node/oauth-login';
 import { sendHttpRequest } from '@qapi/node/request-sender';
-import type { HostRequest, HostRequestResult } from '@qapi/plugin-sdk/host';
+import type { HostRequest, HostRequestResult } from '@vladkutnyakov/qapi-plugin-sdk/host';
 import {
   LOAD_SPEC_TIMEOUT_MS,
   SEND_REQUEST_TIMEOUT_MS,

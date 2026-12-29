@@ -1,11 +1,11 @@
-import { SpecError, technicalError } from '@qapi/core';
+import { SpecError, technicalError } from '@vladkutnyakov/qapi-core';
 import type {
   HostBridge,
   HostRequest,
   HostRequestResult,
   PickedFile,
   SpecLoadResult,
-} from '@qapi/plugin-sdk/host';
+} from '@vladkutnyakov/qapi-plugin-sdk/host';
 import {
   ENV_GLOBAL,
   LOAD_SPEC_TIMEOUT_MS,

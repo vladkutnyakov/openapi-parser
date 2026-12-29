@@ -1,9 +1,9 @@
 import { computed, ref, shallowReactive, shallowRef } from 'vue';
-import type { AuthProfile, AuthProvider, AuthService, HostRequest, PluginContext, RequestAuth } from '@qapi/plugin-sdk';
-import { t } from '@qapi/plugin-sdk/i18n';
+import type { AuthProfile, AuthProvider, AuthService, HostRequest, PluginContext, RequestAuth } from '@vladkutnyakov/qapi-plugin-sdk';
+import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 import { getHost } from './host';
 import type * as TokenModule from './token';
-import type { BrowserProfile } from '@qapi/plugin-sdk/host';
+import type { BrowserProfile } from '@vladkutnyakov/qapi-plugin-sdk/host';
 
 const registry = shallowReactive(new Map<string, AuthProvider>());
 const providers = computed(() => [...registry.values()]);

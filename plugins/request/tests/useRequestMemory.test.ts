@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { OpenApiSpec } from '@qapi/core';
+import type { OpenApiSpec } from '@vladkutnyakov/qapi-core';
 import { getRequestMemory, setRequestMemory, type RequestMemory } from '../src/useRequestMemory';
 
 function spec(title: string): OpenApiSpec {

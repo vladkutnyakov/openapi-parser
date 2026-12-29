@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, useId } from 'vue';
-import type { HostBridge, HostStorage } from '@qapi/plugin-sdk';
-import { t } from '@qapi/plugin-sdk/i18n';
+import type { HostBridge, HostStorage } from '@vladkutnyakov/qapi-plugin-sdk';
+import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 
 const props = defineProps<{
   source: string;

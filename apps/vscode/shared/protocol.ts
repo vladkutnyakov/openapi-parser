@@ -5,7 +5,7 @@
  * Схема — запрос/ответ по `id`: webview шлёт Request, host отвечает Response с тем же id.
  */
 
-import type { HostRequest } from '@qapi/plugin-sdk/host';
+import type { HostRequest } from '@vladkutnyakov/qapi-plugin-sdk/host';
 
 export interface LoadSpecRequest {
   id: string;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AuthProvider } from '@qapi/plugin-sdk';
+import type { AuthProvider } from '@vladkutnyakov/qapi-plugin-sdk';
 import { authProviders, authStandardPlugin } from '../src/index';
 
 function provider(id: string): AuthProvider {

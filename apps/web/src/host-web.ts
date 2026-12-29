@@ -1,5 +1,5 @@
-import { technicalError, type ErrorParams, type RequestErrorCode, type SpecErrorCode } from '@qapi/core';
-import type { HostBridge, HostRequest, HostRequestResult, PickedFile, SpecLoadResult } from '@qapi/plugin-sdk/host';
+import { technicalError, type ErrorParams, type RequestErrorCode, type SpecErrorCode } from '@vladkutnyakov/qapi-core';
+import type { HostBridge, HostRequest, HostRequestResult, PickedFile, SpecLoadResult } from '@vladkutnyakov/qapi-plugin-sdk/host';
 import { oauthLoginWeb, WEB_OAUTH_CALLBACK_PATH } from './oauth-login';
 
 /**

@@ -53,10 +53,10 @@ ctx.auth.registerProvider({
 
 ## TypeScript SDK
 
-Встроенные плагины в `plugins/` и расширения из исходников используют `definePlugin` из `@qapi/plugin-sdk`. Укажите сервисы в `inject`: их типы доступны в `apply`, а запуск откладывается до появления всех зависимостей.
+Встроенные плагины в `plugins/` и расширения из исходников используют `definePlugin` из `@vladkutnyakov/qapi-plugin-sdk`. Укажите сервисы в `inject`: их типы доступны в `apply`, а запуск откладывается до появления всех зависимостей.
 
 ```ts
-import { definePlugin } from '@qapi/plugin-sdk';
+import { definePlugin } from '@vladkutnyakov/qapi-plugin-sdk';
 
 export const pathPlugin = definePlugin({
   id: 'example:path',

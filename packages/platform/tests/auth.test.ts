@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { compilePlugin, PluginRuntime, ScopedService } from '@qapi/plugin-runtime';
+import { compilePlugin, PluginRuntime, ScopedService } from '@vladkutnyakov/qapi-plugin-runtime';
 import { readFileSync } from 'node:fs';
-import type { HostBridge, HostRequest } from '@qapi/plugin-sdk';
+import type { HostBridge, HostRequest } from '@vladkutnyakov/qapi-plugin-sdk';
 import { authProviders, authStandardPlugin } from '@qapi/auth-standard';
 import { authService, useAuth } from '../src/auth';
 import { requestService, sendRequest } from '../src/composables/pluginRequest';

@@ -17,7 +17,7 @@ export interface PluginStorage {
 
 /**
  * События приложения, которые видят плагины. Приложение расширяет интерфейс
- * объявлением модуля `declare module '@qapi/plugin-runtime'`, поэтому рантайм
+ * объявлением модуля `declare module '@vladkutnyakov/qapi-plugin-runtime'`, поэтому рантайм
  * не знает о его типах.
  */
 export interface PluginEvents {}

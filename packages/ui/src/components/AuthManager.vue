@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useAuth } from '@qapi/platform';
-import type { AuthProfile, AuthProvider } from '@qapi/plugin-sdk';
-import { en, locale, ru, t, type MessageKey } from '@qapi/plugin-sdk/i18n';
+import type { AuthProfile, AuthProvider } from '@vladkutnyakov/qapi-plugin-sdk';
+import { en, locale, ru, t, type MessageKey } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 import { jwtInfo, type JwtInfo } from '../jwt-info';
 
 const {

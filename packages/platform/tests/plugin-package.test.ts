@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { HostBridge } from '@qapi/plugin-sdk';
+import type { HostBridge } from '@vladkutnyakov/qapi-plugin-sdk';
 import { usePlugins } from '../src/composables/usePlugins';
 import { setHost } from '../src/host';
 

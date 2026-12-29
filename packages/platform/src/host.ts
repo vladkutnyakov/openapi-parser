@@ -1,4 +1,4 @@
-import type { HostBridge } from '@qapi/plugin-sdk/host';
+import type { HostBridge } from '@vladkutnyakov/qapi-plugin-sdk/host';
 
 /**
  * Текущая реализация хоста. Модульная переменная, а не только provide/inject:

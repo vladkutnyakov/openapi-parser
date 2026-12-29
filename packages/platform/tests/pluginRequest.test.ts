@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { PluginRuntime } from '@qapi/plugin-runtime';
+import { PluginRuntime } from '@vladkutnyakov/qapi-plugin-runtime';
 import { setHost } from '../src/host';
-import type { HostBridge, HostRequest, HostRequestResult, RequestService } from '@qapi/plugin-sdk';
+import type { HostBridge, HostRequest, HostRequestResult, RequestService } from '@vladkutnyakov/qapi-plugin-sdk';
 import {
   requestService,
   sendRequest,

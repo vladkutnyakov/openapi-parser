@@ -1,6 +1,6 @@
-import type { EndpointEntry, OpenApiSpec } from '@qapi/core';
+import type { EndpointEntry, OpenApiSpec } from '@vladkutnyakov/qapi-core';
 
-declare module '@qapi/plugin-runtime' {
+declare module '@vladkutnyakov/qapi-plugin-runtime' {
   interface PluginEvents {
     'spec/loaded': { spec: OpenApiSpec; source: string };
     'spec/cleared': { source: string };

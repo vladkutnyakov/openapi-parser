@@ -9,9 +9,9 @@
     "preview": "vite preview --configLoader runner"
   },
   "dependencies": {
-    "@qapi/core": "*",
+    "@vladkutnyakov/qapi-core": "*",
     "@qapi/node": "*",
-    "@qapi/plugin-sdk": "*",
+    "@vladkutnyakov/qapi-plugin-sdk": "*",
     "@qapi/ui": "*",
     "vue": "^3.5.18"
   }

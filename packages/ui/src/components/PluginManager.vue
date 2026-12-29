@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { PLUGIN_EXAMPLE, SDK_VERSION, parsePluginManifest, type PluginManifest, type SettingField, type SettingOption } from '@qapi/plugin-sdk';
-import { t, type MessageKey } from '@qapi/plugin-sdk/i18n';
+import { PLUGIN_EXAMPLE, SDK_VERSION, parsePluginManifest, type PluginManifest, type SettingField, type SettingOption } from '@vladkutnyakov/qapi-plugin-sdk';
+import { t, type MessageKey } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 import {
   builtins, compatible, getHost, inspectPackage, runtimeId, usePlugins, type StoredPlugin,
   pluginSettingsSections, pluginThemeOverrides, removePluginThemeOverride, resetPluginSettings, setPluginSetting,

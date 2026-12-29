@@ -11,11 +11,11 @@
     "build": "node esbuild.mjs"
   },
   "devDependencies": {
-    "@qapi/core": "*",
+    "@vladkutnyakov/qapi-core": "*",
     "@qapi/node": "*",
     "esbuild": "^0.24.0"
   },
   "dependencies": {
-    "@qapi/types-plugin": "npm:@vladkutnyakov/qapi-types-plugin@^1.0.2"
+    "@vladkutnyakov/qapi-types-plugin": "^1.0.3"
   }
 }

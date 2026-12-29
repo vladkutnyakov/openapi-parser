@@ -1,5 +1,5 @@
-import { isVersion, isVersionRange } from '@qapi/plugin-runtime';
-export { satisfiesVersion, compareVersions } from '@qapi/plugin-runtime';
+import { isVersion, isVersionRange } from '@vladkutnyakov/qapi-plugin-runtime';
+export { satisfiesVersion, compareVersions } from '@vladkutnyakov/qapi-plugin-runtime';
 
 export interface PluginManifest {
   id: string;

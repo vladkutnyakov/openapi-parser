@@ -1,6 +1,6 @@
 import { computed, shallowRef } from 'vue';
-import type { PluginContext } from '@qapi/plugin-runtime';
-import type { Panel, Tab } from '@qapi/plugin-sdk';
+import type { PluginContext } from '@vladkutnyakov/qapi-plugin-runtime';
+import type { Panel, Tab } from '@vladkutnyakov/qapi-plugin-sdk';
 
 function views<T extends Tab | Panel>(autoSelect: boolean) {
   // При перезагрузке кода тот же id означает новый экземпляр и новое состояние Vue.

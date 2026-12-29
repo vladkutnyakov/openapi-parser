@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import type { EndpointEntry } from '@qapi/core';
+import type { EndpointEntry } from '@vladkutnyakov/qapi-core';
 import { moveEndpointTab, type EndpointTabAction } from '@qapi/platform';
-import { t } from '@qapi/plugin-sdk/i18n';
+import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 
 const props = defineProps<{
   tabs: EndpointEntry[];

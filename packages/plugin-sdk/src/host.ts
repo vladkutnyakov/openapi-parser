@@ -3,7 +3,7 @@
  * UI не знает, где работает: он вызывает эти методы, а реализацию получает извне.
  */
 
-import type { ErrorParams, RequestErrorCode, SpecErrorCode } from '@qapi/core';
+import type { ErrorParams, RequestErrorCode, SpecErrorCode } from '@vladkutnyakov/qapi-core';
 import type { Locale } from './i18n/types';
 
 /**

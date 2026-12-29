@@ -1,5 +1,5 @@
 import { createApp } from 'vue';
-import type { HostBridge, QapiPlugin } from '@qapi/plugin-sdk';
+import type { HostBridge, QapiPlugin } from '@vladkutnyakov/qapi-plugin-sdk';
 import { setHost } from '@qapi/platform';
 import App from './App.vue';
 

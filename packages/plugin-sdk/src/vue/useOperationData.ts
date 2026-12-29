@@ -2,7 +2,7 @@ import { computed } from 'vue';
 import {
   collectParameters, mediaExampleValue, resolveDocumentedObject,
   type EndpointEntry, type ExampleObject, type MediaTypeObject, type OpenApiSpec, type SchemaObject,
-} from '@qapi/core';
+} from '@vladkutnyakov/qapi-core';
 
 export interface OverviewMedia {
   type: string;

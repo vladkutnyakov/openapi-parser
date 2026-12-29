@@ -9,6 +9,6 @@
     "./oauth-login": "./src/oauth-login.ts"
   },
   "dependencies": {
-    "@qapi/core": "*"
+    "@vladkutnyakov/qapi-core": "*"
   }
 }

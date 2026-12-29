@@ -95,9 +95,9 @@
   },
   "//deps": "Всё нужное заинлайнено в out/extension.js и media/, поэтому в runtime-зависимостях пусто: иначе vsce уходит по симлинкам workspaces в корень монорепы и пытается упаковать её целиком.",
   "devDependencies": {
-    "@qapi/core": "*",
+    "@vladkutnyakov/qapi-core": "*",
     "@qapi/node": "*",
-    "@qapi/plugin-sdk": "*",
+    "@vladkutnyakov/qapi-plugin-sdk": "*",
     "@qapi/ui": "*",
     "@types/vscode": "^1.90.0",
     "@vscode/vsce": "^3.2.0",

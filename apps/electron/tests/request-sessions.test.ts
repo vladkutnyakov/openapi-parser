@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { BrowserProfile } from '@qapi/plugin-sdk/host';
+import type { BrowserProfile } from '@vladkutnyakov/qapi-plugin-sdk/host';
 
 const state = vi.hoisted(() => ({
   userData: '',

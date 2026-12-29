@@ -1,6 +1,6 @@
 import { watchEffect } from 'vue';
 import { getHost, hostStorage } from '../host';
-import { locale } from '@qapi/plugin-sdk/i18n';
+import { locale } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 
 const STORAGE_KEY = 'openapi-parser:locale';
 

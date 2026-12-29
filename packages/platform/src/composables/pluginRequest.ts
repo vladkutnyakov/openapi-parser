@@ -1,8 +1,8 @@
-import type { PluginContext } from '@qapi/plugin-runtime';
-import type { HostRequest, HostRequestResult, RequestBefore, RequestAfter, RequestInput, RequestService } from '@qapi/plugin-sdk';
+import type { PluginContext } from '@vladkutnyakov/qapi-plugin-runtime';
+import type { HostRequest, HostRequestResult, RequestBefore, RequestAfter, RequestInput, RequestService } from '@vladkutnyakov/qapi-plugin-sdk';
 import { getHost } from '../host';
 import { authorize } from '../auth';
-import type { RequestAuth } from '@qapi/plugin-sdk';
+import type { RequestAuth } from '@vladkutnyakov/qapi-plugin-sdk';
 
 interface TransformEntry<T> {
   fn: T;

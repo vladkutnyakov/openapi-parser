@@ -1,5 +1,5 @@
-import type { ErrorParams, SpecErrorCode } from '@qapi/core';
-import type { BrowserProfile, BrowserSessions, HostRequest, HostRequestResult, PickedFile, SpecLoadResult } from '@qapi/plugin-sdk/host';
+import type { ErrorParams, SpecErrorCode } from '@vladkutnyakov/qapi-core';
+import type { BrowserProfile, BrowserSessions, HostRequest, HostRequestResult, PickedFile, SpecLoadResult } from '@vladkutnyakov/qapi-plugin-sdk/host';
 
 /**
  * Контракт между preload и обеими половинами оболочки. Единственное место, где

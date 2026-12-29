@@ -7,8 +7,8 @@ import {
   type PluginEvents,
   type PluginStatus,
   type PluginStorage,
-} from '@qapi/plugin-runtime';
-import { CommandRegistry, type PluginCommand } from '@qapi/plugin-sdk';
+} from '@vladkutnyakov/qapi-plugin-runtime';
+import { CommandRegistry, type PluginCommand } from '@vladkutnyakov/qapi-plugin-sdk';
 import { hostStorage } from '../host';
 
 import { inspectPackage, runtimeId, withManifest, type StoredPlugin } from '../plugin-package';

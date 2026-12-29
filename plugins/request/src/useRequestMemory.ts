@@ -1,5 +1,5 @@
-import type { OpenApiSpec } from '@qapi/core';
-import type { HostRequestResult } from '@qapi/plugin-sdk';
+import type { OpenApiSpec } from '@vladkutnyakov/qapi-core';
+import type { HostRequestResult } from '@vladkutnyakov/qapi-plugin-sdk';
 
 /** Последнее состояние Try it для эндпоинта: живёт в памяти до перезагрузки страницы. */
 export interface RequestMemory {

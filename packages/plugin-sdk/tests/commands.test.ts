@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compilePlugin, PluginRuntime, ScopedService } from '@qapi/plugin-runtime';
+import { compilePlugin, PluginRuntime, ScopedService } from '@vladkutnyakov/qapi-plugin-runtime';
 import { CommandRegistry, PLUGIN_EXAMPLE } from '../src/commands';
 
 function compiled(code: string) {

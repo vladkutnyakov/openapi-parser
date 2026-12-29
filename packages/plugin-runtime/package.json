@@ -1,5 +1,5 @@
 {
-  "name": "@qapi/plugin-runtime",
+  "name": "@vladkutnyakov/qapi-plugin-runtime",
   "version": "0.1.0",
   "private": true,
   "type": "module",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PluginRuntime, ScopedService } from '@qapi/plugin-runtime';
-import type { PluginUi, SettingsService } from '@qapi/plugin-sdk';
+import { PluginRuntime, ScopedService } from '@vladkutnyakov/qapi-plugin-runtime';
+import type { PluginUi, SettingsService } from '@vladkutnyakov/qapi-plugin-sdk';
 import { activePanel, activeTab, visibleTabs } from '../src/composables/pluginTabs';
 import { toolbar, uiService } from '../src/composables/pluginUi';
 import { settingsService, pluginSettingsSections } from '../src/composables/pluginPreferences';

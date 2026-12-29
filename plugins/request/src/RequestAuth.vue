@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { EndpointEntry, OpenApiSpec } from '@qapi/core';
-import type { AuthService } from '@qapi/plugin-sdk';
-import { t } from '@qapi/plugin-sdk/i18n';
+import type { EndpointEntry, OpenApiSpec } from '@vladkutnyakov/qapi-core';
+import type { AuthService } from '@vladkutnyakov/qapi-plugin-sdk';
+import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 import { authSuggestions, isAnonymousRequest, openAuthEditor } from './requestAuth';
 
 const props = defineProps<{

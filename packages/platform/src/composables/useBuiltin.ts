@@ -1,5 +1,5 @@
 import { onBeforeUnmount, shallowRef } from 'vue';
-import type { QapiPlugin } from '@qapi/plugin-sdk';
+import type { QapiPlugin } from '@vladkutnyakov/qapi-plugin-sdk';
 import { compatible, withManifest } from '../plugin-package';
 import { hostStorage } from '../host';
 import { usePlugins } from './usePlugins';

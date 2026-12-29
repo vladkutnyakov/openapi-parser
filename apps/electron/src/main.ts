@@ -2,11 +2,11 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
-import { technicalError } from '@qapi/core';
+import { technicalError } from '@vladkutnyakov/qapi-core';
 import { loadSpecFromSource, type LoadOutcome } from '@qapi/node';
 import { oauthLogin } from '@qapi/node/oauth-login';
 import { sendHttpRequest, type HttpRequestInput } from '@qapi/node/request-sender';
-import type { BrowserProfile, SpecLoadResult } from '@qapi/plugin-sdk/host';
+import type { BrowserProfile, SpecLoadResult } from '@vladkutnyakov/qapi-plugin-sdk/host';
 import { isAuthVaultAvailable, loadAuthVault, saveAuthVault } from './auth-vault';
 import { CHANNELS } from './ipc';
 import { clearLogin, loginProfile, logoutProfile, openLogin, profileCookieNames, profileFetch, sessionFetch } from './request-sessions';

@@ -2,13 +2,13 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
   computeVirtualWindow, scrollTopForIndex,
-} from '@qapi/plugin-sdk/helpers';
+} from '@vladkutnyakov/qapi-plugin-sdk/helpers';
 import {
   endpointSectionTitle,
   groupEndpointsBySection,
   type EndpointEntry,
-} from '@qapi/core';
-import { t } from '@qapi/plugin-sdk/i18n';
+} from '@vladkutnyakov/qapi-core';
+import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 
 const props = defineProps<{
   endpoints: EndpointEntry[];

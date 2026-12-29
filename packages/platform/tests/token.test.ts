@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AuthProfile, HostBridge, HostRequest, HostRequestResult } from '@qapi/plugin-sdk';
+import type { AuthProfile, HostBridge, HostRequest, HostRequestResult } from '@vladkutnyakov/qapi-plugin-sdk';
 import { accessToken, clearTokenCache, LOOPBACK_REDIRECT_URI } from '../src/token';
 
 function ok(body: unknown): HostRequestResult {

@@ -32,10 +32,10 @@ Vite 7, Vue 3 (Composition API, script setup), TypeScript, Vitest. Моноре�
 
 Используйте только публичные входы пакетов из exports. Команда npm run check:boundaries проверяет импорты и циклы и входит в typecheck. Правила — scripts/check-boundaries.mjs.
 
-- packages/core (@qapi/core) — переносимая логика OpenAPI, индексация, резолвер, параметры, схемы, примеры и ошибки. Без UI, плагинов и Node.
-- packages/node (@qapi/node) — spec-loader.ts; @qapi/node/request-sender — HTTP. Для Vite configLoader runner важны явные .ts и прямой вход @qapi/core/errors.
-- packages/plugin-runtime (@qapi/plugin-runtime) — независимый от OpenAPI PluginRuntime, ScopedService, compilePlugin, события, очистка.
-- packages/plugin-sdk (@qapi/plugin-sdk) — definePlugin, QapiContext, QapiServices, события Qapi и команды. Подпути /host, /i18n, /helpers, /vue, /operation-pane.css. В src/host.ts — HostBridge, в src/i18n — словари. В src/vue — SchemaTree, useOperationData, useOperationCopy.
+- packages/core (@vladkutnyakov/qapi-core) — переносимая логика OpenAPI, индексация, резолвер, параметры, схемы, примеры и ошибки. Без UI, плагинов и Node.
+- packages/node (@qapi/node) — spec-loader.ts; @qapi/node/request-sender — HTTP. Для Vite configLoader runner важны явные .ts и прямой вход @vladkutnyakov/qapi-core/errors.
+- packages/plugin-runtime (@vladkutnyakov/qapi-plugin-runtime) — независимый от OpenAPI PluginRuntime, ScopedService, compilePlugin, события, очистка.
+- packages/plugin-sdk (@vladkutnyakov/qapi-plugin-sdk) — definePlugin, QapiContext, QapiServices, события Qapi и команды. Подпути /host, /i18n, /helpers, /vue, /operation-pane.css. В src/host.ts — HostBridge, в src/i18n — словари. В src/vue — SchemaTree, useOperationData, useOperationCopy.
 - packages/platform (@qapi/platform) — src/workspace.ts управляет сервисами, вкладками, навигацией, запуском и выгрузкой плагинов. Реализация хоста — src/host.ts; composables находятся здесь, не в ui.
 - packages/ui (@qapi/ui) — createQapiApp({ host, plugins? }), App.vue и общие компоненты. Не импортирует реализации плагинов.
 - plugins/overview, plugins/request, plugins/schemas — встроенные модули @qapi/overview, @qapi/request, @qapi/schemas. Используют только SDK, core, Vue и при необходимости highlight.js. Не импортируют platform, ui и оболочки.

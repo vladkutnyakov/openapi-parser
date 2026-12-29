@@ -11,8 +11,8 @@ import PluginFeedback from './components/PluginFeedback.vue';
 import {
   activePanel, blocks, hostStorage, invoke, overlays, toolbar, useAuth, useWorkspace, visiblePanels,
 } from '@qapi/platform';
-import type { QapiPlugin } from '@qapi/plugin-sdk';
-import { t } from '@qapi/plugin-sdk/i18n';
+import type { QapiPlugin } from '@vladkutnyakov/qapi-plugin-sdk';
+import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 
 const props = defineProps<{ plugins?: readonly QapiPlugin[] }>();
 const {

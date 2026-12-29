@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_PLUGIN_COMPILE_ERROR_CODES } from '@qapi/plugin-runtime';
+import { ALL_PLUGIN_COMPILE_ERROR_CODES } from '@vladkutnyakov/qapi-plugin-runtime';
 import {
   ALL_REQUEST_ERROR_CODES,
   ALL_SPEC_ERROR_CODES,
-} from '@qapi/core';
+} from '@vladkutnyakov/qapi-core';
 import { en } from '../src/i18n/en';
 import { ru } from '../src/i18n/ru';
 

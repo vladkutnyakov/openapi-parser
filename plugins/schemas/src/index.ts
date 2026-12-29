@@ -1,6 +1,6 @@
 import { h } from 'vue';
-import { definePlugin } from '@qapi/plugin-sdk';
-import { t } from '@qapi/plugin-sdk/i18n';
+import { definePlugin } from '@vladkutnyakov/qapi-plugin-sdk';
+import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 import SchemaPanel from './SchemaPanel.vue';
 
 export const schemasPlugin = definePlugin({
