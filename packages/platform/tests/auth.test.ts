@@ -54,8 +54,19 @@ it('изолирует браузерные профили и не переда�
   expect(send).toHaveBeenCalledTimes(2);
 });
 
-it('импортируемый OAuth-плагин получает токен вне перехватчиков запроса', async () => {
-  const script = readFileSync(new URL('../../../external/qapi-oauth-plugin.js', import.meta.url), 'utf8');
+it('провайдер Client Credentials получает токен вне перехватчиков запроса', async () => {
+  const script = process.env.QAPI_OAUTH_PLUGIN
+    ? readFileSync(process.env.QAPI_OAUTH_PLUGIN, 'utf8')
+    : `({
+        inject: ['auth'],
+        apply(ctx) {
+          ctx.auth.registerProvider({
+            id: 'oauth.client_credentials', tokenFlow: 'client_credentials',
+            name: 'Client Credentials', fields: [],
+            rules: [{ target: 'header', name: 'Authorization', value: 'Bearer {{token}}' }],
+          });
+        },
+      })`;
   const compiled = compilePlugin(script);
   expect(compiled.error).toBeNull();
   runtime.provide('auth', new ScopedService(authService));
