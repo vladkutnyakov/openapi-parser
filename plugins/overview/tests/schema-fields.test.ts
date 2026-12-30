@@ -62,6 +62,23 @@ describe('schema field tree', () => {
     ]);
   });
 
+  it('ветка allOf не дублирует объект в ячейке, но передаёт пример вложенным полям', () => {
+    const tree = buildSchemaFieldTree({
+      type: 'object',
+      properties: {
+        merged: {
+          type: 'object',
+          allOf: [{ type: 'object', properties: { code: { type: 'string' } } }],
+        },
+      },
+    }, spec, { merged: { code: 'A' } });
+
+    const branch = tree.rows[0]!.children[0]!;
+    expect(branch.name).toBe('allOf 1');
+    expect(branch.example).toBeUndefined();
+    expect(branch.children[0]).toMatchObject({ name: 'code', example: 'A' });
+  });
+
   it('форматирует пустые строки и объекты для компактной ячейки', () => {
     expect(formatFieldExample(undefined)).toBeUndefined();
     expect(formatFieldExample('')).toBe('""');

@@ -23,19 +23,30 @@ const issueText = computed(() => {
 
 <template>
   <p v-if="tree.issue" class="hint">{{ issueText }}</p>
-  <template v-else-if="!tree.rows.length">
-    <p class="root-type"><code>{{ tree.label }}</code></p>
-    <p v-if="tree.description" class="hint">{{ tree.description }}</p>
+  <template v-else>
+    <p v-if="!tree.rows.length" class="root-type"><code>{{ tree.label }}</code></p>
+    <p v-if="tree.description" class="root-desc">{{ tree.description }}</p>
     <div v-if="rootChips.length" class="root-chips">
       <span v-for="(chip, index) in rootChips" :key="index" class="chip">{{ chip }}</span>
     </div>
+    <FieldTable v-if="tree.rows.length" :rows="tree.rows" />
   </template>
-  <FieldTable v-else :rows="tree.rows" />
 </template>
 
 <style scoped>
+.hint {
+  margin: 10px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
 .root-type {
   margin: 0;
+}
+.root-desc {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
 .root-type code {
   color: var(--hl-title);
@@ -46,7 +57,7 @@ const issueText = computed(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  margin-top: 8px;
+  margin: 0 0 8px;
 }
 .chip {
   padding: 1px 6px;

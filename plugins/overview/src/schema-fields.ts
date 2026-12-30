@@ -100,10 +100,11 @@ function buildRow(
   const doc = describeSchemaNode(child.schema, spec, ancestors);
   const value = childExample(parentExample, child);
   const composition = child.kind === 'allOf' || child.kind === 'oneOf' || child.kind === 'anyOf';
-  const example = composition ? doc.example : value !== undefined ? value : doc.example;
+  const source = value !== undefined ? value : doc.example;
+  const example = composition ? doc.example : source;
   // Ветка композиции наследует пример родителя для вложенных полей, но не показывает
   // весь объект целиком в своей ячейке — он повторялся бы на каждом allOf.
-  const childrenExample = composition ? parentExample : example;
+  const childrenExample = source;
 
   const children = !doc.issue && depth < MAX_FIELD_DEPTH
     ? doc.children.flatMap((grand, index) => {

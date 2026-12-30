@@ -106,6 +106,9 @@ function enumSummary(row: FieldRow): string {
   color: var(--muted);
   font-size: 12px;
 }
+.labels > span:first-child {
+  padding-left: 18px;
+}
 .name-cell {
   display: flex;
   align-items: flex-start;
