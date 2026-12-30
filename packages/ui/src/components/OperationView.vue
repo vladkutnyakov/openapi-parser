@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue';
+import { computed, inject, shallowRef, watch } from 'vue';
 import UiIcon from './UiIcon.vue';
 import type { EndpointEntry, OpenApiSpec } from '@vladkutnyakov/qapi-core';
 import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 import { getHost, activeTab, openTab, visibleTabs } from '@qapi/platform';
-import { useOperationCopy } from '@vladkutnyakov/qapi-plugin-sdk/vue';
+import { requestEnvironment, useOperationCopy } from '@vladkutnyakov/qapi-plugin-sdk/vue';
 import PluginSurfaces from './PluginSurfaces.vue';
 
 const props = defineProps<{
@@ -25,7 +25,7 @@ const emit = defineEmits<{
 }>();
 
 const { copied, copy } = useOperationCopy(text => getHost().copyText(text));
-const serverUrl = computed(() => props.spec?.servers?.[0]?.url);
+const { selectedServer: serverUrl } = inject(requestEnvironment)!;
 const endpointUrl = computed(() => `${serverUrl.value ?? ''}${props.entry?.path ?? ''}`);
 const tabActions = computed(() => visibleTabs.value.filter(tab => tab.actionTitle));
 

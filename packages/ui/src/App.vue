@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
+import { requestEnvironment } from '@vladkutnyakov/qapi-plugin-sdk/vue';
 import UiIcon from './components/UiIcon.vue';
 import SpecSourceBar from './components/SpecSourceBar.vue';
 import EndpointList from './components/EndpointList.vue';
@@ -32,9 +33,28 @@ function openSource() {
   specBar.value?.focusSource();
 }
 
+const servers = computed(() => (spec.value?.servers ?? []).flatMap(s =>
+  typeof s.url === 'string' && s.url ? [{ url: s.url, description: s.description }] : [],
+));
+let serverKey = '';
+const selectedServer = ref('');
+watch(spec, current => {
+  // Источник привязываем к загрузке, а не к черновику в строке ввода.
+  const key = sessionSource.value || recent.value[0]?.source;
+  serverKey = current && key ? `openapi-parser:request-server:${key}` : '';
+  const saved = serverKey ? hostStorage.get(serverKey) : null;
+  selectedServer.value = servers.value.find(s => s.url === saved)?.url ?? servers.value[0]?.url ?? '';
+}, { immediate: true });
+
+function selectServer(url: string) {
+  selectedServer.value = url;
+  if (serverKey) hostStorage.set(serverKey, url);
+}
+provide(requestEnvironment, { servers, selectedServer: computed(() => selectedServer.value), selectServer });
+
 function specOrigin(source: string): string {
   const base = /^https?:\/\//i.test(source) ? source : undefined;
-  const server = spec.value?.servers?.[0]?.url;
+  const server = selectedServer.value;
   try {
     if (server) return new URL(server, base).origin;
     return base ? new URL(base).origin : '';

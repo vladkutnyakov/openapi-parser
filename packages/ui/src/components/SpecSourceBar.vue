@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import UiIcon from './UiIcon.vue';
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { requestEnvironment } from '@vladkutnyakov/qapi-plugin-sdk/vue';
 import type { OpenApiSpec } from '@vladkutnyakov/qapi-core';
 import { filterRecentSources, type RecentSource } from '@vladkutnyakov/qapi-plugin-sdk/helpers';
 import type { AuthPrompt } from '@qapi/platform';
@@ -14,6 +15,7 @@ const model = defineModel<string>({ required: true });
 const { theme, toggle } = useTheme();
 const { locale, toggle: toggleLocale } = useLocale();
 const host = getHost();
+const { servers, selectedServer, selectServer } = inject(requestEnvironment)!;
 
 const props = defineProps<{
   loading: boolean;
@@ -365,6 +367,18 @@ function highlight(text: string): { text: string; match: boolean }[] {
         <UiIcon name="search" />
         <span>{{ t('workspace.search') }}</span><kbd>Ctrl K</kbd>
       </button>
+      <select
+        v-if="servers.length > 1"
+        class="environment"
+        :aria-label="t('requestAuth.environment')"
+        :title="selectedServer"
+        :value="selectedServer"
+        @change="selectServer(($event.target as HTMLSelectElement).value)"
+      >
+        <option v-for="server in servers" :key="server.url" :value="server.url">
+          {{ server.description || server.url }}
+        </option>
+      </select>
       <button class="theme-btn preferences" :title="t('plugins.settings')" :aria-label="t('plugins.settings')" @click="settings?.showModal()">
         <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
           <path d="M2 5h4m4 0h8M2 15h8m4 0h4" />
@@ -607,6 +621,16 @@ function highlight(text: string): { text: string; match: boolean }[] {
   cursor: default;
 }
 .brand, .project, .preferences { height: 34px; background: transparent; border: none; font-weight: 600; }
+.environment {
+  max-width: min(20vw, 220px);
+  height: var(--control-height);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  padding: 0 6px;
+  text-overflow: ellipsis;
+}
 .preferences {
   display: flex;
   align-items: center;

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { buildQueryString, mediaExampleValue, parameterExampleValue, substitutePath, type EndpointEntry, type OpenApiSpec } from '@vladkutnyakov/qapi-core';
 import type { AuthService, HostBridge, HostRequest, HostRequestResult, HostStorage, RequestAuth as RequestAuthContext } from '@vladkutnyakov/qapi-plugin-sdk';
 import { t, type MessageKey } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
-import { useOperationCopy, useOperationData } from '@vladkutnyakov/qapi-plugin-sdk/vue';
+import { requestEnvironment, useOperationCopy, useOperationData } from '@vladkutnyakov/qapi-plugin-sdk/vue';
 import { getRequestMemory, setRequestMemory } from './useRequestMemory';
 import RequestAuth from './RequestAuth.vue';
 import RequestDiagnostics from './RequestDiagnostics.vue';
@@ -28,29 +28,7 @@ const props = defineProps<{
 const { copied, copy } = useOperationCopy((text) => props.writeText(text));
 const { parameters, orderedParameters, overviewContentTypes } = useOperationData(props);
 const authSource = computed(() => props.sessionSource || props.getSource() || '');
-const servers = computed(() =>
-  (props.spec?.servers ?? []).flatMap((server) =>
-    typeof server.url === 'string' && server.url
-      ? [{ url: server.url, description: server.description }]
-      : [],
-  ),
-);
-const serverKey = computed(() => `openapi-parser:request-server:${authSource.value}`);
-const selectedServer = ref('');
-const serverUrl = computed(() => selectedServer.value || undefined);
-watch(
-  [servers, authSource],
-  () => {
-    const urls = servers.value.map((server) => server.url);
-    const saved = authSource.value ? props.storage.get(serverKey.value) : null;
-    selectedServer.value = saved && urls.includes(saved) ? saved : (urls[0] ?? '');
-  },
-  { immediate: true },
-);
-function selectServer(url: string) {
-  selectedServer.value = url;
-  if (authSource.value) props.storage.set(serverKey.value, url);
-}
+const { servers, selectedServer: serverUrl, selectServer } = inject(requestEnvironment)!;
 const anonymous = computed(() => isAnonymousRequest(props.spec, props.endpoint));
 const authId = computed(() => props.auth.selection(authSource.value, props.endpoint.id)
   || (anonymous.value ? 'none' : props.auth.selection(authSource.value)) || 'session');
@@ -72,7 +50,7 @@ const result = ref<HostRequestResult | null>(null);
 const section = ref<'params' | 'body' | 'auth'>('params');
 const showHeaders = ref(false);
 const requestUrl = computed(() =>
-  selectedServer.value + substitutePath(props.endpoint.path, valuesOf('path')) + buildQueryString(valuesOf('query')),
+  serverUrl.value + substitutePath(props.endpoint.path, valuesOf('path')) + buildQueryString(valuesOf('query')),
 );
 
 /** Начальные значения формы из примеров спеки: параметр заполняется, только если пример задан. */
@@ -245,7 +223,7 @@ async function sendRequest() {
       <section v-if="serverUrl" class="docs-section">
         <RequestEnvironment
           :servers="servers"
-          :model-value="selectedServer"
+          :model-value="serverUrl"
           @update:model-value="selectServer"
         />
         <div class="request-line">
