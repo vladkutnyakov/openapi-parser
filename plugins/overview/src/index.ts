@@ -10,14 +10,14 @@ export const overviewPlugin = definePlugin({
     permissions: ['ui', 'spec', 'clipboard'], dependencies: {},
   },
   title: () => t('docs.overview'),
-  inject: ['ui', 'clipboard'],
+  inject: ['ui', 'clipboard', 'app'],
   apply(ctx) {
     ctx.ui.registerTab({
       id: 'builtin:overview',
       get title() { return t('docs.overview'); },
       order: -2,
       component: ({ spec, endpoint, active }: ViewData) => h(OperationOverview, {
-        endpoint, spec, active, writeText: ctx.clipboard.writeText,
+        endpoint, spec, active, writeText: ctx.clipboard.writeText, storage: ctx.app.storage,
       }),
     });
   },

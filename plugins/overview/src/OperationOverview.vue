@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, inject, ref, watch } from 'vue';
 import { parameterExampleValue, resolveDocumentedObject, schemaSummary, type EndpointEntry, type OpenApiSpec } from '@vladkutnyakov/qapi-core';
+import type { HostStorage } from '@vladkutnyakov/qapi-plugin-sdk';
 import { renderMarkdown } from '@vladkutnyakov/qapi-plugin-sdk/helpers';
 import { t, type MessageKey } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
-import { SchemaTree, overviewMedia, useOperationCopy, useOperationData, type OverviewMedia } from '@vladkutnyakov/qapi-plugin-sdk/vue';
+import {
+  requestEnvironment, SchemaTree, overviewMedia, useOperationCopy, useOperationData,
+  type OverviewMedia,
+} from '@vladkutnyakov/qapi-plugin-sdk/vue';
+import { buildRequestSample, formatExampleValue, highlightJson } from './overview-sample';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
@@ -11,9 +16,64 @@ const props = defineProps<{
   spec: OpenApiSpec | null;
   active: boolean;
   writeText: (text: string) => Promise<void>;
+  storage?: HostStorage;
 }>();
 const { copied, copy } = useOperationCopy((text) => props.writeText(text));
 const { orderedParameters, overviewRequestBody, overviewContentTypes } = useOperationData(props);
+const environment = inject(requestEnvironment, null);
+const serverUrl = computed(() => environment?.selectedServer.value || props.spec?.servers?.[0]?.url || '');
+
+const SPLIT_KEY = 'openapi-parser:overview-split';
+const DEFAULT_SHARE = 58;
+const MIN_SHARE = 42;
+const MAX_SHARE = 65;
+
+function readShare(): number {
+  const raw = Number(props.storage?.get(SPLIT_KEY));
+  return Number.isFinite(raw) && raw > 0 ? Math.min(MAX_SHARE, Math.max(MIN_SHARE, raw)) : DEFAULT_SHARE;
+}
+
+const share = ref(readShare());
+const columns = ref<HTMLElement | null>(null);
+let resizePointer: number | null = null;
+
+function setShare(value: number) {
+  share.value = Math.round(Math.min(MAX_SHARE, Math.max(MIN_SHARE, value)));
+}
+
+function resizeBy(clientX: number) {
+  const rect = columns.value?.getBoundingClientRect();
+  if (!rect || rect.width === 0) return;
+  setShare(((clientX - rect.left) / rect.width) * 100);
+}
+
+function startResize(event: PointerEvent) {
+  resizePointer = event.pointerId;
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+}
+
+function moveResize(event: PointerEvent) {
+  if (resizePointer === event.pointerId) resizeBy(event.clientX);
+}
+
+function endResize(event: PointerEvent) {
+  if (resizePointer !== event.pointerId) return;
+  resizePointer = null;
+  const target = event.currentTarget as HTMLElement;
+  if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
+}
+
+function resetShare() {
+  setShare(DEFAULT_SHARE);
+}
+
+function onGripKey(event: KeyboardEvent) {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  event.preventDefault();
+  setShare(share.value + (event.key === 'ArrowLeft' ? -2 : 2));
+}
+
+watch(share, value => props.storage?.set(SPLIT_KEY, String(value)));
 const PARAM_GROUPS: Record<string, MessageKey> = {
   path: 'docs.pathParams',
   query: 'docs.queryParams',
@@ -69,6 +129,81 @@ const overviewResponses = computed(() =>
 );
 
 const firstSuccess = computed(() => overviewResponses.value.find(r => r.tone === 'ok'));
+const defaultStatus = computed(() => firstSuccess.value?.status ?? overviewResponses.value[0]?.status ?? '');
+const sampleMode = ref<'json' | 'curl'>('json');
+const selectedStatus = ref('');
+const openStatuses = ref(new Set<string>());
+
+function resetSampleState() {
+  selectedStatus.value = defaultStatus.value;
+  openStatuses.value = new Set(selectedStatus.value ? [selectedStatus.value] : []);
+}
+
+watch(() => [props.endpoint?.id, props.spec] as const, resetSampleState, { immediate: true });
+
+function selectResponse(status: string) {
+  selectedStatus.value = status;
+  openStatuses.value = new Set(openStatuses.value).add(status);
+}
+
+function onResponseToggle(status: string, event: Event) {
+  const details = event.target as HTMLDetailsElement;
+  if (details.open) selectResponse(status);
+  else if (openStatuses.value.has(status)) {
+    const next = new Set(openStatuses.value);
+    next.delete(status);
+    openStatuses.value = next;
+  }
+}
+
+function pickSampleMedia(media: OverviewMedia[]): OverviewMedia | undefined {
+  return media.find(item => item.type.toLowerCase().includes('json') && item.exampleValue !== undefined)
+    ?? media.find(item => item.exampleValue !== undefined)
+    ?? media[0];
+}
+
+const requestMedia = computed(() => pickSampleMedia(overviewContentTypes.value));
+const requestBody = computed(() => (
+  requestMedia.value && requestMedia.value.exampleValue !== undefined
+    ? { type: requestMedia.value.type, value: requestMedia.value.exampleValue }
+    : null
+));
+const responseMedia = computed(() => {
+  const response = overviewResponses.value.find(item => item.status === selectedStatus.value)
+    ?? overviewResponses.value[0];
+  return pickSampleMedia(response?.media ?? []);
+});
+const requestSample = computed(() => buildRequestSample({
+  method: props.endpoint.method,
+  path: props.endpoint.path,
+  serverUrl: serverUrl.value,
+  parameters: orderedParameters.value,
+  spec: props.spec,
+  body: requestBody.value,
+  acceptedType: responseMedia.value?.type,
+}));
+const requestJsonText = computed(() => requestSample.value.bodyText ?? `${props.endpoint.method} ${requestSample.value.url}`);
+const requestCopyText = computed(() => sampleMode.value === 'curl' ? requestSample.value.curl : requestJsonText.value);
+const requestCopyKey = computed(() => `overview-request:${sampleMode.value}`);
+const requestLabel = computed(() => (
+  sampleMode.value === 'json' && requestSample.value.bodyText !== null
+    ? t('docs.requestBody')
+    : t('docs.requestSample')
+));
+const requestTokens = computed(() => highlightJson(requestJsonText.value));
+const responseText = computed(() => (
+  responseMedia.value ? formatExampleValue(responseMedia.value.exampleValue, responseMedia.value.type) : null
+));
+const responseTokens = computed(() => (responseText.value ? highlightJson(responseText.value) : []));
+const responseCopyKey = computed(() => `overview-response:${selectedStatus.value}`);
+
+function copyRequest() {
+  void copy(requestCopyText.value, requestCopyKey.value);
+}
+
+function copyResponse() {
+  if (responseText.value) void copy(responseText.value, responseCopyKey.value);
+}
 const overviewEmpty = computed(
   () =>
     !props.endpoint?.operation.description &&
@@ -78,29 +213,19 @@ const overviewEmpty = computed(
     !responses.value.length,
 );
 
-function exampleText(media: OverviewMedia): string {
-  const value = media.exampleValue;
-  if (value === undefined) return '';
-  if (media.type.toLowerCase().includes('json') || typeof value === 'object') {
-    try {
-      return JSON.stringify(value, null, 2);
-    } catch {
-      return String(value);
-    }
-  }
-  return String(value);
-}
 </script>
 
 <template>
-    <div class="pane-inner">
-      <!-- description из спеки — чужой текст; HTML в нём экранирован рендерером -->
-      <div
-        v-if="endpoint.operation.description"
-        class="description"
-        v-html="renderMarkdown(endpoint.operation.description)"
-      ></div>
+  <div class="pane-inner" :style="{ '--overview-share': `${share}%` }">
+    <!-- description из спеки — чужой текст; HTML в нём экранирован рендерером -->
+    <div
+      v-if="endpoint.operation.description"
+      class="description overview-head"
+      v-html="renderMarkdown(endpoint.operation.description)"
+    ></div>
 
+    <div ref="columns" class="overview-columns">
+      <div class="overview-contract">
       <details v-for="group in parameterGroups" :key="`${endpoint.id}:${group.in}`" class="docs-section" open>
         <summary>{{ group.title }}</summary>
         <!-- Своя полоса прокрутки: широкая таблица не должна тянуть за собой всю панель -->
@@ -170,31 +295,19 @@ function exampleText(media: OverviewMedia): string {
             />
             <p v-else class="hint">{{ t('docs.schemaMissing') }}</p>
           </div>
-          <details v-if="media.exampleValue !== undefined" class="example">
-            <summary>
-              <svg class="example-caret" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M4.5 6l3.5 4 3.5-4" />
-              </svg>
-              {{ t('docs.example') }}
-            </summary>
-            <div class="example-content">
-              <button
-                class="copy-example"
-                :class="{ 'copy-example--done': copied === `body:${media.type}` }"
-                type="button"
-                @click="copy(exampleText(media), `body:${media.type}`)"
-              >
-                {{ copied === `body:${media.type}` ? t('output.copied') : t('docs.copyExample') }}
-              </button>
-              <pre>{{ exampleText(media) }}</pre>
-            </div>
-          </details>
         </div>
       </details>
 
       <section v-if="overviewResponses.length" class="docs-section">
         <h3>{{ t('docs.responses') }}</h3>
-        <details v-for="r in overviewResponses" :key="`${endpoint.id}:${r.status}`" class="response" :open="r === firstSuccess">
+        <details
+          v-for="r in overviewResponses"
+          :key="`${endpoint.id}:${r.status}`"
+          class="response"
+          :class="{ 'response--selected': r.status === selectedStatus }"
+          :open="openStatuses.has(r.status)"
+          @toggle="onResponseToggle(r.status, $event)"
+        >
           <summary class="response-head">
             <span class="status-pill" :class="`status-pill--${r.tone}`">{{ r.status }}</span>
             <!-- description ответа приходит из спеки и не переводится -->
@@ -219,51 +332,305 @@ function exampleText(media: OverviewMedia): string {
               />
               <p v-else class="hint">{{ t('docs.schemaMissing') }}</p>
             </div>
-            <details v-if="media.exampleValue !== undefined" class="example">
-              <summary>
-                <svg class="example-caret" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M4.5 6l3.5 4 3.5-4" />
-                </svg>
-                {{ t('docs.example') }}
-              </summary>
-              <div class="example-content">
-                <button
-                  class="copy-example"
-                  :class="{ 'copy-example--done': copied === `response:${r.status}:${media.type}` }"
-                  type="button"
-                  @click="copy(exampleText(media), `response:${r.status}:${media.type}`)"
-                >
-                  {{
-                    copied === `response:${r.status}:${media.type}`
-                      ? t('output.copied')
-                      : t('docs.copyExample')
-                  }}
-                </button>
-                <pre>{{ exampleText(media) }}</pre>
-              </div>
-            </details>
           </div>
           <p v-if="!r.unresolvedRef && !r.media.length" class="muted">{{ t('docs.noContent') }}</p>
         </details>
       </section>
 
       <p v-if="overviewEmpty" class="muted">{{ t('docs.emptyOverview') }}</p>
+      </div>
+
+      <div
+        class="overview-grip"
+        role="separator"
+        aria-orientation="vertical"
+        :aria-label="t('docs.resizeOverview')"
+        :aria-valuenow="share"
+        :aria-valuemin="MIN_SHARE"
+        :aria-valuemax="MAX_SHARE"
+        tabindex="0"
+        @pointerdown="startResize"
+        @pointermove="moveResize"
+        @pointerup="endResize"
+        @pointercancel="endResize"
+        @dblclick="resetShare"
+        @keydown="onGripKey"
+      ></div>
+
+      <aside class="overview-samples" :aria-label="t('docs.samples')">
+        <div class="sample-switch" role="group" :aria-label="t('docs.samples')">
+          <button
+            class="sample-tab"
+            :class="{ 'sample-tab--active': sampleMode === 'json' }"
+            type="button"
+            :aria-pressed="sampleMode === 'json'"
+            @click="sampleMode = 'json'"
+          >JSON</button>
+          <button
+            class="sample-tab"
+            :class="{ 'sample-tab--active': sampleMode === 'curl' }"
+            type="button"
+            :aria-pressed="sampleMode === 'curl'"
+            @click="sampleMode = 'curl'"
+          >cURL</button>
+        </div>
+
+        <section class="sample-block">
+          <div class="sample-head">
+            <h3 class="sample-title">{{ requestLabel }}</h3>
+            <button
+              class="sample-copy"
+              type="button"
+              :title="t('docs.copyExample')"
+              :aria-label="t('docs.copyExample')"
+              @click="copyRequest"
+            >
+              <svg v-if="copied === requestCopyKey" class="sample-icon sample-icon--ok" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3.5 8.5l3 3 6-6" />
+              </svg>
+              <svg v-else class="sample-icon" viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="5.5" y="5.5" width="8" height="9" rx="1.5" />
+                <path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1" />
+              </svg>
+            </button>
+          </div>
+          <pre v-if="sampleMode === 'curl'" class="sample-pre"><code>{{ requestSample.curl }}</code></pre>
+          <pre v-else class="sample-pre"><code><span v-for="(token, index) in requestTokens" :key="index" :class="token.cls">{{ token.text }}</span></code></pre>
+        </section>
+
+        <section class="sample-block">
+          <div class="sample-head">
+            <h3 class="sample-title">{{ t('docs.responseSample') }}</h3>
+            <div v-if="overviewResponses.length" class="sample-statuses" role="group" :aria-label="t('docs.responses')">
+              <button
+                v-for="r in overviewResponses"
+                :key="r.status"
+                class="sample-status"
+                :class="`status-pill--${r.tone}`"
+                type="button"
+                :aria-pressed="r.status === selectedStatus"
+                :title="r.description"
+                @click="selectResponse(r.status)"
+              >{{ r.status }}</button>
+            </div>
+            <button
+              v-if="responseText"
+              class="sample-copy"
+              type="button"
+              :title="t('docs.copyExample')"
+              :aria-label="t('docs.copyExample')"
+              @click="copyResponse"
+            >
+              <svg v-if="copied === responseCopyKey" class="sample-icon sample-icon--ok" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3.5 8.5l3 3 6-6" />
+              </svg>
+              <svg v-else class="sample-icon" viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="5.5" y="5.5" width="8" height="9" rx="1.5" />
+                <path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1" />
+              </svg>
+            </button>
+          </div>
+          <pre v-if="responseText" class="sample-pre"><code><span v-for="(token, index) in responseTokens" :key="index" :class="token.cls">{{ token.text }}</span></code></pre>
+          <p v-else class="hint">{{ t('docs.noExample') }}</p>
+        </section>
+      </aside>
     </div>
+  </div>
 </template>
 
 <style scoped src="@vladkutnyakov/qapi-plugin-sdk/operation-pane.css"></style>
 <style scoped>
 /* Обзор занимает всю ширину рабочей области, как в мокапе. */
 .pane-inner {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
   max-width: none;
   margin-inline: 0;
+  padding: 16px 20px 20px;
+  overflow: hidden;
+  container-type: inline-size;
 }
-/* Секции разделяются линией, а не карточкой каждая: описаний и ответов бывает много.
-   Поля формы — не секции: линия между ними резала бы одну форму на куски. */
-.pane-inner > .docs-section:not(:first-child) {
+.overview-head {
+  flex: none;
+}
+.overview-columns {
+  display: grid;
+  grid-template-columns: minmax(0, var(--overview-share)) 16px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  margin-top: 20px;
+}
+.overview-contract,
+.overview-samples {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 0 10px 12px 0;
+}
+.overview-samples {
+  padding: 0 0 12px 10px;
+}
+.overview-contract > .docs-section:not(:first-child) {
   margin-top: 20px;
   padding-top: 18px;
   border-top: 1px solid var(--border);
+}
+.overview-contract .table th,
+.overview-contract .table td,
+.overview-contract .desc-line {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.overview-grip {
+  display: grid;
+  justify-items: center;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.overview-grip::before {
+  content: '';
+  width: 1px;
+  height: 100%;
+  background: var(--border);
+}
+.overview-grip:hover::before,
+.overview-grip:focus-visible::before,
+.overview-grip:active::before {
+  width: 3px;
+  background: var(--accent);
+}
+.overview-grip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.sample-switch,
+.sample-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sample-switch {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.sample-tab,
+.sample-status,
+.sample-copy {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.sample-tab {
+  padding: 6px 12px;
+  border-radius: 5px;
+  color: var(--muted);
+  font: 12px var(--font-ui);
+}
+.sample-tab:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.sample-tab--active {
+  background: var(--selected);
+  color: var(--accent);
+  font-weight: 600;
+}
+.sample-block {
+  margin-top: 18px;
+}
+.sample-head {
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.sample-title {
+  margin: 0 auto 0 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.sample-statuses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.sample-status {
+  padding: 4px 7px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font: 600 12px/1.5 var(--font-mono);
+}
+.sample-status:hover {
+  background: var(--hover);
+}
+.sample-status[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--selected);
+}
+.sample-copy {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 5px;
+  color: var(--muted);
+}
+.sample-copy:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.sample-icon {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sample-icon--ok {
+  color: var(--success);
+  stroke-width: 1.8;
+}
+.sample-pre {
+  margin: 0;
+  padding: 14px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font: 12px/1.6 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 780px) {
+  .overview-columns {
+    display: block;
+    overflow: auto;
+  }
+  .overview-grip {
+    display: none;
+  }
+  .overview-contract,
+  .overview-samples {
+    overflow: visible;
+    padding: 0;
+  }
+  .overview-samples {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+  }
 }
 .description {
   font-size: 13px;
@@ -382,6 +749,9 @@ function exampleText(media: OverviewMedia): string {
   border-radius: 6px;
   background: transparent;
 }
+.response--selected {
+  border-color: var(--accent);
+}
 .response-types {
   margin-left: auto;
   color: var(--muted);
@@ -450,86 +820,5 @@ function exampleText(media: OverviewMedia): string {
 }
 .response .content-type + .content-type {
   margin-top: 10px;
-}
-.example {
-  flex: 1 0 100%;
-  min-width: 0;
-  margin-top: 6px;
-  font-size: 12px;
-}
-/* Пример — тихий раскрывающийся блок: рамка остаётся только у карточки ответа */
-.example summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  width: max-content;
-  padding: 4px 2px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--muted);
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.4;
-  list-style: none;
-  cursor: pointer;
-  user-select: none;
-}
-.example summary::-webkit-details-marker {
-  display: none;
-}
-.example-caret {
-  width: 12px;
-  height: 12px;
-  flex: none;
-  color: var(--accent);
-}
-.example[open] .example-caret {
-  transform: rotate(180deg);
-}
-.example summary:hover,
-.example[open] summary {
-  color: var(--text);
-}
-.example-content {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 4px;
-  padding: 10px;
-  border-radius: 6px;
-  background: var(--panel);
-}
-.copy-example {
-  padding: 4px 6px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--accent);
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.copy-example:hover {
-  background: var(--hover);
-}
-.copy-example--done {
-  color: var(--success);
-}
-.example pre {
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  max-height: 240px;
-  overflow: auto;
-  border: 0;
-  background: transparent;
-  font-size: 12px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  word-break: break-word;
 }
 </style>
