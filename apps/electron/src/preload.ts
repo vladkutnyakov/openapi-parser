@@ -1,9 +1,23 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { CHANNELS } from './ipc';
+import { CODEX_CHANNELS as codex, type CodexEvent, type CodexService } from '../../../packages/plugin-sdk/src/codex';
 
 // contextIsolation: страница видит только этот объект — Node и ipcRenderer ей недоступны,
 // поэтому все привилегированные операции идут через main.
 contextBridge.exposeInMainWorld('desktop', {
+  codex: {
+    status: () => ipcRenderer.invoke(codex.status),
+    login: () => ipcRenderer.invoke(codex.login),
+    logout: () => ipcRenderer.invoke(codex.logout),
+    chat: (id, text, options) => ipcRenderer.invoke(codex.chat, id, text, options),
+    cancel: id => ipcRenderer.invoke(codex.cancel, id),
+    toolResult: (id, result) => ipcRenderer.invoke(codex.toolResult, id, result),
+    subscribe(fn) {
+      const receive = (_event: unknown, data: CodexEvent) => fn(data);
+      ipcRenderer.on(codex.event, receive);
+      return () => { ipcRenderer.off(codex.event, receive); };
+    },
+  } satisfies CodexService,
   async streamPost(id: string, url: string, token: string, body: string, onText: (text: string) => void) {
     const receive = (_event: unknown, key: string, text: string) => {
       if (key === id) onText(text);

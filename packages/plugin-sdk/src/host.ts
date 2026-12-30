@@ -5,6 +5,7 @@
 
 import type { ErrorParams, RequestErrorCode, RequestFile, RequestMultipartPart, SpecErrorCode } from '@vladkutnyakov/qapi-core';
 import type { Locale } from './i18n/types';
+import type { CodexService } from './codex';
 
 /**
  * Результат загрузки спеки; `needsAuth` — источник закрыт авторизацией.
@@ -103,6 +104,7 @@ export interface BrowserSessions {
 }
 
 export interface HostBridge {
+  codex?: CodexService;
   /** Поток UTF-8 без cookies и перенаправлений, если оболочка поддерживает. */
   streamPost?(url: string, token: string, body: string, onText: (chunk: string) => void, signal: AbortSignal): Promise<void>;
   authVault?: { load(): Promise<string | null>; save(data: string): Promise<void> };

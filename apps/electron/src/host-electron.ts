@@ -22,6 +22,7 @@ export function createElectronHost(): HostBridge {
   return {
     // окно — обычная страница Chromium, поэтому навигация живёт в hash, как в вебе
     kind: 'web',
+    codex: api.codex,
 
     // navigator.language бывает 'ru-RU', 'ru', 'en-GB' — приводим к нашим двум
     locale: navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en',

@@ -17,6 +17,7 @@ export * from './auth';
 
 export * from './commands';
 export * from './host';
+export type * from './codex';
 export * from './preferences';
 export * from './request';
 export * from './ui';
@@ -30,6 +31,7 @@ export interface QapiServices {
     readonly locale: Locale;
     readonly sdkVersion: string;
     readonly streamPost?: HostBridge['streamPost'];
+    readonly codex?: HostBridge['codex'];
     readonly managerOpen: boolean;
     readonly typeActions: TypeAction[];
     readonly storage: HostStorage;

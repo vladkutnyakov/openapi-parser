@@ -9,6 +9,7 @@ import { sendHttpRequest, type HttpRequestInput } from '@qapi/node/request-sende
 import type { BrowserProfile, RequestFile, SpecLoadResult } from '@vladkutnyakov/qapi-plugin-sdk/host';
 import { isAuthVaultAvailable, loadAuthVault, saveAuthVault } from './auth-vault';
 import { CHANNELS } from './ipc';
+import { registerCodex } from './codex';
 import {
   getPluginSecret,
   isPluginSecretsAvailable,
@@ -56,6 +57,7 @@ function toSpecResult(outcome: LoadOutcome, source: string): SpecLoadResult {
 }
 
 function registerIpc() {
+  registerCodex();
   ipcMain.handle(CHANNELS.loadSpec, async (_event, id: string, source: string) => {
     const controller = new AbortController();
     inflight.set(id, controller);
