@@ -97,8 +97,8 @@ function exampleText(media: OverviewMedia): string {
         v-html="renderMarkdown(endpoint.operation.description)"
       ></div>
 
-      <section v-for="group in parameterGroups" :key="group.in" class="docs-section">
-        <h3>{{ group.title }}</h3>
+      <details v-for="group in parameterGroups" :key="`${endpoint.id}:${group.in}`" class="docs-section" open>
+        <summary>{{ group.title }}</summary>
         <!-- Своя полоса прокрутки: широкая таблица не должна тянуть за собой всю панель -->
         <div class="table-wrap">
           <table class="table">
@@ -134,15 +134,15 @@ function exampleText(media: OverviewMedia): string {
             </tbody>
           </table>
         </div>
-      </section>
+      </details>
 
-      <section v-if="overviewContentTypes.length || bodyUnresolved" class="docs-section">
-        <h3>
+      <details v-if="overviewContentTypes.length || bodyUnresolved" :key="endpoint.id" class="docs-section" open>
+        <summary>
           {{ t('docs.requestBody')
           }}<span v-if="overviewRequestBody?.required" class="section-meta">
             · {{ t('docs.required') }}</span
           >
-        </h3>
+        </summary>
         <p v-if="bodyUnresolved" class="hint">
           {{ t('docs.schemaUnresolved') }} <code>{{ bodyRef }}</code>
         </p>
@@ -182,7 +182,7 @@ function exampleText(media: OverviewMedia): string {
             </div>
           </details>
         </div>
-      </section>
+      </details>
 
       <section v-if="overviewResponses.length" class="docs-section">
         <h3>{{ t('docs.responses') }}</h3>
@@ -285,7 +285,7 @@ function exampleText(media: OverviewMedia): string {
   overflow: auto;
   font-size: 12px;
 }
-.docs-section h3 {
+.docs-section h3, .docs-section > summary {
   margin: 0 0 12px;
   color: var(--text);
   font-size: 15px;
@@ -387,6 +387,14 @@ function exampleText(media: OverviewMedia): string {
   font: 11px var(--font-mono);
   overflow-wrap: anywhere;
 }
+.docs-section > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.docs-section:not([open]) > summary { margin-bottom: 0; }
+.docs-section > summary::before,
 .response-head::before {
   content: '';
   width: 6px;
@@ -396,6 +404,7 @@ function exampleText(media: OverviewMedia): string {
   border-width: 1.5px 1.5px 0 0;
   transform: rotate(45deg);
 }
+.docs-section[open] > summary::before,
 .response[open] > summary::before { transform: rotate(135deg); }
 .response-head {
   display: flex;
