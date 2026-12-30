@@ -30,6 +30,7 @@ const headingKey = computed<MessageKey>(() =>
 // состояние фильтров живёт в URL (см. useUrlState), сюда приходит через v-model
 const search = defineModel<string>('search', { required: true });
 const methodFilter = defineModel<string>('method', { required: true });
+const methodsOpen = ref(true);
 
 const methods = computed(() => ['ALL', ...new Set(props.endpoints.map((e) => e.method))]);
 
@@ -219,6 +220,20 @@ watch(
         :aria-label="t('workspace.search')"
       />
       <button
+        type="button"
+        class="method-toggle"
+        :class="{ 'method-toggle--active': methodFilter !== 'ALL' }"
+        :aria-expanded="methodsOpen"
+        :title="t('endpoints.methodFilter')"
+        :aria-label="`${t('endpoints.methodFilter')}: ${methodFilter === 'ALL' ? t('endpoints.all') : methodFilter}`"
+        @click="methodsOpen = !methodsOpen"
+      >
+        <span v-if="!methodsOpen && methodFilter !== 'ALL'">{{ methodFilter }}</span>
+        <svg v-else class="icon" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 4h12M4 8h8M6 12h4" />
+        </svg>
+      </button>
+      <button
         class="collapse-btn"
         type="button"
         :title="t('endpoints.collapse')"
@@ -230,7 +245,7 @@ watch(
         </svg>
       </button>
     </div>
-    <div class="method-chips" role="group" :aria-label="t('endpoints.methodFilter')">
+    <div v-show="methodsOpen" class="method-chips" role="group" :aria-label="t('endpoints.methodFilter')">
       <button
         v-for="m in methods"
         :key="m"
@@ -394,6 +409,7 @@ watch(
   gap: 4px;
   padding: 0 10px 8px;
 }
+.method-toggle,
 .method-chip {
   padding: 3px 7px;
   border: 1px solid transparent;
@@ -403,10 +419,19 @@ watch(
   font: 600 10.5px/1.5 var(--font-mono);
   cursor: pointer;
 }
+.method-toggle {
+  display: grid;
+  place-items: center;
+  min-width: var(--control-height);
+  padding: 0 4px;
+}
+.method-toggle:hover,
 .method-chip:hover {
   background: var(--hover);
   color: var(--text);
 }
+.method-toggle--active,
+.method-toggle[aria-expanded='true'],
 .method-chip[aria-pressed='true'] {
   background: var(--selected);
   color: var(--accent);
