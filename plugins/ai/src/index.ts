@@ -1,5 +1,6 @@
 import { definePlugin } from '@vladkutnyakov/qapi-plugin-sdk';
 import applyAI from './plugin.ts';
+import panelCss from './panel.css?raw';
 
 export const aiPlugin = definePlugin({
   id: 'builtin:ai',
@@ -12,6 +13,13 @@ export const aiPlugin = definePlugin({
   title: () => 'QAPI AI',
   inject: ['ui', 'app', 'endpoint', 'spec', 'clipboard'],
   apply(ctx) {
+    ctx.effect(() => {
+      if (typeof document === 'undefined') return;
+      const style = document.createElement('style');
+      style.textContent = panelCss;
+      document.head.append(style);
+      return () => style.remove();
+    });
     applyAI(ctx);
   },
 });
