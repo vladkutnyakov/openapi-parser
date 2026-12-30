@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { CHANNELS } from './ipc';
-import { CODEX_CHANNELS as codex, type CodexEvent, type CodexService } from '../../../packages/plugin-sdk/src/codex';
+import { CODEX_CHANNELS as codex, type CodexEvent, type CodexService } from '@vladkutnyakov/qapi-plugin-sdk/codex';
 
 // contextIsolation: страница видит только этот объект — Node и ipcRenderer ей недоступны,
 // поэтому все привилегированные операции идут через main.

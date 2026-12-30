@@ -15,9 +15,9 @@ import {
   type CodexToolResult,
   type CodexToolSpec,
   type CodexTurnStatus,
-} from '../../../packages/plugin-sdk/src/codex';
+} from '@vladkutnyakov/qapi-plugin-sdk/codex';
 
-export * from '../../../packages/plugin-sdk/src/codex';
+export * from '@vladkutnyakov/qapi-plugin-sdk/codex';
 
 export interface CodexRegistration {
   dispose(): Promise<void>;
