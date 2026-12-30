@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { basename } from 'node:path';
+import { streamPost } from '@vladkutnyakov/qapi-plugin-sdk/stream-post';
 import {
   ENV_GLOBAL,
   STATE_GLOBAL,
@@ -7,6 +8,7 @@ import {
   type HostResponse,
   type PickFilePayload,
   type PickTextFilePayload,
+  type StreamTextResponse,
   type WebviewRequest,
 } from '../../shared/protocol';
 import { SpecService } from './spec-service';
@@ -135,6 +137,26 @@ export class SpecPanel {
 
       case 'sendRequest':
         return this.specs.sendRequest(msg.req);
+
+      case 'streamPost': {
+        const controller = new AbortController();
+        this.loading.set(msg.id, controller);
+        try {
+          await streamPost(
+            msg.url,
+            msg.token,
+            msg.body,
+            (text) => {
+              const chunk: StreamTextResponse = { id: msg.id, type: 'streamText', text };
+              void this.panel.webview.postMessage(chunk);
+            },
+            controller.signal,
+          );
+          return { ok: true };
+        } finally {
+          this.loading.delete(msg.id);
+        }
+      }
 
       case 'copy':
         await vscode.env.clipboard.writeText(msg.text);

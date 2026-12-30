@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./i18n": "./src/i18n/index.ts",
     "./host": "./src/host.ts",
+    "./stream-post": "./src/stream-post.ts",
     "./vue": "./src/vue/index.ts",
     "./helpers": "./src/helpers.ts",
     "./operation-pane.css": "./src/vue/operation-pane.css"

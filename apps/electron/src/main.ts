@@ -15,7 +15,7 @@ import {
   removePluginSecret,
   setPluginSecret,
 } from './plugin-secrets';
-import { streamPost } from './stream-post';
+import { streamPost } from '@vladkutnyakov/qapi-plugin-sdk/stream-post';
 import { clearLogin, loginProfile, logoutProfile, openLogin, profileCookieNames, profileFetch, sessionFetch } from './request-sessions';
 
 app.setName('Qapi');

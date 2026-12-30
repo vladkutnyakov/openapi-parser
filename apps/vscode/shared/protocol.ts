@@ -101,6 +101,15 @@ export interface CancelRequest {
   cancelId: string;
 }
 
+/** Потоковый POST к провайдеру: токен и тело не логируются и обратно не возвращаются. */
+export interface StreamPostRequest {
+  id: string;
+  type: 'streamPost';
+  url: string;
+  token: string;
+  body: string;
+}
+
 export type WebviewRequest =
   | LoadSpecRequest
   | CancelRequest
@@ -115,7 +124,8 @@ export type WebviewRequest =
   | PickTextFileRequest
   | SaveTextFileRequest
   | SaveFileRequest
-  | StorageSetRequest;
+  | StorageSetRequest
+  | StreamPostRequest;
 
 /**
  * Запрос без `id` — его проставляет транспорт. Omit по объединению схлопнул бы типы
@@ -140,6 +150,15 @@ export interface ErrorResponse {
 }
 
 export type HostResponse = ResultResponse | ErrorResponse;
+
+/** Кусок потока приходит отдельным сообщением с тем же id, ответ завершает запрос. */
+export interface StreamTextResponse {
+  id: string;
+  type: 'streamText';
+  text: string;
+}
+
+export type HostMessage = HostResponse | StreamTextResponse;
 
 /**
  * Полезная нагрузка ответа на loadSpec — совпадает с SpecLoadResult в ui.
@@ -186,6 +205,9 @@ export const LOAD_SPEC_TIMEOUT_MS = 120_000;
  * таймаут запроса, а не молчание расширения.
  */
 export const SEND_REQUEST_TIMEOUT_MS = 30_000;
+
+/** Лимит потокового вызова провайдера в extension host. */
+export const STREAM_POST_TIMEOUT_MS = 300_000;
 
 /** Имя глобальной переменной со снапшотом состояния, который host кладёт в HTML */
 export const STATE_GLOBAL = '__OPENAPI_PARSER_STATE__';

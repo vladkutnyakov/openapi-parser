@@ -12,8 +12,9 @@ import {
   LOAD_SPEC_TIMEOUT_MS,
   SEND_REQUEST_TIMEOUT_MS,
   STATE_GLOBAL,
+  STREAM_POST_TIMEOUT_MS,
   type EnvSnapshot,
-  type HostResponse,
+  type HostMessage,
   type LoadSpecPayload,
   type PickFilePayload,
   type PickTextFilePayload,
@@ -38,6 +39,7 @@ const REQUEST_TIMEOUT_MS = 30_000;
  */
 const LOAD_SPEC_WAIT_MS = LOAD_SPEC_TIMEOUT_MS + 5_000;
 const SEND_REQUEST_WAIT_MS = SEND_REQUEST_TIMEOUT_MS + 5_000;
+const STREAM_POST_WAIT_MS = STREAM_POST_TIMEOUT_MS + 5_000;
 
 /**
  * acquireVsCodeApi можно вызвать ровно один раз за жизнь webview —
@@ -49,7 +51,11 @@ function getApi(): VsCodeApi {
   return api;
 }
 
-type Pending = { resolve: (value: unknown) => void; reject: (reason: Error) => void };
+type Pending = {
+  resolve: (value: unknown) => void;
+  reject: (reason: Error) => void;
+  onChunk?: (text: string) => void;
+};
 
 const pending = new Map<string, Pending>();
 let nextId = 0;
@@ -58,11 +64,15 @@ let listening = false;
 function listen() {
   if (listening) return;
   listening = true;
-  window.addEventListener('message', (event: MessageEvent<HostResponse>) => {
+  window.addEventListener('message', (event: MessageEvent<HostMessage>) => {
     const msg = event.data;
     if (!msg || typeof msg !== 'object' || !('id' in msg)) return;
     const entry = pending.get(msg.id);
     if (!entry) return;
+    if (msg.type === 'streamText') {
+      if (typeof msg.text === 'string') entry.onChunk?.(msg.text);
+      return;
+    }
     pending.delete(msg.id);
     if (msg.type === 'error') entry.reject(new Error(msg.error));
     else entry.resolve(msg.payload);
@@ -78,6 +88,7 @@ function request(
   message: WebviewRequestBody,
   timeoutMs = REQUEST_TIMEOUT_MS,
   signal?: AbortSignal,
+  onChunk?: (text: string) => void,
 ): Promise<unknown> {
   listen();
   const id = String(nextId++);
@@ -107,6 +118,7 @@ function request(
     };
 
     pending.set(id, {
+      onChunk,
       resolve: (value) => {
         done();
         resolve(value);
@@ -175,6 +187,10 @@ export function createVscodeHost(): HostBridge {
           params: { message: e instanceof Error ? e.message : String(e) },
         };
       }
+    },
+
+    async streamPost(url, token, body, onText, signal) {
+      await request({ type: 'streamPost', url, token, body }, STREAM_POST_WAIT_MS, signal, onText);
     },
 
     async saveAuthCookie(origin: string, cookie: string) {

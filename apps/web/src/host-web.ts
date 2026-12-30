@@ -1,5 +1,6 @@
 import { technicalError, type ErrorParams, type RequestErrorCode, type SpecErrorCode } from '@vladkutnyakov/qapi-core';
 import type { HostBridge, HostRequest, HostRequestResult, PickedFile, RequestFile, SpecLoadResult } from '@vladkutnyakov/qapi-plugin-sdk/host';
+import { streamPost } from '@vladkutnyakov/qapi-plugin-sdk/stream-post';
 import { oauthLoginWeb, WEB_OAUTH_CALLBACK_PATH } from './oauth-login';
 
 function downloadBlob(suggestedName: string, blob: Blob) {
@@ -134,6 +135,8 @@ export function createWebHost(): HostBridge {
         return { ok: false, code: 'request.network', params: { message: e instanceof Error ? e.message : String(e) } };
       }
     },
+
+    streamPost,
 
     async copyText(text: string) {
       try {
