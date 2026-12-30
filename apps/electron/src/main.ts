@@ -89,12 +89,15 @@ function registerIpc() {
     const stop = () => controller.abort();
     inflight.set(id, controller);
     event.sender.once('destroyed', stop);
-    event.sender.once('did-start-loading', stop);
+    const navigate = (details: Electron.WebContentsDidStartNavigationEventParams) => {
+      if (details.isMainFrame && !details.isSameDocument) stop();
+    };
+    event.sender.on('did-start-navigation', navigate);
     try {
       await streamPost(url, token, body, text => event.senderFrame?.send(CHANNELS.streamText, id, text), controller.signal);
     } finally {
       event.sender.off('destroyed', stop);
-      event.sender.off('did-start-loading', stop);
+      event.sender.off('did-start-navigation', navigate);
       inflight.delete(id);
     }
   });

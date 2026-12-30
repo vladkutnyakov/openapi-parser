@@ -14,16 +14,19 @@ export function registerMcp() {
       throw new Error('Invalid tools');
     }
     let close: (() => void) | undefined;
+    const navigate = (event: Electron.WebContentsDidStartNavigationEventParams) => {
+      if (event.isMainFrame && !event.isSameDocument) stop();
+    };
     function stop() {
       if (sessions.get(sender) !== stop) return;
       sessions.delete(sender);
       sender.off('destroyed', stop);
-      sender.off('did-start-loading', stop);
+      sender.off('did-start-navigation', navigate);
       close?.();
     }
     sessions.set(sender, stop);
     sender.once('destroyed', stop);
-    sender.once('did-start-loading', stop);
+    sender.on('did-start-navigation', navigate);
     try {
       const server = await listenMcp(tools, (name, args, signal) => new Promise<string>((resolve, reject) => {
         const id = randomUUID();

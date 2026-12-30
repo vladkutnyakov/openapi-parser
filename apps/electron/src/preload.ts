@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { CHANNELS } from './ipc';
 import type { McpService } from '@vladkutnyakov/qapi-plugin-sdk/host';
+import { CODEX_CHANNELS as codex, type CodexEvent, type CodexService } from '@vladkutnyakov/qapi-plugin-sdk/codex';
 
 let detach: (() => void) | undefined;
 const mcp: McpService = {
@@ -26,7 +27,6 @@ const mcp: McpService = {
     await ipcRenderer.invoke(CHANNELS.mcpStop);
   },
 };
-import { CODEX_CHANNELS as codex, type CodexEvent, type CodexService } from '@vladkutnyakov/qapi-plugin-sdk/codex';
 
 // contextIsolation: страница видит только этот объект — Node и ipcRenderer ей недоступны,
 // поэтому все привилегированные операции идут через main.
