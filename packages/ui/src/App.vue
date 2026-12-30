@@ -157,10 +157,12 @@ function readDockWidth(): number {
 
 function startDockResize(e: PointerEvent) {
   const handle = e.currentTarget as HTMLElement;
+  const workspace = handle.parentElement!.parentElement!;
   const right = handle.parentElement!.getBoundingClientRect().right;
   try { handle.setPointerCapture(e.pointerId); } catch { /* synthetic input may not support capture */ }
   const onMove = (ev: PointerEvent) => {
-    dockWidth.value = Math.min(MAX_DOCK, Math.max(MIN_DOCK, right - ev.clientX));
+    const cap = Math.min(MAX_DOCK, Math.max(MIN_DOCK, Math.floor(workspace.clientWidth / 2)));
+    dockWidth.value = Math.min(cap, Math.max(MIN_DOCK, right - ev.clientX));
   };
   const onUp = () => {
     window.removeEventListener('pointermove', onMove);
@@ -789,6 +791,7 @@ body {
   position: relative;
   flex: none;
   min-width: 0;
+  max-width: 50%;
   min-height: 0;
   display: flex;
   flex-direction: column;
