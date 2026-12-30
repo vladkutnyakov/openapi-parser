@@ -2,7 +2,7 @@ import type { Button, TypeAction, PluginUi } from '@vladkutnyakov/qapi-plugin-sd
 import * as vue from 'vue';
 import { computed, shallowRef } from 'vue';
 import type { PluginContext } from '@vladkutnyakov/qapi-plugin-runtime';
-import { overlays, panels, tabs } from './pluginTabs';
+import { docks, overlays, panels, tabs } from './pluginTabs';
 
 // Скомпилированные SFC используют и внутренние хелперы Vue. Экземпляр общий с оболочкой.
 const blockProvider = shallowRef<() => unknown[]>();
@@ -67,7 +67,7 @@ export function uiService(ctx: PluginContext): PluginUi {
     vue,
     registerTab: item => tabs.register(ctx, item),
     openTab: tabs.open,
-    registerPanel: item => panels.register(ctx, item),
+    registerPanel: item => (item.dock ? docks : panels).register(ctx, item),
     registerOverlay: item => overlays.register(ctx, item),
     provideBlocks(provider) {
       if (typeof provider !== 'function' || blockProvider.value) throw new Error('Expected a unique block provider');
@@ -77,7 +77,7 @@ export function uiService(ctx: PluginContext): PluginUi {
       });
     },
     openPanel(id: string) {
-      const opened = panels.open(id);
+      const opened = panels.open(id) || docks.open(id);
       if (opened) panelOpen.value++;
       return opened;
     },

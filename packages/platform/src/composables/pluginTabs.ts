@@ -49,6 +49,8 @@ function views<T extends Tab | Panel>(autoSelect: boolean) {
 
 export const tabs = views<Tab>(true);
 export const panels = views<Panel>(false);
+export const docks = views<Panel>(false);
 export const overlays = views<Panel>(false);
 export const { active: activeTab, visible: visibleTabs, open: openTab } = tabs;
 export const { active: activePanel, visible: visiblePanels, selected: activePanelId } = panels;
+export const { visible: visibleDocks, selected: activeDockId } = docks;

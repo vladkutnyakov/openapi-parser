@@ -16,7 +16,7 @@ import { usePlugins } from './composables/usePlugins';
 import { useUrlState } from './composables/useUrlState';
 import { useLocale } from './composables/useLocale';
 import { specErrorMessage, useSpec } from './composables/useSpec';
-import { activePanelId, panels } from './composables/pluginTabs';
+import { activeDockId, activePanelId, panels } from './composables/pluginTabs';
 import { invoke, notificationsService, typeActions, uiService } from './composables/pluginUi';
 import { requestService } from './composables/pluginRequest';
 import { authService } from './auth';
@@ -25,6 +25,7 @@ import { settingsService, themeService } from './composables/pluginPreferences';
 
 // Сохраняем ключ прежней панели при переходе к регистрируемым представлениям.
 const PANEL_KEY = 'openapi-parser:schema-panel-open';
+const DOCK_KEY = 'openapi-parser:docked-panel-open';
 
 export function useWorkspace(extraPlugins: readonly QapiPlugin[] = []) {
   const { locale } = useLocale();
@@ -172,6 +173,12 @@ export function useWorkspace(extraPlugins: readonly QapiPlugin[] = []) {
 
   function closePanel() { setPanel(''); }
 
+  function setDock(id: string) {
+    activeDockId.value = id;
+    hostStorage.set(DOCK_KEY, id || '0');
+  }
+  function closeDock() { setDock(''); }
+
   watch(spec, (current) => {
     if (current) emitPluginEvent('spec/loaded', { spec: current, source: source.value });
     else emitPluginEvent('spec/cleared', { source: source.value });
@@ -243,6 +250,7 @@ export function useWorkspace(extraPlugins: readonly QapiPlugin[] = []) {
 
   // Сначала регистрируем сервисы и встроенные действия, затем пользовательский код.
   const savedPanel = hostStorage.get(PANEL_KEY);
+  activeDockId.value = hostStorage.get(DOCK_KEY) ?? '';
   // До загрузки спеки панель по умолчанию ещё невидима.
   activePanelId.value = savedPanel === '0' ? '' : savedPanel && savedPanel !== '1'
     ? savedPanel : panels.items.value.find(panel => panel.defaultOpen)?.id ?? '';
@@ -290,6 +298,6 @@ export function useWorkspace(extraPlugins: readonly QapiPlugin[] = []) {
     load, loadRecent, forgetRecent, renameRecent, saveCookieAndRetry,
     search, method, selectedId, selected, tagOrder, tabEntries, pinned,
     favorites, toggleFavorite, recentEndpoints,
-    selectEndpoint, closeTab, reorderTabs, onTabAction, managerOpen, setPanel, closePanel,
+    selectEndpoint, closeTab, reorderTabs, onTabAction, managerOpen, setPanel, closePanel, setDock, closeDock,
   };
 }

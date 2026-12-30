@@ -22,7 +22,12 @@ type View<T> = {
 );
 
 export type Tab = View<ViewData & { endpoint: EndpointEntry }> & { actionTitle?: () => string };
-export type Panel = View<ViewData> & { frameless?: boolean; defaultOpen?: boolean };
+export type Panel = View<ViewData> & {
+  frameless?: boolean;
+  defaultOpen?: boolean;
+  /** Постоянная правая колонка, независимая от обычных панелей. */
+  dock?: boolean;
+};
 
 interface Contribution {
   id: string;

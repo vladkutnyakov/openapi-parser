@@ -8,7 +8,7 @@ export type { AuthPrompt } from './composables/useSpec';
 export { inspectPackage, compatible, runtimeId, type StoredPlugin } from './plugin-package';
 export { usePlugins } from './composables/usePlugins';
 export { builtins } from './composables/useBuiltin';
-export { activePanel, activeTab, openTab, overlays, visiblePanels, visibleTabs } from './composables/pluginTabs';
+export { activeDockId, activePanel, activeTab, openTab, overlays, visibleDocks, visiblePanels, visibleTabs } from './composables/pluginTabs';
 export { blocks, invoke, modal, notice, panelOpen, toolbar } from './composables/pluginUi';
 export {
   pluginSettingsSections, pluginThemeOverrides, removePluginThemeOverride,

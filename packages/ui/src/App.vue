@@ -11,7 +11,8 @@ import AuthManager from './components/AuthManager.vue';
 import PluginSurfaces from './components/PluginSurfaces.vue';
 import PluginFeedback from './components/PluginFeedback.vue';
 import {
-  activePanel, blocks, hostStorage, invoke, overlays, panelOpen, toolbar, useAuth, usePlugins, useWorkspace, visiblePanels,
+  activeDockId, activePanel, blocks, hostStorage, invoke, overlays, panelOpen, toolbar, useAuth, usePlugins, useWorkspace,
+  visibleDocks, visiblePanels,
 } from '@qapi/platform';
 import type { QapiPlugin } from '@vladkutnyakov/qapi-plugin-sdk';
 import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
@@ -22,7 +23,7 @@ const {
   load, loadRecent, forgetRecent, renameRecent, saveCookieAndRetry,
   search, method, selectedId, selected, tagOrder, tabEntries, pinned,
   favorites, toggleFavorite, recentEndpoints,
-  selectEndpoint, closeTab, reorderTabs, onTabAction, managerOpen, setPanel,
+  selectEndpoint, closeTab, reorderTabs, onTabAction, managerOpen, setPanel, setDock, closeDock,
 } = useWorkspace(props.plugins);
 
 const { editor: authEditor, open: openAuth } = useAuth();
@@ -90,6 +91,11 @@ const listVisible = computed(() => compact.value ? drawer.value === 'list' : !si
 const shownPanel = computed(() => compact.value
   ? drawer.value === 'panel' && visiblePanels.value.find(panel => panel.id === drawerPanel.value)
   : activePanel.value);
+const shownDock = computed(() => {
+  if (activeDockId.value === '0') return undefined;
+  return visibleDocks.value.find(dock => dock.id === activeDockId.value)
+    ?? visibleDocks.value.find(dock => dock.defaultOpen);
+});
 const drawerOpen = computed(() => compact.value && !!(shownPanel.value || listVisible.value));
 
 // В компактном режиме панель перекрывает рабочую область; выбор эндпоинта из неё
@@ -122,6 +128,9 @@ function togglePanel(id: string) {
 function closePanel() {
   if (compact.value) drawer.value = null;
   else setPanel('');
+}
+function toggleDock(id: string) {
+  setDock(shownDock.value?.id === id ? '' : id);
 }
 
 function navigate(id: string) {
@@ -366,6 +375,17 @@ const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
           <template v-else>{{ panel.title.slice(0, 2) }}</template>
         </button>
         <button
+          v-for="dock in visibleDocks"
+          :key="`dock:${dock.id}`"
+          class="rail-btn"
+          :aria-pressed="shownDock === dock"
+          :title="dock.title"
+          :aria-label="dock.title"
+          @click="toggleDock(dock.id)"
+        >
+          {{ dock.title.slice(0, 2) }}
+        </button>
+        <button
           class="rail-btn rail-plugins"
           :title="t('plugins.open')"
           :aria-label="t('plugins.open')"
@@ -443,6 +463,24 @@ const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
               :blocks="blocks"
               :active="true"
               :close="closePanel"
+            />
+          </div>
+          <div
+            v-if="shownDock"
+            :key="shownDock.key"
+            :class="shownDock.frameless ? 'dock-contents' : 'plugin-panel dock-panel'"
+          >
+            <header v-if="!shownDock.frameless">
+              <strong>{{ shownDock.title }}</strong>
+              <button type="button" :aria-label="t('docs.closePanel')" @click="closeDock"><UiIcon name="close" /></button>
+            </header>
+            <PluginSurfaces
+              :view="shownDock"
+              :spec="spec"
+              :endpoint="selected"
+              :blocks="blocks"
+              :active="true"
+              :close="closeDock"
             />
           </div>
         </div>
@@ -717,6 +755,9 @@ body {
 }
 .new-tab { margin: 0 4px; }
 .panel-contents { display: contents; }
+.dock-contents { display: contents; }
+.shell:not(.compact) .workspace:has(> .dock-contents) > .panel-contents > * { max-width: 34%; }
+.shell:not(.compact) .workspace:has(> .dock-contents) > .plugin-panel { width: min(300px, 32%); }
 .scrim {
   position: absolute;
   inset: 0;
