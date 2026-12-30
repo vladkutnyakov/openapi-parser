@@ -33,6 +33,7 @@ export interface QapiServices {
     readonly sdkVersion: string;
     readonly streamPost?: HostBridge['streamPost'];
     readonly codex?: HostBridge['codex'];
+    readonly mcp?: HostBridge['mcp'];
     readonly managerOpen: boolean;
     readonly typeActions: TypeAction[];
     readonly storage: HostStorage;

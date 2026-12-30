@@ -103,8 +103,21 @@ export interface BrowserSessions {
   names(profile: BrowserProfile): Promise<string[]>;
 }
 
+export interface McpTool {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+}
+
+export interface McpService {
+  start(tools: McpTool[], invoke: (name: string, args: Record<string, unknown>) => Promise<string>,
+    cancel: () => void): Promise<{ url: string; token: string }>;
+  stop(): Promise<void>;
+}
+
 export interface HostBridge {
   codex?: CodexService;
+  mcp?: McpService;
   /** Поток UTF-8 без cookies и перенаправлений, если оболочка поддерживает. */
   streamPost?(url: string, token: string, body: string, onText: (chunk: string) => void, signal: AbortSignal): Promise<void>;
   authVault?: { load(): Promise<string | null>; save(data: string): Promise<void> };

@@ -185,6 +185,7 @@ export function useWorkspace(extraPlugins: readonly QapiPlugin[] = []) {
       sdkVersion: SDK_VERSION,
       streamPost: host.streamPost,
       codex: host.codex,
+      mcp: host.mcp,
       get locale() { return locale.value; },
       get managerOpen() { return managerOpen.value; },
       get typeActions() { return typeActions.value; },

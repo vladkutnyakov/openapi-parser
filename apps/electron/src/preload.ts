@@ -1,10 +1,37 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { CHANNELS } from './ipc';
+import type { McpService } from '@vladkutnyakov/qapi-plugin-sdk/host';
+
+let detach: (() => void) | undefined;
+const mcp: McpService = {
+  async start(tools, invoke, cancel) {
+    if (detach) throw new Error('Already running');
+    const call = async (_event: unknown, id: string, name: string, args: Record<string, unknown>) => {
+      try { ipcRenderer.send(CHANNELS.mcpResult, id, await invoke(name, args)); }
+      catch { ipcRenderer.send(CHANNELS.mcpResult, id, null); }
+    };
+    const abort = () => cancel();
+    ipcRenderer.on(CHANNELS.mcpCall, call);
+    ipcRenderer.on(CHANNELS.mcpCancel, abort);
+    detach = () => {
+      ipcRenderer.off(CHANNELS.mcpCall, call);
+      ipcRenderer.off(CHANNELS.mcpCancel, abort);
+      detach = undefined;
+    };
+    try { return await ipcRenderer.invoke(CHANNELS.mcpStart, tools); }
+    catch (error) { detach?.(); throw error; }
+  },
+  async stop() {
+    detach?.();
+    await ipcRenderer.invoke(CHANNELS.mcpStop);
+  },
+};
 import { CODEX_CHANNELS as codex, type CodexEvent, type CodexService } from '@vladkutnyakov/qapi-plugin-sdk/codex';
 
 // contextIsolation: страница видит только этот объект — Node и ipcRenderer ей недоступны,
 // поэтому все привилегированные операции идут через main.
 contextBridge.exposeInMainWorld('desktop', {
+  mcp,
   codex: {
     status: () => ipcRenderer.invoke(codex.status),
     login: () => ipcRenderer.invoke(codex.login),

@@ -1,5 +1,5 @@
 import type { ErrorParams, SpecErrorCode } from '@vladkutnyakov/qapi-core';
-import type { CodexService } from '@vladkutnyakov/qapi-plugin-sdk';
+import type { CodexService, McpService } from '@vladkutnyakov/qapi-plugin-sdk';
 import type { BrowserProfile, BrowserSessions, HostRequest, HostRequestResult, PickedFile, RequestFile, SpecLoadResult } from '@vladkutnyakov/qapi-plugin-sdk/host';
 
 /**
@@ -8,6 +8,7 @@ import type { BrowserProfile, BrowserSessions, HostRequest, HostRequestResult, P
  */
 export interface DesktopApi {
   readonly codex: CodexService;
+  readonly mcp: McpService;
   streamPost(id: string, url: string, token: string, body: string, onText: (chunk: string) => void): Promise<void>;
   /** `id` нужен отмене: AbortSignal через IPC не переносится. */
   loadSpec(id: string, source: string): Promise<SpecLoadResult>;
@@ -38,6 +39,11 @@ export interface DesktopApi {
 }
 
 export const CHANNELS = {
+  mcpStart: 'desktop:mcpStart',
+  mcpStop: 'desktop:mcpStop',
+  mcpCall: 'desktop:mcpCall',
+  mcpResult: 'desktop:mcpResult',
+  mcpCancel: 'desktop:mcpCancel',
   streamPost: 'desktop:streamPost',
   streamText: 'desktop:streamText',
   loadSpec: 'desktop:loadSpec',

@@ -10,6 +10,7 @@ import type { BrowserProfile, RequestFile, SpecLoadResult } from '@vladkutnyakov
 import { isAuthVaultAvailable, loadAuthVault, saveAuthVault } from './auth-vault';
 import { CHANNELS } from './ipc';
 import { registerCodex } from './codex';
+import { registerMcp } from './mcp-ipc';
 import {
   getPluginSecret,
   isPluginSecretsAvailable,
@@ -58,6 +59,7 @@ function toSpecResult(outcome: LoadOutcome, source: string): SpecLoadResult {
 
 function registerIpc() {
   registerCodex();
+  registerMcp();
   ipcMain.handle(CHANNELS.loadSpec, async (_event, id: string, source: string) => {
     const controller = new AbortController();
     inflight.set(id, controller);
