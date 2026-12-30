@@ -22,6 +22,7 @@ body.vscode-high-contrast-light {
   --diff-del-bg: var(--vscode-diffEditor-removedTextBackground);
   --hover: var(--vscode-list-hoverBackground);
   --selected: var(--vscode-list-activeSelectionBackground);
+  --island-shadow: 0 4px 16px var(--vscode-widget-shadow, color-mix(in srgb, #000 18%, transparent));
   --font-ui: var(--vscode-font-family);
   --font-mono: var(--vscode-editor-font-family, var(--vscode-font-family));
 

@@ -350,8 +350,10 @@ watch(
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-right: 1px solid var(--border);
-  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: var(--island-shadow);
 }
 .heading {
   padding: 15px 12px 0;
@@ -395,7 +397,7 @@ watch(
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--bg);
+  background: var(--panel);
   color: var(--text);
   font-size: 13px;
 }

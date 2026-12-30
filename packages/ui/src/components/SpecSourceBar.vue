@@ -475,19 +475,21 @@ function highlight(text: string): { text: string; match: boolean }[] {
 .spec-bar {
   /* контекст позиционирования для полосы прогресса на нижней границе */
   position: relative;
-  padding: 7px 12px;
-  border-bottom: 1px solid var(--border);
-  background: var(--panel);
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: var(--island-shadow);
 }
 /*
  * Дорожка полосы прогресса. Лежит поверх нижнего бордера панели (bottom: -1px),
  * поэтому появление ничего не сдвигает, а сама полоса читается как подсветившаяся
- * граница. overflow скрывает бегунок за краями дорожки.
+ * граница. Отступы по краям скрывают её под радиусами карточки, overflow — бегунок.
  */
 .progress {
   position: absolute;
-  left: 0;
-  right: 0;
+  left: 10px;
+  right: 10px;
   bottom: -1px;
   height: 2px;
   overflow: hidden;
@@ -547,7 +549,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--bg);
+  background: var(--panel);
   color: var(--text);
   font: 13px/1.4 var(--font-mono);
 }
@@ -630,7 +632,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
   height: var(--control-height);
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--bg);
+  background: var(--panel);
   color: var(--text);
   padding: 0 6px;
   text-overflow: ellipsis;
@@ -725,7 +727,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
 .brand[aria-expanded='true'] { background: var(--selected); }
 .project, .quick { display: flex; align-items: center; gap: 8px; }
 .project-chevron { width: 14px; height: 14px; }
-.quick { background: var(--bg); }
+.quick { background: var(--panel); }
 .project { max-width: 100%; }
 .project span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .project-chevron { flex: none; }
@@ -885,7 +887,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--bg);
+  background: var(--panel);
 }
 .auth__hint {
   margin: 0 0 8px;

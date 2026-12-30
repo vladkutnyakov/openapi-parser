@@ -104,10 +104,12 @@ const shownDock = computed(() => {
 const drawerOpen = computed(() => compact.value && !!(shownPanel.value || listVisible.value));
 const columnWidth = computed(() => sidebarCollapsed.value || compact.value ? '0px' : `min(${sidebarWidth.value}px, 100% - 480px)`);
 // Островок — отдельная карточка рядом с рабочей областью: не шире половины места
-// справа от списка, а в компактном режиме — плавающая карточка с отступами от краёв.
-const dockColumnWidth = computed(() => compact.value
-  ? `min(${dockWidth.value}px, calc(100% - 22px))`
-  : `min(${dockWidth.value}px, calc((100% - ${columnWidth.value}) / 2))`);
+// справа от списка (с учётом зазоров 10px), в компактном режиме — карточка поверх неё.
+const dockColumnWidth = computed(() => {
+  if (compact.value) return `min(${dockWidth.value}px, calc(100% - 22px))`;
+  const gaps = columnWidth.value === '0px' ? 10 : 20;
+  return `min(${dockWidth.value}px, calc((100% - ${columnWidth.value} - ${gaps}px) / 2))`;
+});
 
 // В компактном режиме панель перекрывает рабочую область; выбор эндпоинта из неё
 // должен сразу показать результат, а не оставлять открытым drawer.
@@ -165,7 +167,8 @@ function startDockResize(e: PointerEvent) {
   try { handle.setPointerCapture(e.pointerId); } catch { /* synthetic input may not support capture */ }
   const onMove = (ev: PointerEvent) => {
     const sidebar = content.querySelector<HTMLElement>(':scope > .endpoint-list')?.getBoundingClientRect().width ?? 0;
-    const cap = Math.min(MAX_DOCK, Math.max(MIN_DOCK, Math.floor((content.clientWidth - sidebar) / 2)));
+    const gaps = sidebar > 0 ? 20 : 10;
+    const cap = Math.min(MAX_DOCK, Math.max(MIN_DOCK, Math.floor((content.clientWidth - sidebar - gaps) / 2)));
     dockWidth.value = Math.min(cap, Math.max(MIN_DOCK, right - ev.clientX));
   };
   const onUp = () => {
@@ -560,6 +563,8 @@ function startResize(e: PointerEvent) {
   --diff-del-bg: rgba(248, 81, 73, 0.17);
   --hover: #2b3140;
   --selected: #2c405e;
+  /* тень общая для островков: тулбар, rail, список, рабочая область, док */
+  --island-shadow: 0 4px 16px color-mix(in srgb, #000 18%, transparent);
   /*
    * Высота элементов управления в шапках. Размер, а не цвет, поэтому живёт только
    * здесь и в темах не переопределяется. Нужен, чтобы шапка сайдбара (поиск,
@@ -593,6 +598,7 @@ function startResize(e: PointerEvent) {
   --diff-del-bg: #ffebe9;
   --hover: #e9edf5;
   --selected: #dceaff;
+  --island-shadow: 0 4px 16px color-mix(in srgb, #27456e 9%, transparent);
   /* здесь наоборот непрозрачные: полупрозрачный жёлтый на белом фоне выцветает */
   --find-match-bg: #fff2a8;
   --find-match-active-bg: #ffab40;
@@ -691,7 +697,10 @@ body {
 .app {
   display: flex;
   flex-direction: column;
+  gap: 10px;
   height: 100%;
+  padding: 10px;
+  background: var(--panel);
 }
 .palette::backdrop {
   background: color-mix(in srgb, var(--bg) 75%, transparent);
@@ -748,19 +757,20 @@ body {
   display: flex;
   flex: 1;
   min-height: 0;
-  background: var(--panel);
+  gap: 10px;
 }
 .status {
-  padding: 5px 14px;
+  flex: none;
+  padding: 0 4px;
   font-size: 11px;
   color: var(--muted);
-  background: var(--panel);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .content {
   display: flex;
+  gap: 10px;
   min-width: 0;
   position: relative;
   flex: 1;
@@ -770,10 +780,10 @@ body {
 /* правая колонка: полоса вкладок сверху, экран под ней забирает остаток высоты */
 .main {
   flex: 1;
-  margin: 9px 10px 4px 0;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg);
+  box-shadow: var(--island-shadow);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -797,7 +807,6 @@ body {
   flex: none;
   min-width: 0;
   min-height: 0;
-  margin: 9px 10px 4px 0;
   display: flex;
 }
 .dock-card {
@@ -810,7 +819,7 @@ body {
   border: 1px solid var(--border);
   border-radius: 10px;
   overflow: hidden;
-  box-shadow: 0 6px 20px color-mix(in srgb, #000 16%, transparent);
+  box-shadow: var(--island-shadow);
 }
 .dock-card > :not(header) { flex: 1; min-height: 0; min-width: 0; width: 100%; }
 .dock-card > header {
@@ -854,33 +863,33 @@ body {
   z-index: 4;
   background: color-mix(in srgb, var(--bg) 70%, transparent);
 }
-.compact .main { margin: 4px; }
 /* В компактном режиме островок плавает над рабочей областью; z-index ниже scrim,
  * чтобы открытый список или панель перекрывали его вместе с затемнением. */
 .compact .dock-panel {
   position: absolute;
   z-index: 3;
-  top: 4px;
-  right: 8px;
-  bottom: 4px;
+  top: 0;
+  right: 0;
+  bottom: 0;
   margin: 0;
 }
 .compact .dock-card { box-shadow: 0 10px 40px color-mix(in srgb, #000 35%, transparent); }
-.compact .endpoint-list,
-.compact .workspace > .plugin-panel,
-.compact .panel-contents {
-  display: flex;
+.compact .endpoint-list {
   position: absolute;
   inset: 0 auto 0 0;
   width: min(340px, 100%);
   z-index: 5;
-  background: var(--panel);
+  box-shadow: 0 10px 40px color-mix(in srgb, #000 35%, transparent);
 }
 .compact .workspace > .plugin-panel,
 .compact .panel-contents {
+  display: flex;
+  position: absolute;
   inset: 0 0 0 auto;
   width: min(420px, 100%);
+  z-index: 5;
   flex-direction: column;
+  background: var(--panel);
   border-left: 1px solid var(--border);
 }
 .compact .panel-contents { overflow: auto; }
@@ -911,25 +920,32 @@ body {
 .workspace > .operation {
   height: auto;
 }
-/*
- * Ручка — накладка поверх границы сайдбара, а не своя колонка грида: колонка
- * раздвигала бы панели на свою ширину, и плашка вывода не примыкала бы к списку.
- * Отсюда же отрицательный сдвиг — полоса захвата шире линии и центрируется на ней.
- */
+/* Ручка живёт на границе сайдбара: 10px захвата с центром на линии, линия
+ * проявляется только при наведении — как у островка дока. */
 .resizer {
   position: absolute;
   /* выше липких заголовков секций вывода, иначе при прокрутке они накрыли бы ручку */
   z-index: 3;
+  top: 8px;
+  bottom: 8px;
+  width: 10px;
+  margin-left: -5px;
+  cursor: col-resize;
+  background: transparent;
+}
+.resizer::before {
+  content: '';
+  position: absolute;
+  left: 4px;
   top: 0;
   bottom: 0;
-  width: 5px;
-  margin-left: -2px;
-  cursor: col-resize;
+  width: 2px;
+  border-radius: 2px;
   background: transparent;
   transition: background 0.15s;
 }
-.resizer:hover,
-.resizer:active {
+.resizer:hover::before,
+.resizer:active::before {
   background: var(--accent);
 }
 .rail {
@@ -937,11 +953,14 @@ body {
   flex-direction: column;
   align-items: center;
   flex: none;
-  gap: 6px;
-  padding: 10px 6px;
+  width: 48px;
+  gap: 5px;
+  padding: 9px 0;
   overflow-y: auto;
-  border-right: 1px solid var(--border);
-  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: var(--island-shadow);
 }
 /* иконка рисуется currentColor, поэтому color обязателен — иначе чёрная в тёмной теме */
 .rail-btn {
