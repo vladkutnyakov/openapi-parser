@@ -102,7 +102,12 @@ const shownDock = computed(() => {
     ?? visibleDocks.value.find(dock => dock.defaultOpen);
 });
 const drawerOpen = computed(() => compact.value && !!(shownPanel.value || listVisible.value));
-const dockColumnWidth = computed(() => compact.value ? `min(${dockWidth.value}px, 45vw)` : `${dockWidth.value}px`);
+const columnWidth = computed(() => sidebarCollapsed.value || compact.value ? '0px' : `min(${sidebarWidth.value}px, 100% - 480px)`);
+// Островок — отдельная карточка рядом с рабочей областью: не шире половины места
+// справа от списка, а в компактном режиме — плавающая карточка с отступами от краёв.
+const dockColumnWidth = computed(() => compact.value
+  ? `min(${dockWidth.value}px, calc(100% - 22px))`
+  : `min(${dockWidth.value}px, calc((100% - ${columnWidth.value}) / 2))`);
 
 // В компактном режиме панель перекрывает рабочую область; выбор эндпоинта из неё
 // должен сразу показать результат, а не оставлять открытым drawer.
@@ -115,8 +120,6 @@ watch(panelOpen, () => {
   drawer.value = 'panel';
   drawerPanel.value = activePanel.value.id;
 });
-const columnWidth = computed(() => sidebarCollapsed.value || compact.value ? '0px' : `min(${sidebarWidth.value}px, 100% - 480px)`);
-
 function updateLayout() {
   compact.value = media.matches;
   drawer.value = null;
@@ -157,11 +160,12 @@ function readDockWidth(): number {
 
 function startDockResize(e: PointerEvent) {
   const handle = e.currentTarget as HTMLElement;
-  const workspace = handle.parentElement!.parentElement!;
+  const content = handle.parentElement!.parentElement!;
   const right = handle.parentElement!.getBoundingClientRect().right;
   try { handle.setPointerCapture(e.pointerId); } catch { /* synthetic input may not support capture */ }
   const onMove = (ev: PointerEvent) => {
-    const cap = Math.min(MAX_DOCK, Math.max(MIN_DOCK, Math.floor(workspace.clientWidth / 2)));
+    const sidebar = content.querySelector<HTMLElement>(':scope > .endpoint-list')?.getBoundingClientRect().width ?? 0;
+    const cap = Math.min(MAX_DOCK, Math.max(MIN_DOCK, Math.floor((content.clientWidth - sidebar) / 2)));
     dockWidth.value = Math.min(cap, Math.max(MIN_DOCK, right - ev.clientX));
   };
   const onUp = () => {
@@ -303,10 +307,6 @@ function startResize(e: PointerEvent) {
   handle.addEventListener('pointermove', onMove);
   handle.addEventListener('pointerup', onUp);
 }
-
-// Экран операции живёт в правой колонке: max-content широкого кода иначе распирал бы
-// сетку, и прокручивался бы не он, а страница.
-const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
 </script>
 
 <template>
@@ -423,10 +423,11 @@ const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
           <UiIcon name="plugins" class="rail-icon" />
         </button>
       </nav>
-      <div class="content" :style="{ gridTemplateColumns: columns }">
+      <div class="content">
       <div v-if="drawerOpen" class="scrim" @click="drawer = null" />
       <EndpointList
         v-if="listVisible"
+        :style="compact ? undefined : { width: columnWidth }"
         v-model:search="search"
         v-model:mode="listMode"
         :favorites="favorites"
@@ -494,27 +495,28 @@ const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
               :close="closePanel"
             />
           </div>
-          <div
-            v-if="shownDock"
-            :key="shownDock.key"
-            class="dock-panel"
-            :class="{ 'dock-frameless': shownDock.frameless }"
-            :style="{ width: dockColumnWidth }"
-          >
-            <div v-if="!compact" class="dock-resizer" :title="t('output.resize')" @pointerdown.prevent="startDockResize" />
-            <header v-if="!shownDock.frameless">
-              <strong>{{ shownDock.title }}</strong>
-              <button type="button" :aria-label="t('docs.closePanel')" @click="closeDock"><UiIcon name="close" /></button>
-            </header>
-            <PluginSurfaces
-              :view="shownDock"
-              :spec="spec"
-              :endpoint="selected"
-              :blocks="blocks"
-              :active="true"
-              :close="closeDock"
-            />
-          </div>
+        </div>
+      </div>
+      <div
+        v-if="shownDock"
+        :key="shownDock.key"
+        class="dock-panel"
+        :style="{ width: dockColumnWidth }"
+      >
+        <div v-if="!compact" class="dock-resizer" :title="t('output.resize')" @pointerdown.prevent="startDockResize" />
+        <div class="dock-card">
+          <header v-if="!shownDock.frameless">
+            <strong>{{ shownDock.title }}</strong>
+            <button type="button" :aria-label="t('docs.closePanel')" @click="closeDock"><UiIcon name="close" /></button>
+          </header>
+          <PluginSurfaces
+            :view="shownDock"
+            :spec="spec"
+            :endpoint="selected"
+            :blocks="blocks"
+            :active="true"
+            :close="closeDock"
+          />
         </div>
       </div>
     </div>
@@ -758,15 +760,16 @@ body {
   white-space: nowrap;
 }
 .content {
-  display: grid;
+  display: flex;
   min-width: 0;
   position: relative;
   flex: 1;
   min-height: 0;
 }
+.content > .endpoint-list { flex: none; }
 /* правая колонка: полоса вкладок сверху, экран под ней забирает остаток высоты */
 .main {
-  grid-column: 2;
+  flex: 1;
   margin: 9px 10px 4px 0;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -787,19 +790,30 @@ body {
 }
 .new-tab { margin: 0 4px; }
 .panel-contents { display: contents; }
+/* Островок отделён от рабочей области: зазор 10px даёт margin-right у .main.
+ * Ручка живёт в этом зазоре, поэтому у слота нет overflow — клипует карточка. */
 .dock-panel {
   position: relative;
   flex: none;
   min-width: 0;
-  max-width: 50%;
+  min-height: 0;
+  margin: 9px 10px 4px 0;
+  display: flex;
+}
+.dock-card {
+  flex: 1;
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--panel);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 6px 20px color-mix(in srgb, #000 16%, transparent);
 }
-.dock-panel > :not(.dock-resizer):not(header) { flex: 1; min-height: 0; min-width: 0; width: 100%; }
-.dock-panel.dock-frameless > :not(.dock-resizer) { width: 100% !important; }
-.dock-panel > header {
+.dock-card > :not(header) { flex: 1; min-height: 0; min-width: 0; width: 100%; }
+.dock-card > header {
   flex: none;
   display: flex;
   align-items: center;
@@ -808,22 +822,32 @@ body {
   padding: 11px 12px;
   border-bottom: 1px solid var(--border);
 }
-.dock-panel > header button { border: 0; background: transparent; color: var(--text); cursor: pointer; }
+.dock-card > header button { border: 0; background: transparent; color: var(--text); cursor: pointer; }
 .dock-resizer {
   position: absolute;
   z-index: 3;
+  top: 8px;
+  bottom: 8px;
+  left: -10px;
+  width: 10px;
+  cursor: col-resize;
+  background: transparent;
+}
+.dock-resizer::before {
+  content: '';
+  position: absolute;
+  left: 4px;
   top: 0;
   bottom: 0;
-  left: -3px;
-  width: 7px;
-  cursor: col-resize;
+  width: 2px;
+  border-radius: 2px;
   background: transparent;
   transition: background 0.15s;
 }
-.dock-resizer:hover,
-.dock-resizer:active { background: var(--accent); }
-.shell:not(.compact) .workspace:has(> .dock-panel) > .panel-contents > * { max-width: 34%; }
-.shell:not(.compact) .workspace:has(> .dock-panel) > .plugin-panel { width: min(300px, 32%); }
+.dock-resizer:hover::before,
+.dock-resizer:active::before { background: var(--accent); }
+.shell:not(.compact) .content:has(> .dock-panel) .workspace > .panel-contents > * { max-width: 34%; }
+.shell:not(.compact) .content:has(> .dock-panel) .workspace > .plugin-panel { width: min(300px, 32%); }
 .scrim {
   position: absolute;
   inset: 0;
@@ -831,6 +855,17 @@ body {
   background: color-mix(in srgb, var(--bg) 70%, transparent);
 }
 .compact .main { margin: 4px; }
+/* В компактном режиме островок плавает над рабочей областью; z-index ниже scrim,
+ * чтобы открытый список или панель перекрывали его вместе с затемнением. */
+.compact .dock-panel {
+  position: absolute;
+  z-index: 3;
+  top: 4px;
+  right: 8px;
+  bottom: 4px;
+  margin: 0;
+}
+.compact .dock-card { box-shadow: 0 10px 40px color-mix(in srgb, #000 35%, transparent); }
 .compact .endpoint-list,
 .compact .workspace > .plugin-panel,
 .compact .panel-contents {

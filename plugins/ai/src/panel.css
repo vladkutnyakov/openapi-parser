@@ -1,13 +1,11 @@
 .qapi-ai {
-  width: min(360px, 42%);
-  flex: none;
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
   height: 100%;
   overflow: hidden;
-  background: var(--panel);
-  border-left: 1px solid var(--border);
   color: var(--text);
   font: 13px/1.45 var(--font-ui);
   text-align: left;
@@ -15,7 +13,6 @@
 .qapi-ai *,
 .qapi-ai *::before,
 .qapi-ai *::after { box-sizing: border-box; }
-.compact .qapi-ai { width: 100%; border-left: 0; }
 .qapi-ai-view { display: flex; flex-direction: column; min-height: 0; height: 100%; }
 .qapi-ai button { font: inherit; color: inherit; cursor: pointer; }
 .qapi-ai button:disabled { opacity: .45; cursor: default; }
@@ -29,7 +26,6 @@
   min-width: 0;
   padding: 11px 12px;
   border-bottom: 1px solid var(--border);
-  background: var(--panel);
 }
 .qapi-ai-brand { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
 .qapi-ai-brand > div { display: flex; flex-direction: column; min-width: 0; }
@@ -94,7 +90,7 @@
   padding: 6px 9px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--bg);
+  background: var(--panel);
   color: var(--text);
   font-size: 12px !important;
 }
@@ -145,7 +141,7 @@
 .qapi-ai-markdown code {
   padding: 1px 4px;
   border-radius: 4px;
-  background: var(--bg);
+  background: var(--panel);
   font: 11.5px var(--font-mono);
 }
 .qapi-ai-markdown pre {
@@ -154,7 +150,7 @@
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: 7px;
-  background: var(--bg);
+  background: var(--panel);
   font: 11.5px/1.5 var(--font-mono);
 }
 .qapi-ai-markdown pre code { padding: 0; background: transparent; font: inherit; }
@@ -171,12 +167,11 @@
   gap: 7px;
   padding: 8px 12px 12px;
   border-top: 1px solid var(--border);
-  background: var(--panel);
 }
 .qapi-ai-trace {
   padding: 4px 7px;
   border-radius: 6px;
-  background: var(--bg);
+  background: var(--panel);
   color: var(--success);
   font: 11px var(--font-mono);
   overflow-wrap: anywhere;
@@ -192,7 +187,7 @@
   padding: 3px 7px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--bg);
+  background: var(--panel);
   color: var(--text);
   font: 11px var(--font-mono) !important;
 }
@@ -216,7 +211,7 @@
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: var(--panel);
+  background: var(--bg);
   box-shadow: 0 6px 18px color-mix(in srgb, #000 28%, transparent);
 }
 .qapi-ai-mention {
@@ -237,14 +232,14 @@
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--bg);
+  background: var(--panel);
 }
 .qapi-ai-composer:focus-within {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 15%, transparent);
 }
 .qapi-ai-composer-bar { display: flex; align-items: center; gap: 3px; padding: 5px 7px 7px; }
-.qapi-ai-textarea {
+.qapi-ai-input.qapi-ai-textarea {
   display: block;
   min-height: 68px;
   max-height: 180px;
@@ -254,7 +249,7 @@
   background: transparent;
   resize: none;
 }
-.qapi-ai-textarea:focus { box-shadow: none; }
+.qapi-ai-input.qapi-ai-textarea:focus { box-shadow: none; }
 .qapi-ai-at {
   width: 26px;
   height: 26px;
@@ -300,14 +295,14 @@
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--bg);
+  background: var(--panel);
   color: var(--muted);
   font-size: 15px !important;
   line-height: 1;
 }
 .qapi-ai-send:not(:disabled) { border-color: var(--accent); background: var(--accent); color: var(--panel); }
 .qapi-ai-send:hover:not(:disabled) { filter: brightness(1.06); }
-.qapi-ai-send.stop { border-color: var(--danger); background: var(--bg); color: var(--danger); }
+.qapi-ai-send.stop { border-color: var(--danger); background: var(--panel); color: var(--danger); }
 
 .qapi-ai-scroll {
   flex: 1;
@@ -326,7 +321,7 @@
   padding: 11px;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  background: var(--panel);
 }
 .qapi-ai-card h4 { margin: 0; color: var(--muted); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
 .qapi-ai-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -381,7 +376,7 @@
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  background: var(--panel);
 }
 .qapi-ai-history-open {
   flex: 1;
