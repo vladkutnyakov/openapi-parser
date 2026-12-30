@@ -36,6 +36,20 @@ export interface HostStorage {
   set(key: string, value: string): void;
 }
 
+/** Асинхронное хранилище секретов плагина: оболочка изолирует его по pluginId. */
+export interface PluginSecrets {
+  get(key: string): Promise<string | null>;
+  set(key: string, value: string): Promise<void>;
+  remove(key: string): Promise<void>;
+}
+
+/** Транспорт для платформы: pluginId приходит из контекста потребителя, не от плагина. */
+export interface HostSecrets {
+  get(pluginId: string, key: string): Promise<string | null>;
+  set(pluginId: string, key: string, value: string): Promise<void>;
+  remove(pluginId: string, key: string): Promise<void>;
+}
+
 /** Выбранный пользователем текстовый файл */
 export interface PickedFile {
   /** Имя файла без пути — из него берётся имя пресета */
@@ -92,6 +106,8 @@ export interface HostBridge {
   /** Поток UTF-8 без cookies и перенаправлений, если оболочка поддерживает. */
   streamPost?(url: string, token: string, body: string, onText: (chunk: string) => void, signal: AbortSignal): Promise<void>;
   authVault?: { load(): Promise<string | null>; save(data: string): Promise<void> };
+  /** Защищённое хранилище секретов плагинов; отсутствует, если оболочка его не поддерживает. */
+  secrets?: HostSecrets;
   readonly oauthRedirectUri?: string;
   oauthLogin?(url: string, redirectUri: string): Promise<string>;
   readonly kind: 'web' | 'vscode';

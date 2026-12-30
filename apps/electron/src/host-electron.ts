@@ -65,6 +65,15 @@ export function createElectronHost(): HostBridge {
           },
         }
       : {}),
+    ...(api.secretsAvailable
+      ? {
+          secrets: {
+            get: (pluginId: string, key: string) => api.secretsGet(pluginId, key),
+            set: (pluginId: string, key: string, value: string) => api.secretsSet(pluginId, key, value),
+            remove: (pluginId: string, key: string) => api.secretsRemove(pluginId, key),
+          },
+        }
+      : {}),
     requestSession: { login: api.login, logout: api.logout, browser: api.browser },
     oauthLogin: (url, redirectUri) => api.oauthLogin(url, redirectUri),
     copyText: api.copyText,

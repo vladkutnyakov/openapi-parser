@@ -29,6 +29,11 @@ contextBridge.exposeInMainWorld('desktop', {
   authVaultAvailable: ipcRenderer.sendSync(CHANNELS.authVaultAvailable) as boolean,
   authVaultLoad: () => ipcRenderer.invoke(CHANNELS.authVaultLoad),
   authVaultSave: (data: string) => ipcRenderer.invoke(CHANNELS.authVaultSave, data),
+  secretsAvailable: ipcRenderer.sendSync(CHANNELS.secretsAvailable) as boolean,
+  secretsGet: (pluginId: string, key: string) => ipcRenderer.invoke(CHANNELS.secretsGet, pluginId, key),
+  secretsSet: (pluginId: string, key: string, value: string) =>
+    ipcRenderer.invoke(CHANNELS.secretsSet, pluginId, key, value),
+  secretsRemove: (pluginId: string, key: string) => ipcRenderer.invoke(CHANNELS.secretsRemove, pluginId, key),
   login: (source: string, url: string) => ipcRenderer.invoke(CHANNELS.login, source, url),
   logout: (source: string) => ipcRenderer.invoke(CHANNELS.logout, source),
   oauthLogin: (url: string, redirectUri: string) =>

@@ -20,6 +20,7 @@ import { activePanelId, panels } from './composables/pluginTabs';
 import { invoke, notificationsService, typeActions, uiService } from './composables/pluginUi';
 import { requestService } from './composables/pluginRequest';
 import { authService } from './auth';
+import { secretsService } from './secrets';
 import { settingsService, themeService } from './composables/pluginPreferences';
 
 // Сохраняем ключ прежней панели при переходе к регистрируемым представлениям.
@@ -220,6 +221,7 @@ export function useWorkspace(extraPlugins: readonly QapiPlugin[] = []) {
     settings: new ScopedService(settingsService),
     theme: new ScopedService(themeService),
     auth: new ScopedService(authService),
+    ...(host.secrets ? { secrets: new ScopedService(secretsService) } : {}),
     ...(host.sendRequest ? { request: new ScopedService(requestService) } : {}),
   } satisfies { [K in keyof QapiServices]?: QapiServices[K] | ScopedService<QapiServices[K]> };
 

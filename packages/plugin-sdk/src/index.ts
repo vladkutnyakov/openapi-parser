@@ -2,6 +2,7 @@ import type { CompiledPlugin, PluginContext } from '@vladkutnyakov/qapi-plugin-r
 import type { EndpointEntry, OpenApiSpec, SpecErrorPayload } from '@vladkutnyakov/qapi-core';
 import type { CommandRegistry } from './commands';
 import type { HostBridge, HostStorage, RequestFile } from './host';
+import type { PluginSecrets } from './host';
 import type { Locale } from './i18n/types';
 import type { SettingsService, ThemeService } from './preferences';
 import type { RecentSource } from './recent-sources';
@@ -60,6 +61,7 @@ export interface QapiServices {
   notifications: { show(text: string): void };
   request: RequestService;
   auth: AuthService;
+  secrets: PluginSecrets;
   settings: SettingsService;
   theme: ThemeService;
 }

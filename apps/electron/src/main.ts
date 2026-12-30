@@ -9,6 +9,12 @@ import { sendHttpRequest, type HttpRequestInput } from '@qapi/node/request-sende
 import type { BrowserProfile, RequestFile, SpecLoadResult } from '@vladkutnyakov/qapi-plugin-sdk/host';
 import { isAuthVaultAvailable, loadAuthVault, saveAuthVault } from './auth-vault';
 import { CHANNELS } from './ipc';
+import {
+  getPluginSecret,
+  isPluginSecretsAvailable,
+  removePluginSecret,
+  setPluginSecret,
+} from './plugin-secrets';
 import { streamPost } from './stream-post';
 import { clearLogin, loginProfile, logoutProfile, openLogin, profileCookieNames, profileFetch, sessionFetch } from './request-sessions';
 
@@ -138,6 +144,15 @@ function registerIpc() {
     if (typeof data !== 'string') throw new TypeError('auth vault data must be a string');
     return saveAuthVault(data);
   });
+
+  ipcMain.on(CHANNELS.secretsAvailable, (event) => {
+    event.returnValue = isPluginSecretsAvailable();
+  });
+  ipcMain.handle(CHANNELS.secretsGet, (_event, pluginId: string, key: string) => getPluginSecret(pluginId, key));
+  ipcMain.handle(CHANNELS.secretsSet, (_event, pluginId: string, key: string, value: string) =>
+    setPluginSecret(pluginId, key, value));
+  ipcMain.handle(CHANNELS.secretsRemove, (_event, pluginId: string, key: string) =>
+    removePluginSecret(pluginId, key));
 
   ipcMain.handle(CHANNELS.copyText, async (_event, text: string) => {
     clipboard.writeText(text);

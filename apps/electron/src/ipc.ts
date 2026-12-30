@@ -20,6 +20,10 @@ export interface DesktopApi {
   readonly authVaultAvailable: boolean;
   authVaultLoad(): Promise<string | null>;
   authVaultSave(data: string): Promise<void>;
+  readonly secretsAvailable: boolean;
+  secretsGet(pluginId: string, key: string): Promise<string | null>;
+  secretsSet(pluginId: string, key: string, value: string): Promise<void>;
+  secretsRemove(pluginId: string, key: string): Promise<void>;
   login(source: string, url: string): Promise<boolean>;
   logout(source: string): Promise<void>;
   oauthLogin(url: string, redirectUri: string): Promise<string>;
@@ -41,6 +45,10 @@ export const CHANNELS = {
   authVaultAvailable: 'desktop:authVaultAvailable',
   authVaultLoad: 'desktop:authVaultLoad',
   authVaultSave: 'desktop:authVaultSave',
+  secretsAvailable: 'desktop:secretsAvailable',
+  secretsGet: 'desktop:secretsGet',
+  secretsSet: 'desktop:secretsSet',
+  secretsRemove: 'desktop:secretsRemove',
   profileLogin: 'desktop:profileLogin',
   profileLogout: 'desktop:profileLogout',
   profileCookies: 'desktop:profileCookies',
