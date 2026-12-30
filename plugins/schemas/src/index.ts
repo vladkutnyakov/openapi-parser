@@ -7,10 +7,10 @@ export const schemasPlugin = definePlugin({
   id: 'builtin:schemas',
   manifest: {
     name: 'Schemas', author: 'Qapi', version: '0.1.0', engines: { qapi: '^1.0.0' },
-    permissions: ['ui', 'spec', 'app'], dependencies: {},
+    permissions: ['ui', 'spec', 'app', 'endpoint'], dependencies: {},
   },
   title: () => t('docs.schemas'),
-  inject: ['ui', 'spec', 'app'],
+  inject: ['ui', 'spec', 'app', 'endpoint'],
   apply(ctx) {
     ctx.ui.registerPanel({
       id: 'builtin:schemas',
@@ -18,8 +18,9 @@ export const schemasPlugin = definePlugin({
       visible: () => Object.keys(ctx.spec.schemas ?? {}).length > 0,
       frameless: true,
       defaultOpen: false,
-      render: ({ spec, close }) => h(SchemaPanel, {
-        spec, storage: ctx.app.storage, onClose: close,
+      render: ({ spec, endpoint, close }) => h(SchemaPanel, {
+        spec, storage: ctx.app.storage, activeEndpointId: endpoint?.id, onClose: close,
+        onSelectEndpoint: (id: string) => ctx.endpoint.select(id),
       }),
     });
   },

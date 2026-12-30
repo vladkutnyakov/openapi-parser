@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import {
+  buildSchemaUsageIndex,
   schemaSummary,
   type OpenApiSpec,
+  type SchemaUsage,
 } from '@vladkutnyakov/qapi-core';
 import type { HostStorage } from '@vladkutnyakov/qapi-plugin-sdk';
 import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 import { computeVirtualWindowForHeights } from '@vladkutnyakov/qapi-plugin-sdk/helpers';
 import { SchemaTree } from '@vladkutnyakov/qapi-plugin-sdk/vue';
 
-const props = defineProps<{ spec: OpenApiSpec; storage: HostStorage }>();
-const emit = defineEmits<{ close: [] }>();
+const props = defineProps<{ spec: OpenApiSpec; storage: HostStorage; activeEndpointId?: string }>();
+const emit = defineEmits<{ close: []; selectEndpoint: [id: string] }>();
 
 const WIDTH_KEY = 'openapi-parser:schema-panel-width';
 const MIN_WIDTH = 200;
@@ -44,7 +46,37 @@ function startResize(event: PointerEvent) {
 }
 
 const entries = computed(() => Object.entries(props.spec.components?.schemas ?? {}));
+const usageIndex = computed(() => buildSchemaUsageIndex(props.spec));
 const expanded = ref<Set<string>>(new Set());
+const usageOpen = ref<Set<string>>(new Set());
+const usageExpanded = ref<Set<string>>(new Set());
+const USAGE_LIMIT = 5;
+
+function usagesFor(name: string): SchemaUsage[] {
+  return usageIndex.value.get(name) ?? [];
+}
+
+function visibleUsages(name: string): SchemaUsage[] {
+  const usages = usagesFor(name);
+  return usageExpanded.value.has(name) ? usages : usages.slice(0, USAGE_LIMIT);
+}
+
+async function toggleUsage(name: string) {
+  const next = new Set(usageOpen.value);
+  if (next.has(name)) next.delete(name);
+  else next.add(name);
+  usageOpen.value = next;
+  await nextTick();
+  measure();
+}
+
+async function showAllUsages(name: string) {
+  const next = new Set(usageExpanded.value);
+  next.add(name);
+  usageExpanded.value = next;
+  await nextTick();
+  measure();
+}
 const measured = reactive(new Map<string, number>());
 const rowHeight = ref(0);
 const query = ref('');
@@ -184,6 +216,8 @@ function topFor(index: number): number {
 
 function collapseAll() {
   expanded.value.clear();
+  usageOpen.value = new Set();
+  usageExpanded.value = new Set();
   measured.clear();
   scrollTop.value = 0;
   if (scroller.value) scroller.value.scrollTop = 0;
@@ -274,6 +308,49 @@ function onFilterEsc(event: KeyboardEvent) {
             </button>
             <div v-if="expanded.has(name)" class="schema-body">
               <SchemaTree :schema="schema" :spec="spec" rootless @open-schema="openSchema" />
+              <div class="usages">
+                <button
+                  class="usage-toggle"
+                  type="button"
+                  :aria-expanded="usageOpen.has(name)"
+                  @click="toggleUsage(name)"
+                >
+                  <span class="usage-caret" aria-hidden="true">
+                    <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M4 2.5 7.5 6 4 9.5" />
+                    </svg>
+                  </span>
+                  <span>{{ t('docs.usedIn') }} <span class="usage-count">{{ usagesFor(name).length }}</span></span>
+                </button>
+                <div v-if="usageOpen.has(name)" class="usage-list">
+                  <p v-if="!usagesFor(name).length" class="usage-empty">{{ t('docs.noUsages') }}</p>
+                  <template v-else>
+                    <button
+                      v-for="usage in visibleUsages(name)"
+                      :key="usage.id"
+                      class="usage-row"
+                      type="button"
+                      :title="`${usage.method} ${usage.path}${usage.operationId ? ` · ${usage.operationId}` : ''}`"
+                      :aria-current="activeEndpointId === usage.id ? 'true' : undefined"
+                      @click="emit('selectEndpoint', usage.id)"
+                    >
+                      <span class="usage-method" :data-method="usage.method">{{ usage.method }}</span>
+                      <span class="usage-label">
+                        <span class="usage-path">{{ usage.path }}</span>
+                        <span v-if="usage.operationId" class="usage-op">{{ usage.operationId }}</span>
+                      </span>
+                    </button>
+                    <button
+                      v-if="usagesFor(name).length > USAGE_LIMIT && !usageExpanded.has(name)"
+                      class="usage-more"
+                      type="button"
+                      @click="showAllUsages(name)"
+                    >
+                      {{ t('docs.moreUsages', { count: usagesFor(name).length - USAGE_LIMIT }) }}
+                    </button>
+                  </template>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -482,5 +559,128 @@ function onFilterEsc(event: KeyboardEvent) {
   padding: 4px 6px 8px 12px;
   border-left: 1px solid var(--border);
   margin: 2px 0 0 12px;
+}
+.usages {
+  margin-top: 14px;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--border);
+}
+.usage-toggle,
+.usage-row,
+.usage-more {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.usage-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 5px 4px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.usage-toggle:hover { background: var(--hover); }
+.usage-caret {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--muted);
+}
+.usage-caret svg {
+  width: 11px;
+  height: 11px;
+  transition: transform 0.12s;
+}
+.usage-toggle[aria-expanded='true'] .usage-caret {
+  color: var(--accent);
+}
+.usage-toggle[aria-expanded='true'] .usage-caret svg {
+  transform: rotate(90deg);
+}
+.usage-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--muted);
+  font: 11px/1 var(--font-mono);
+  font-weight: 400;
+}
+.usage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 3px;
+}
+.usage-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  width: 100%;
+  padding: 5px 6px;
+  border-radius: 5px;
+}
+.usage-row:hover { background: var(--hover); }
+.usage-row[aria-current='true'] { background: var(--selected); }
+.usage-method {
+  flex: none;
+  min-width: 33px;
+  font: 600 10px/1.5 var(--font-mono);
+  letter-spacing: 0.02em;
+}
+.usage-method[data-method='GET'] { color: var(--success); }
+.usage-method[data-method='POST'] { color: var(--accent); }
+.usage-method[data-method='PUT'] { color: var(--warning); }
+.usage-method[data-method='PATCH'] { color: var(--hl-title); }
+.usage-method[data-method='DELETE'] { color: var(--danger); }
+.usage-label { min-width: 0; }
+.usage-path {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 12px/1.45 var(--font-mono);
+}
+.usage-op {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+  font: 10.5px/1.3 var(--font-mono);
+}
+.usage-more {
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 3px 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.usage-more:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.usage-empty {
+  margin: 0;
+  padding: 6px 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.usage-toggle:focus-visible,
+.usage-row:focus-visible,
+.usage-more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .usage-caret svg { transition: none; }
 }
 </style>
