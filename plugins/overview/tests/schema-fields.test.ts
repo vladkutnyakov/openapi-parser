@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { OpenApiSpec } from '@vladkutnyakov/qapi-core';
-import { buildSchemaFieldTree, flattenFieldRows, formatFieldExample, schemaEnumValues } from '../src/schema-fields';
+import {
+  buildSchemaFieldTree, flattenFieldRows, formatFieldExample, schemaEnumValues, schemaIsComplex,
+} from '../src/schema-fields';
 
 const spec: OpenApiSpec = {
   openapi: '3.0.3',
@@ -79,10 +81,13 @@ describe('schema field tree', () => {
     expect(branch.children[0]).toMatchObject({ name: 'code', example: 'A' });
   });
 
-  it('форматирует пустые строки и объекты для компактной ячейки', () => {
+  it('показывает примеры только для скаляров', () => {
     expect(formatFieldExample(undefined)).toBeUndefined();
     expect(formatFieldExample('')).toBe('""');
-    expect(formatFieldExample({ id: 1 })).toBe('{"id":1}');
+    expect(formatFieldExample({ id: 1 })).toBeUndefined();
+    expect(formatFieldExample([1, 2])).toBeUndefined();
     expect(formatFieldExample(false)).toBe('false');
+    expect(schemaIsComplex({ type: 'array', items: { type: 'string' } }, spec)).toBe(true);
+    expect(schemaIsComplex({ type: 'string' }, spec)).toBe(false);
   });
 });

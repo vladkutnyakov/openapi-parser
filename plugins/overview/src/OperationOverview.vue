@@ -14,7 +14,7 @@ import {
 import { buildRequestSample, formatExampleValue, highlightJson } from './overview-sample';
 import FieldTable from './FieldTable.vue';
 import SchemaFieldTable from './SchemaFieldTable.vue';
-import { schemaEnumValues, type FieldRow } from './schema-fields';
+import { schemaEnumValues, schemaIsComplex, type FieldRow } from './schema-fields';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
@@ -115,7 +115,9 @@ function parameterRow(p: ResolvedParameter, example: string | undefined): FieldR
     service: false,
     type: schemaSummary(p.schema, props.spec ?? {}),
     enumValues: p.schema ? schemaEnumValues(p.schema, props.spec ?? {}) : [],
-    ...(example !== undefined ? { example: example === '' ? '""' : example } : {}),
+    ...(example !== undefined && !(p.schema && schemaIsComplex(p.schema, props.spec ?? {}))
+      ? { example: example === '' ? '""' : example }
+      : {}),
     ...(p.description ? { description: p.description } : {}),
     children: [],
   };

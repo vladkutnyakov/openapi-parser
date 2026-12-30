@@ -66,18 +66,26 @@ function childExample(parent: unknown, child: SchemaDocChild): unknown {
   return parent;
 }
 
-/** Компактный пример для ячейки таблицы: строки без кавычек, объекты — JSON в одну строку. */
+/** Пример для ячейки таблицы: только скаляры; массивы и объекты показываются вложенными строками. */
 export function formatFieldExample(value: unknown): string | undefined {
   if (value === undefined) return undefined;
   if (typeof value === 'string') return value === '' ? '""' : value;
   if (value === null) return 'null';
-  if (typeof value !== 'object') return String(value);
-  try {
-    const text = JSON.stringify(value) ?? String(value);
-    return text.length > 80 ? `${text.slice(0, 79)}…` : text;
-  } catch {
-    return String(value);
-  }
+  if (typeof value === 'object') return undefined;
+  return String(value);
+}
+
+/** Схема описывает массив или объект: её пример пользователь раскрывает по полям. */
+export function schemaIsComplex(schema: SchemaObject | boolean | undefined, spec: OpenApiSpec): boolean {
+  if (!schema || typeof schema === 'boolean') return false;
+  const target = resolveDocumentedObject(schema, spec) ?? schema;
+  const raw = target.type;
+  const types = (Array.isArray(raw) ? raw : [raw]).filter(
+    (value): value is string => typeof value === 'string' && value !== '',
+  );
+  return types.includes('array') || types.includes('object')
+    || Boolean(target.properties || target.items || target.additionalProperties)
+    || Boolean(target.allOf?.length || target.oneOf?.length || target.anyOf?.length);
 }
 
 function rowName(child: SchemaDocChild): string {
