@@ -9,6 +9,7 @@ import { sendHttpRequest, type HttpRequestInput } from '@qapi/node/request-sende
 import type { BrowserProfile, RequestFile, SpecLoadResult } from '@vladkutnyakov/qapi-plugin-sdk/host';
 import { isAuthVaultAvailable, loadAuthVault, saveAuthVault } from './auth-vault';
 import { CHANNELS } from './ipc';
+import { streamPost } from './stream-post';
 import { clearLogin, loginProfile, logoutProfile, openLogin, profileCookieNames, profileFetch, sessionFetch } from './request-sessions';
 
 app.setName('Qapi');
@@ -71,6 +72,22 @@ function registerIpc() {
   });
 
   ipcMain.on(CHANNELS.cancel, (_event, id: string) => inflight.get(id)?.abort());
+
+  ipcMain.handle(CHANNELS.streamPost, async (event, id: string, url: string, token: string, body: string) => {
+    if (inflight.has(id)) throw new Error('Duplicate request');
+    const controller = new AbortController();
+    const stop = () => controller.abort();
+    inflight.set(id, controller);
+    event.sender.once('destroyed', stop);
+    event.sender.once('did-start-loading', stop);
+    try {
+      await streamPost(url, token, body, text => event.senderFrame?.send(CHANNELS.streamText, id, text), controller.signal);
+    } finally {
+      event.sender.off('destroyed', stop);
+      event.sender.off('did-start-loading', stop);
+      inflight.delete(id);
+    }
+  });
 
   ipcMain.handle(CHANNELS.saveAuthCookie, (_event, origin: string, cookie: string, source: string) => {
     if (!source || !URL.canParse(origin)) return { ok: false, code: 'source.cookieSaveFailed' };

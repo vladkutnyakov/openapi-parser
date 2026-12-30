@@ -28,6 +28,7 @@ export interface QapiServices {
   app: {
     readonly locale: Locale;
     readonly sdkVersion: string;
+    readonly streamPost?: HostBridge['streamPost'];
     readonly managerOpen: boolean;
     readonly typeActions: TypeAction[];
     readonly storage: HostStorage;

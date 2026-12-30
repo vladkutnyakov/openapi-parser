@@ -4,6 +4,17 @@ import { CHANNELS } from './ipc';
 // contextIsolation: страница видит только этот объект — Node и ipcRenderer ей недоступны,
 // поэтому все привилегированные операции идут через main.
 contextBridge.exposeInMainWorld('desktop', {
+  async streamPost(id: string, url: string, token: string, body: string, onText: (text: string) => void) {
+    const receive = (_event: unknown, key: string, text: string) => {
+      if (key === id) onText(text);
+    };
+    ipcRenderer.on(CHANNELS.streamText, receive);
+    try {
+      await ipcRenderer.invoke(CHANNELS.streamPost, id, url, token, body);
+    } finally {
+      ipcRenderer.off(CHANNELS.streamText, receive);
+    }
+  },
   loadSpec: (id: string, source: string) => ipcRenderer.invoke(CHANNELS.loadSpec, id, source),
   cancel: (id: string) => ipcRenderer.send(CHANNELS.cancel, id),
   saveAuthCookie: (origin: string, cookie: string, source: string) =>

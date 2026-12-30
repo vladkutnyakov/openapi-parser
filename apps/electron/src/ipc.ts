@@ -6,6 +6,7 @@ import type { BrowserProfile, BrowserSessions, HostRequest, HostRequestResult, P
  * названы каналы: preload их регистрирует, main обрабатывает, renderer вызывает.
  */
 export interface DesktopApi {
+  streamPost(id: string, url: string, token: string, body: string, onText: (chunk: string) => void): Promise<void>;
   /** `id` нужен отмене: AbortSignal через IPC не переносится. */
   loadSpec(id: string, source: string): Promise<SpecLoadResult>;
   cancel(id: string): void;
@@ -31,6 +32,8 @@ export interface DesktopApi {
 }
 
 export const CHANNELS = {
+  streamPost: 'desktop:streamPost',
+  streamText: 'desktop:streamText',
   loadSpec: 'desktop:loadSpec',
   cancel: 'desktop:cancel',
   saveAuthCookie: 'desktop:saveAuthCookie',

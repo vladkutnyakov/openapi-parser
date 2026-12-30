@@ -182,6 +182,7 @@ export function useWorkspace(extraPlugins: readonly QapiPlugin[] = []) {
   const services = {
     app: {
       sdkVersion: SDK_VERSION,
+      streamPost: host.streamPost,
       get locale() { return locale.value; },
       get managerOpen() { return managerOpen.value; },
       get typeActions() { return typeActions.value; },

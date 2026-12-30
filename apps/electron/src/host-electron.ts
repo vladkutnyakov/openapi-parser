@@ -26,6 +26,18 @@ export function createElectronHost(): HostBridge {
     // navigator.language бывает 'ru-RU', 'ru', 'en-GB' — приводим к нашим двум
     locale: navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en',
 
+    async streamPost(url, token, body, onText, signal) {
+      signal.throwIfAborted();
+      const id = crypto.randomUUID();
+      const cancel = () => api.cancel(id);
+      signal.addEventListener('abort', cancel, { once: true });
+      try {
+        await api.streamPost(id, url, token, body, onText);
+      } finally {
+        signal.removeEventListener('abort', cancel);
+      }
+    },
+
     async loadSpec(source, signal) {
       if (signal?.aborted) return { ok: false, code: 'source.aborted' };
       const id = `spec-${nextId++}`;

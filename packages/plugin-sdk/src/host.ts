@@ -89,6 +89,8 @@ export interface BrowserSessions {
 }
 
 export interface HostBridge {
+  /** Поток UTF-8 без cookies и перенаправлений, если оболочка поддерживает. */
+  streamPost?(url: string, token: string, body: string, onText: (chunk: string) => void, signal: AbortSignal): Promise<void>;
   authVault?: { load(): Promise<string | null>; save(data: string): Promise<void> };
   readonly oauthRedirectUri?: string;
   oauthLogin?(url: string, redirectUri: string): Promise<string>;
