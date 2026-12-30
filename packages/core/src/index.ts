@@ -12,5 +12,6 @@ export * from './json-body';
 export * from './parameters';
 export * from './schema-summary';
 export * from './schema-doc';
+export * from './schema-usages';
 export * from './request-examples';
 export * from './security';
