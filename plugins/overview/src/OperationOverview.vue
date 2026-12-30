@@ -760,4 +760,28 @@ function schemaTitle(schema: SchemaObject | boolean): string {
   overflow: auto;
   font-size: 12px;
 }
+@container (max-width: 900px) {
+  .overview-columns {
+    display: block;
+    overflow: auto;
+    margin-top: 16px;
+  }
+  .overview-grip {
+    display: none;
+  }
+  .overview-request,
+  .overview-response {
+    overflow: visible;
+    padding: 0;
+  }
+  .overview-response {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+  }
+  .pane-head {
+    position: static;
+    background: transparent;
+  }
+}
 </style>
