@@ -507,7 +507,7 @@ function schemaTitle(schema: SchemaObject | boolean): string {
   padding: 0 10px 12px 0;
 }
 .overview-response {
-  padding: 0 0 12px 10px;
+  padding: 0 10px 12px;
 }
 .pane-head {
   position: sticky;
@@ -778,7 +778,7 @@ function schemaTitle(schema: SchemaObject | boolean): string {
   }
   .overview-response {
     margin-top: 20px;
-    padding-top: 20px;
+    padding: 20px 10px 0 0;
     border-top: 1px solid var(--border);
   }
   .pane-head {
