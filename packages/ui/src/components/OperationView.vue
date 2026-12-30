@@ -10,6 +10,7 @@ import PluginSurfaces from './PluginSurfaces.vue';
 const props = defineProps<{
   spec: OpenApiSpec | null;
   entry: EndpointEntry | null;
+  favorite: boolean;
   blocks: unknown[];
   sessionSource?: string;
   loading?: boolean;
@@ -18,6 +19,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   openSource: [];
+  favorite: [id: string];
+  tabMenu: [event: MouseEvent, entry: EndpointEntry];
   pickRecent: [source: string];
 }>();
 
@@ -78,6 +81,7 @@ watch([visibleTabs, activeTab], ([list, active]) => {
         Шапка общая для всех трёх режимов: чей это эндпоинт — вопрос, не зависящий
         от того, что сейчас показано. Путь копируется целиком, вместе с {параметрами}.
       -->
+      <div class="operation-tools">
       <div v-if="visibleTabs.length" class="modes" role="group" :aria-label="t('docs.views')">
         <button
           v-for="tab in visibleTabs"
@@ -89,6 +93,15 @@ watch([visibleTabs, activeTab], ([list, active]) => {
           @click="openTab(tab.id)"
         >
           {{ tab.title }}
+        </button>
+      </div>
+        <button class="tool star" :aria-pressed="favorite" :title="t(favorite ? 'endpoints.unstar' : 'endpoints.star')" @click="emit('favorite', entry.id)">
+          <UiIcon name="favorites" />
+        </button>
+        <button class="tool" aria-haspopup="menu" :aria-label="t('tabs.menuLabel')" :title="t('tabs.menuLabel')" @click="emit('tabMenu', $event, entry)">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+            <circle v-for="x in [3, 9, 15]" :key="x" :cx="x" cy="9" r="1.5" />
+          </svg>
         </button>
       </div>
       <header class="head">
@@ -142,6 +155,9 @@ watch([visibleTabs, activeTab], ([list, active]) => {
             type="button"
             @click="openTab(tab.id)"
           >
+            <svg v-if="tab.id === 'builtin:request'" class="icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M4 2l9 6-9 6Z" />
+            </svg>
             {{ tab.actionTitle?.() }}
           </button>
         </div>
@@ -460,12 +476,30 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   color: var(--warning);
   font-size: 11px;
 }
+.operation-tools {
+  display: flex;
+  align-items: center;
+  margin: 12px 20px 0;
+  gap: 4px;
+}
+.tool {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 7px;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.tool:hover { background: var(--hover); }
+.star { margin-left: auto; }
+.star[aria-pressed=true] svg { color: var(--warning); fill: currentColor; }
+.try-btn:has(svg) { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .modes {
   display: flex;
-  flex: none;
-  align-self: flex-start;
-  max-width: calc(100% - 40px);
-  margin: 12px 20px 0;
+  min-width: 0;
   overflow-x: auto;
   gap: 2px;
   padding: 3px;
