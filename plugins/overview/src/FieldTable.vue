@@ -230,7 +230,7 @@ function enumSummary(row: FieldRow): string {
   color: var(--muted);
   font: 11px/1.5 var(--font-mono);
 }
-@container (max-width: 450px) {
+@container field-pane (max-width: 450px) {
   .labels {
     display: none;
   }

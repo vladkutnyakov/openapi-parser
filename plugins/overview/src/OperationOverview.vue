@@ -487,6 +487,7 @@ function schemaTitle(schema: SchemaObject | boolean): string {
   padding: 16px 20px 20px;
   overflow: hidden;
   container-type: inline-size;
+  container-name: overview-shell;
 }
 .overview-head {
   flex: none;
@@ -505,6 +506,8 @@ function schemaTitle(schema: SchemaObject | boolean): string {
   overflow: auto;
   scrollbar-width: thin;
   padding: 0 10px 12px 0;
+  container-type: inline-size;
+  container-name: field-pane;
 }
 .overview-response {
   padding: 0 10px 12px;
@@ -762,7 +765,7 @@ function schemaTitle(schema: SchemaObject | boolean): string {
   overflow: auto;
   font-size: 12px;
 }
-@container (max-width: 900px) {
+@container overview-shell (max-width: 900px) {
   .overview-columns {
     display: block;
     overflow: auto;
