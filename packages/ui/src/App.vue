@@ -287,11 +287,14 @@ function startResize(e: PointerEvent) {
   // Ширина — от левого края области, а не приращением к стартовой: из свёрнутого
   // состояния стартовой ширины списка нет, есть только полоса.
   const left = handle.parentElement!.getBoundingClientRect().left;
+  // Ручка занимает весь зазор: при развёрнутом списке она правее его края,
+  // поэтому тянем от точки захвата, а не от курсора — иначе ширина прыгнет на 5px.
+  const grab = sidebarCollapsed.value ? 0 : e.clientX - handle.getBoundingClientRect().left;
   const restoreWidth = sidebarWidth.value;
   handle.setPointerCapture(e.pointerId);
 
   const onMove = (ev: PointerEvent) => {
-    const raw = ev.clientX - left;
+    const raw = ev.clientX - left - grab;
     if (raw < COLLAPSE_AT) {
       sidebarCollapsed.value = true;
       // по пути к сворачиванию ширина дошла до минимума — разворот вернёт исходную
@@ -442,12 +445,11 @@ function startResize(e: PointerEvent) {
         :loading="loading"
         :tag-order="tagOrder"
         @select="(e) => navigate(e.id)"
-        @collapse="setSidebarCollapsed(true)"
       />
       <div
         v-if="!compact"
         class="resizer"
-        :style="{ left: columnWidth }"
+        :style="{ left: sidebarCollapsed ? '-10px' : columnWidth }"
         :title="t('output.resize')"
         @pointerdown.prevent="startResize"
       />
@@ -800,7 +802,7 @@ body {
 }
 .new-tab { margin: 0 4px; }
 .panel-contents { display: contents; }
-/* Островок отделён от рабочей области: зазор 10px даёт margin-right у .main.
+/* Островок отделён от рабочей области: зазор 10px даёт gap у .content.
  * Ручка живёт в этом зазоре, поэтому у слота нет overflow — клипует карточка. */
 .dock-panel {
   position: relative;
@@ -920,8 +922,8 @@ body {
 .workspace > .operation {
   height: auto;
 }
-/* Ручка живёт на границе сайдбара: 10px захвата с центром на линии, линия
- * проявляется только при наведении — как у островка дока. */
+/* Ручка занимает весь зазор между списком и рабочей областью (10px), у свёрнутого
+ * списка — зазор между rail и контентом; линия по центру, как у островка дока. */
 .resizer {
   position: absolute;
   /* выше липких заголовков секций вывода, иначе при прокрутке они накрыли бы ручку */
@@ -929,7 +931,6 @@ body {
   top: 8px;
   bottom: 8px;
   width: 10px;
-  margin-left: -5px;
   cursor: col-resize;
   background: transparent;
 }

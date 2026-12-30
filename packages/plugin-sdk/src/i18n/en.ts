@@ -134,7 +134,6 @@ export const en: Messages = {
   'endpoints.empty': 'Load a spec to see its endpoints',
   'endpoints.loading': 'Loading the spec…',
   'endpoints.notFound': 'Nothing found',
-  'endpoints.collapse': 'Collapse the endpoint list',
   'endpoints.expand': 'Show the endpoint list',
 
   // ---------------------------------------------------------------- вкладки эндпоинтов

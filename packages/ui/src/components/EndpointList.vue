@@ -21,7 +21,7 @@ const props = defineProps<{
   tagOrder?: string[];
 }>();
 
-const emit = defineEmits<{ select: [entry: EndpointEntry]; collapse: []; favorite: [id: string] }>();
+const emit = defineEmits<{ select: [entry: EndpointEntry]; favorite: [id: string] }>();
 const mode = defineModel<'all' | 'favorites' | 'recent'>('mode', { required: true });
 const headingKey = computed<MessageKey>(() =>
   mode.value === 'all' ? 'workspace.endpoints' : mode.value === 'favorites' ? 'endpoints.favorites' : 'endpoints.recent',
@@ -233,17 +233,6 @@ watch(
           <path d="M2 4h12M4 8h8M6 12h4" />
         </svg>
       </button>
-      <button
-        class="collapse-btn"
-        type="button"
-        :title="t('endpoints.collapse')"
-        :aria-label="t('endpoints.collapse')"
-        @click="emit('collapse')"
-      >
-        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M8.5 4L4.5 8l4 4M12.5 4L8.5 8l4 4" />
-        </svg>
-      </button>
     </div>
     <div v-show="methodsOpen" class="method-chips" role="group" :aria-label="t('endpoints.methodFilter')">
       <button
@@ -437,29 +426,6 @@ watch(
 .method-chip[aria-pressed='true'] {
   background: var(--selected);
   color: var(--accent);
-}
-/*
- * Узкая и без рамки: это служебная кнопка, а не поле фильтра, и место в шапке нужнее
- * строке поиска. Иконка рисуется currentColor, поэтому color обязателен.
- */
-.collapse-btn {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: var(--control-height);
-  margin-right: -4px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-.collapse-btn:hover {
-  background: var(--hover);
-  color: var(--text);
 }
 .icon {
   width: 14px;
