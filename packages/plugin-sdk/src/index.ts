@@ -20,6 +20,7 @@ export * from './host';
 export type * from './codex';
 export * from './preferences';
 export * from './request';
+export * from './request-form';
 export * from './ui';
 export type { Locale } from './i18n/types';
 export type { PluginContext, PluginEvents, PluginStorage } from '@vladkutnyakov/qapi-plugin-runtime';

@@ -5,6 +5,7 @@ import type { AuthService, HostBridge, HostRequest, HostRequestResult, HostStora
 import { t, type MessageKey } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 import { requestEnvironment, useOperationCopy, useOperationData } from '@vladkutnyakov/qapi-plugin-sdk/vue';
 import { getRequestMemory, setRequestMemory, type MultipartDraft } from './useRequestMemory';
+import type { RequestDraftPatch, RequestDraftSnapshot, RequestFormService } from '@vladkutnyakov/qapi-plugin-sdk';
 import RequestAuth from './RequestAuth.vue';
 import RequestDiagnostics from './RequestDiagnostics.vue';
 import RequestEnvironment from './RequestEnvironment.vue';
@@ -19,6 +20,7 @@ const props = defineProps<{
   active: boolean;
   sessionSource?: string;
   getSource: () => string;
+  registerForm: (form: RequestFormService) => () => void;
   auth: AuthService;
   sendRequest: (request: HostRequest, sessionSource?: string, auth?: RequestAuthContext) => Promise<HostRequestResult>;
   requestSession?: HostBridge['requestSession'];
@@ -36,6 +38,7 @@ const authId = computed(() => props.auth.selection(authSource.value, props.endpo
   || (anonymous.value ? 'none' : props.auth.selection(authSource.value)) || 'session');
 const browserId = computed(() => props.auth.list(authSource.value)
   .find(p => p.id === authId.value && p.providerId === 'browser' && p.available)?.id);
+const authProfile = computed(() => props.auth.list(authSource.value).find(p => p.id === authId.value));
 const values = ref<Record<string, string>>({});
 /** Ручные правки тела по Content-Type: переключение формата и вкладки их не затирает. */
 const drafts = reactive(new Map<string, string>());
@@ -193,14 +196,21 @@ function draftBody(): string {
  * Тело запроса: сохранённая правка приоритетнее, а черновик строится лениво и только
  * на активной вкладке — форма монтируется один раз на эндпоинт, а не на каждый кадр.
  */
+function currentBody(): string {
+  const stored = drafts.get(contentType.value);
+  if (stored !== undefined) return stored;
+  if (!serverUrl.value || !props.endpoint) return '';
+  const method = props.endpoint.method;
+  if (method === 'GET' || method === 'HEAD') return '';
+  return draftBody();
+}
+
 const bodyText = computed<string>({
   get() {
     const stored = drafts.get(contentType.value);
     if (stored !== undefined) return stored;
-    if (!props.active || !serverUrl.value || !props.endpoint) return '';
-    const method = props.endpoint.method;
-    if (method === 'GET' || method === 'HEAD') return '';
-    return draftBody();
+    if (!props.active) return '';
+    return currentBody();
   },
   set(value: string) {
     drafts.set(contentType.value, value);
@@ -240,7 +250,6 @@ watch(
   },
   { immediate: true },
 );
-onBeforeUnmount(() => saveState(props.spec, props.endpoint.id));
 
 const formattedBody = computed(() => {
   const r = result.value;
@@ -306,19 +315,133 @@ function onFormKeydown(event: KeyboardEvent) {
   if (!event.repeat) void sendRequest();
 }
 
-async function sendRequest() {
-  if (!props.endpoint || !serverUrl.value || sending.value) return;
+function requestParts() {
+  const method = props.endpoint.method;
+  const multipart = isMultipart.value ? multipartPayload() : [];
+  const hasMultipart = multipart.length > 0;
+  const body = currentBody();
+  const withBody = method !== 'GET' && method !== 'HEAD' && (hasMultipart || (!isMultipart.value && body !== ''));
+  const headers = valuesOf('header');
+  // У multipart загонять content-type вручную нельзя: fetch добавит boundary сам.
+  if (withBody && contentType.value && !hasMultipart) headers['content-type'] = contentType.value;
+  return { method, multipart, hasMultipart, body, withBody, headers };
+}
+
+function buildDraftSnapshot(): RequestDraftSnapshot {
+  const parts = requestParts();
+  const query: Record<string, string> = {};
+  const pathParams: Record<string, string> = {};
+  for (const p of orderedParameters.value) {
+    const value = values.value[`${p.in}:${p.name}`] ?? '';
+    if (!value) continue;
+    if (p.in === 'query') query[p.name] = value;
+    if (p.in === 'path') pathParams[p.name] = value;
+  }
+  const multipart = parts.hasMultipart
+    ? parts.multipart.map(part => part.file
+      ? {
+          name: part.name,
+          kind: 'file' as const,
+          fileName: part.file.name,
+          fileSize: part.file.data.length,
+          fileType: part.file.type,
+        }
+      : { name: part.name, kind: 'text' as const, value: part.value ?? '' })
+    : [];
+  const auth = {
+    id: authId.value,
+    name: authProfile.value?.name ?? authId.value,
+    anonymous: anonymous.value,
+  };
+  const snapshot: RequestDraftSnapshot = {
+    endpointId: props.endpoint.id,
+    method: props.endpoint.method,
+    url: requestUrl.value,
+    path: props.endpoint.path,
+    serverUrl: serverUrl.value,
+    headers: parts.headers,
+    query,
+    pathParams,
+    contentType: contentType.value,
+    body: parts.withBody && !parts.hasMultipart ? parts.body : null,
+    multipart,
+    auth,
+    fingerprint: '',
+    sending: sending.value,
+  };
+  snapshot.fingerprint = requestKey.value;
+  return snapshot;
+}
+
+function applyDraftPatch(patch: RequestDraftPatch): RequestDraftSnapshot {
+  if (!patch || typeof patch !== 'object') throw new Error('Патч черновика должен быть объектом');
+  if (patch.contentType !== undefined) {
+    if (!overviewContentTypes.value.some(media => media.type === patch.contentType)) {
+      throw new Error(`Формат ${patch.contentType} не описан у операции`);
+    }
+    contentType.value = patch.contentType;
+    if (isMultipart.value) ensureMultipart();
+  }
+  if (patch.body !== undefined) {
+    if (typeof patch.body !== 'string') throw new Error('Тело запроса должно быть строкой');
+    if (props.endpoint.method === 'GET' || props.endpoint.method === 'HEAD') throw new Error('У GET/HEAD нет тела запроса');
+    if (isMultipart.value) throw new Error('Multipart-тело редактируется по частям');
+    if (!overviewContentTypes.value.length) throw new Error('У операции нет тела запроса');
+    drafts.set(contentType.value, patch.body);
+  }
+  if (patch.headers) {
+    for (const [name, value] of Object.entries(patch.headers)) {
+      if (typeof value !== 'string') throw new Error(`Значение заголовка ${name} должно быть строкой`);
+      const parameter = parameters.value.find(p => p.in === 'header'
+        && (p.name === name || p.name.toLowerCase() === name.toLowerCase()));
+      if (!parameter) throw new Error(`Заголовок ${name} не описан у операции`);
+      values.value[`header:${parameter.name}`] = value;
+    }
+  }
+  for (const group of ['query', 'pathParams'] as const) {
+    const entries = patch[group];
+    if (!entries) continue;
+    const location = group === 'query' ? 'query' : 'path';
+    for (const [name, value] of Object.entries(entries)) {
+      if (typeof value !== 'string') throw new Error(`Значение параметра ${name} должно быть строкой`);
+      const parameter = parameters.value.find(p => p.in === location && p.name === name);
+      if (!parameter) throw new Error(`Параметр ${location} ${name} не описан у операции`);
+      values.value[`${location}:${parameter.name}`] = value;
+    }
+  }
+  if (patch.serverUrl !== undefined) {
+    if (!servers.value.some(server => server.url === patch.serverUrl)) {
+      throw new Error('Сервер не указан в спецификации');
+    }
+    selectServer(patch.serverUrl);
+  }
+  if (patch.multipart) {
+    if (!isMultipart.value) throw new Error('Части multipart доступны только для multipart/form-data');
+    if (!Array.isArray(patch.multipart)) throw new Error('multipart должен быть массивом');
+    const parts = ensureMultipart();
+    for (const item of patch.multipart) {
+      if (!item || typeof item.name !== 'string' || !item.name.trim()) throw new Error('Имя части не может быть пустым');
+      if (typeof item.value !== 'undefined' && typeof item.value !== 'string') throw new Error('Значение части должно быть строкой');
+      if (item.kind === 'file') throw new Error('Файлы multipart нельзя изменить текстом');
+      const existing = parts.find(part => part.name === item.name);
+      if (existing) {
+        if (existing.kind !== 'text') throw new Error(`Часть ${item.name} является файлом`);
+        existing.value = item.value ?? '';
+      } else {
+        parts.push({ name: item.name, kind: 'text', value: item.value ?? '' });
+      }
+    }
+  }
+  return buildDraftSnapshot();
+}
+
+async function sendRequest(): Promise<HostRequestResult | null> {
+  if (!props.endpoint || !serverUrl.value || sending.value) return null;
   const targetId = props.endpoint.id;
   const targetSpec = props.spec;
   const targetSource = authSource.value;
   const isAnonymous = anonymous.value;
-  const method = props.endpoint.method;
-  const multipart = isMultipart.value ? multipartPayload() : [];
-  const hasMultipart = multipart.length > 0;
-  const withBody = method !== 'GET' && method !== 'HEAD' && (hasMultipart || (!isMultipart.value && bodyText.value !== ''));
-  const headers = valuesOf('header');
-  // У multipart загонять content-type вручную нельзя: fetch добавит boundary сам.
-  if (withBody && contentType.value && !hasMultipart) headers['content-type'] = contentType.value;
+  const parts = requestParts();
 
   sending.value = true;
   result.value = null;
@@ -327,10 +450,10 @@ async function sendRequest() {
     const response = await props.sendRequest(
       {
         url: requestUrl.value,
-        method,
-        headers,
-        body: withBody && !hasMultipart ? bodyText.value : undefined,
-        multipart: hasMultipart ? multipart : undefined,
+        method: parts.method,
+        headers: parts.headers,
+        body: parts.withBody && !parts.hasMultipart ? parts.body : undefined,
+        multipart: parts.hasMultipart ? parts.multipart : undefined,
       },
       props.sessionSource,
       { source: targetSource, endpoint: targetId, anonymous: isAnonymous },
@@ -346,10 +469,28 @@ async function sendRequest() {
       responseTab.value = diagnostics ? 'diagnostics' : 'body';
       mobileView.value = 'response';
     }
+    return response;
   } finally {
     sending.value = false;
   }
 }
+
+const unregisterRequestForm = props.registerForm({
+  draft: buildDraftSnapshot,
+  edit: applyDraftPatch,
+  send: async () => {
+    if (sending.value) throw new Error('Запрос уже выполняется');
+    if (!serverUrl.value) throw new Error('Не выбран сервер');
+    const response = await sendRequest();
+    if (!response) throw new Error('Запрос не отправлен');
+    return response;
+  },
+  result: () => result.value,
+});
+onBeforeUnmount(() => {
+  unregisterRequestForm();
+  saveState(props.spec, props.endpoint.id);
+});
 </script>
 
 <template>

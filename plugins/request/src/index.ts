@@ -19,6 +19,7 @@ export const requestPlugin = definePlugin({
       order: -1,
       component: ({ spec, endpoint, active, sessionSource }: ViewData) => h(OperationRequest, {
         endpoint, spec, active, sessionSource,
+        registerForm: (form: unknown) => ctx.provide('requestForm', form),
         getSource: () => ctx.spec.source,
         auth: ctx.auth,
         sendRequest: ctx.request.send,
