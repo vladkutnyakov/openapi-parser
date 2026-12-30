@@ -63,6 +63,8 @@ export type HostRequestResult =
       statusText: string;
       headers: Record<string, string>;
       body: string;
+      /** Ответ-файл для скачивания: бинарное тело или вложение. */
+      file?: RequestFile;
       truncated: boolean;
       durationMs: number;
     }
@@ -129,5 +131,7 @@ export interface HostBridge {
   pickTextFile(): Promise<PickedFile | null>;
   /** Предложить сохранить текст файлом. Тоже не бросает — отмена молчит. */
   saveTextFile(suggestedName: string, text: string): Promise<void>;
+  /** Сохранить файл из ответа запроса; data — base64. */
+  saveFile?(suggestedName: string, data: string, mime: string): Promise<void>;
   storage: HostStorage;
 }

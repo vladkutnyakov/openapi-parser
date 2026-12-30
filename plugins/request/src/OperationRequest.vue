@@ -25,6 +25,7 @@ const props = defineProps<{
   storage: HostStorage;
   writeText: (text: string) => Promise<void>;
   pickFile?: () => Promise<RequestFile | null>;
+  saveFile?: (name: string, data: string, mime: string) => Promise<void>;
 }>();
 const { copied, copy } = useOperationCopy((text) => props.writeText(text));
 const { parameters, orderedParameters, overviewContentTypes } = useOperationData(props);
@@ -256,9 +257,18 @@ const responseHeaders = computed(() => {
   return r?.ok ? Object.entries(r.headers).map(([name, value]) => `${name}: ${value}`) : [];
 });
 
-const responseSize = computed(() =>
-  new TextEncoder().encode(result.value?.ok ? result.value.body : '').length,
-);
+const responseSize = computed(() => {
+  const r = result.value;
+  if (!r?.ok) return 0;
+  if (r.file) return Math.floor(r.file.data.length * 3 / 4) - (r.file.data.endsWith('==') ? 2 : r.file.data.endsWith('=') ? 1 : 0);
+  return new TextEncoder().encode(r.body).length;
+});
+
+async function downloadResponse() {
+  const r = result.value;
+  if (!r?.ok || !r.file || !props.saveFile) return;
+  await props.saveFile(r.file.name, r.file.data, r.file.type);
+}
 const hasDiagnostics = computed(() => {
   const r = result.value;
   if (!r?.ok) return false;
@@ -569,11 +579,21 @@ async function sendRequest() {
                   >
                     {{ copied === 'body' ? t('output.copied') : t('request.copyBody') }}
                   </button>
+                  <button
+                    v-if="result.file && saveFile"
+                    class="btn"
+                    type="button"
+                    :title="t('request.downloadTitle', { name: result.file.name })"
+                    @click="downloadResponse"
+                  >
+                    {{ t('request.download') }}
+                  </button>
                 </div>
                 <p v-if="staleResult" class="stale" role="status">{{ t('request.stale') }}</p>
                 <template v-if="responseTab === 'body'">
                   <p v-if="result.truncated" class="hint">{{ t('request.truncated') }}</p>
                   <pre v-if="formattedBody" class="resp-body">{{ formattedBody }}</pre>
+                  <p v-else-if="result.file" class="hint">{{ t('request.binaryResponse') }}</p>
                   <p v-else class="hint">{{ t('request.emptyBody') }}</p>
                 </template>
                 <template v-else-if="responseTab === 'headers'">

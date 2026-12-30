@@ -224,6 +224,9 @@ export function createVscodeHost(): HostBridge {
     async saveTextFile(suggestedName: string, text: string) {
       await request({ type: 'saveTextFile', suggestedName, text }, 0).catch(() => {});
     },
+    async saveFile(suggestedName: string, data: string, mime: string) {
+      await request({ type: 'saveFile', suggestedName, data, mime }, 0).catch(() => {});
+    },
 
     storage: {
       get(key) {

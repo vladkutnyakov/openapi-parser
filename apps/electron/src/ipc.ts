@@ -27,6 +27,7 @@ export interface DesktopApi {
   pickFile(): Promise<RequestFile | null>;
   pickTextFile(): Promise<PickedFile | null>;
   saveTextFile(suggestedName: string, text: string): Promise<void>;
+  saveFile(suggestedName: string, data: string, mime: string): Promise<void>;
 }
 
 export const CHANNELS = {
@@ -48,4 +49,5 @@ export const CHANNELS = {
   pickTextFile: 'desktop:pickTextFile',
   pickFile: 'desktop:pickFile',
   saveTextFile: 'desktop:saveTextFile',
+  saveFile: 'desktop:saveFile',
 } as const;

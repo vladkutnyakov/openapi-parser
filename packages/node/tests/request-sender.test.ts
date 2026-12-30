@@ -126,6 +126,77 @@ describe('sendHttpRequest', () => {
     expect(outcome).toMatchObject({ ok: true, body: 'abcd', truncated: true });
   });
 
+  it('бинарный ответ возвращает файл для скачивания', async () => {
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 1]);
+    const binary = {
+      status: 200,
+      statusText: 'OK',
+      headers: new Headers({
+        'content-type': 'image/png',
+        'content-disposition': 'attachment; filename="logo.png"',
+      }),
+      arrayBuffer: () => Promise.resolve(bytes.buffer),
+    } as unknown as Response;
+    const outcome = await sendHttpRequest(
+      { url: 'http://api.test/logo', method: 'GET' },
+      { fetch: fetchReturning(binary) },
+    );
+    expect(outcome).toMatchObject({
+      ok: true,
+      body: '',
+      file: { name: 'logo.png', type: 'image/png' },
+    });
+    expect(outcome.ok && Buffer.from(outcome.file?.data ?? '', 'base64')).toEqual(Buffer.from(bytes));
+  });
+
+  it('бинарный ответ без Content-Disposition берёт имя из URL', async () => {
+    const binary = {
+      status: 200,
+      statusText: 'OK',
+      headers: new Headers({ 'content-type': 'application/pdf' }),
+      arrayBuffer: () => Promise.resolve(new Uint8Array([1, 2, 3]).buffer),
+    } as unknown as Response;
+    const outcome = await sendHttpRequest(
+      { url: 'http://api.test/files/report.pdf', method: 'GET' },
+      { fetch: fetchReturning(binary) },
+    );
+    expect(outcome).toMatchObject({ ok: true, body: '', file: { name: 'report.pdf', type: 'application/pdf' } });
+  });
+
+  it('текстовое вложение отдаёт и тело, и файл для скачивания', async () => {
+    const outcome = await sendHttpRequest(
+      { url: 'http://api.test/export', method: 'GET' },
+      {
+        fetch: fetchReturning(response('a,b\n1,2', {
+          headers: {
+            'content-type': 'text/csv',
+            'content-disposition': 'attachment; filename="rows.csv"',
+          },
+        })),
+      },
+    );
+    expect(outcome).toMatchObject({
+      ok: true,
+      body: 'a,b\n1,2',
+      file: { name: 'rows.csv', type: 'text/csv' },
+    });
+  });
+
+  it('обрезанный бинарный ответ не предлагается как файл', async () => {
+    const binary = {
+      status: 200,
+      statusText: 'OK',
+      headers: new Headers({ 'content-type': 'application/pdf' }),
+      arrayBuffer: () => Promise.resolve(new Uint8Array([1, 2, 3, 4]).buffer),
+    } as unknown as Response;
+    const outcome = await sendHttpRequest(
+      { url: 'http://api.test/file.pdf', method: 'GET' },
+      { fetch: fetchReturning(binary), maxBodyBytes: 2 },
+    );
+    expect(outcome).toMatchObject({ ok: true, body: '', truncated: true });
+    expect(outcome.ok && outcome.file).toBeUndefined();
+  });
+
   it('заголовки ответа и статус попадают в результат', async () => {
     const outcome = await sendHttpRequest(
       { url: 'http://api.test/users', method: 'GET' },

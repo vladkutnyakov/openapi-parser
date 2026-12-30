@@ -1,5 +1,5 @@
 import type { ErrorParams, RequestErrorCode } from '@vladkutnyakov/qapi-core/errors';
-import { guessMimeType, type RequestMultipartPart } from '@vladkutnyakov/qapi-core';
+import { guessMimeType, hasAttachment, isLikelyText, isTextualContentType, responseFile, type RequestFile, type RequestMultipartPart } from '@vladkutnyakov/qapi-core';
 
 /**
  * Отправка запроса на целевой сервер (Try it). Живёт в пакете node, а не в оболочке:
@@ -49,6 +49,8 @@ export type HttpRequestOutcome =
       statusText: string;
       headers: Record<string, string>;
       body: string;
+      /** Ответ-файл: бинарное тело или вложение Content-Disposition. */
+      file?: RequestFile;
       truncated: boolean;
       durationMs: number;
     }
@@ -101,16 +103,30 @@ export async function sendHttpRequest(
 
     const res = await doFetch(target.toString(), init);
     // тело тоже под таймаутом: сервер может отдать заголовки и замолчать
-    const text = await race(res.text(), controller.signal);
+    const raw = typeof res.arrayBuffer === 'function'
+      ? new Uint8Array(await race(res.arrayBuffer(), controller.signal))
+      : new TextEncoder().encode(await race(res.text(), controller.signal));
     const responseHeaders: Record<string, string> = {};
     res.headers.forEach((value, name) => (responseHeaders[name] = value));
+    const bytes = raw.length > maxBodyBytes ? raw.subarray(0, maxBodyBytes) : raw;
+    const truncated = raw.length > maxBodyBytes;
+    const contentType = Object.entries(responseHeaders)
+      .find(([name]) => name.toLowerCase() === 'content-type')?.[1] ?? '';
+    const textual = contentType.trim() ? isTextualContentType(contentType) : isLikelyText(bytes);
+    const binary = !textual;
+    // Обрезанный файл нельзя предлагать как готовый: пользователь получил бы битые данные.
+    const file = !truncated && (binary || hasAttachment(responseHeaders))
+      ? responseFile(bytes, contentType, responseHeaders, target.toString())
+      : undefined;
 
     return {
       ok: true,
       status: res.status,
       statusText: res.statusText,
       headers: responseHeaders,
-      ...truncate(text, maxBodyBytes),
+      body: binary ? '' : new TextDecoder().decode(bytes),
+      ...(file ? { file } : {}),
+      truncated,
       durationMs: Date.now() - started,
     };
   } catch (e) {
@@ -139,13 +155,6 @@ function safeUrl(raw: string): URL | undefined {
   } catch {
     return undefined;
   }
-}
-
-/** Обрезка по границе символа: половинка суррогатной пары дала бы битый текст. */
-function truncate(text: string, max: number): { body: string; truncated: boolean } {
-  if (text.length <= max) return { body: text, truncated: false };
-  const highSurrogate = text.charCodeAt(max - 1) >= 0xd800 && text.charCodeAt(max - 1) <= 0xdbff;
-  return { body: text.slice(0, highSurrogate ? max - 1 : max), truncated: true };
 }
 
 /** Промис против сигнала отмены: сам text() про отмену не знает. */

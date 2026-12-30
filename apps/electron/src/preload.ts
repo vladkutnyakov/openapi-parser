@@ -28,4 +28,6 @@ contextBridge.exposeInMainWorld('desktop', {
   pickFile: () => ipcRenderer.invoke(CHANNELS.pickFile),
   saveTextFile: (suggestedName: string, text: string) =>
     ipcRenderer.invoke(CHANNELS.saveTextFile, suggestedName, text),
+  saveFile: (suggestedName: string, data: string, mime: string) =>
+    ipcRenderer.invoke(CHANNELS.saveFile, suggestedName, data, mime),
 });

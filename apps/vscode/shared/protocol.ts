@@ -74,6 +74,13 @@ export interface SaveTextFileRequest {
   suggestedName: string;
   text: string;
 }
+export interface SaveFileRequest {
+  id: string;
+  type: 'saveFile';
+  suggestedName: string;
+  data: string;
+  mime: string;
+}
 
 /** Запись состояния — ответа не требует, но id сохраняем для единообразия конверта */
 export interface StorageSetRequest {
@@ -107,6 +114,7 @@ export type WebviewRequest =
   | PickFileRequest
   | PickTextFileRequest
   | SaveTextFileRequest
+  | SaveFileRequest
   | StorageSetRequest;
 
 /**

@@ -60,6 +60,7 @@ export function createElectronHost(): HostBridge {
     pickTextFile: api.pickTextFile,
     pickFile: api.pickFile,
     saveTextFile: api.saveTextFile,
+    saveFile: api.saveFile,
 
     // localStorage есть у самого окна и синхронен — геттер обязан быть таким,
     // поэтому обмена с main здесь нет. Ошибки глушим: без хранилища приложение

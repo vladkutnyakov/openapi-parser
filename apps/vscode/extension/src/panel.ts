@@ -188,6 +188,14 @@ export class SpecPanel {
         await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(msg.text));
         return { ok: true };
       }
+      case 'saveFile': {
+        const uri = await vscode.window.showSaveDialog({
+          defaultUri: workspaceUri(msg.suggestedName),
+        });
+        if (!uri) return { ok: false };
+        await vscode.workspace.fs.writeFile(uri, Buffer.from(msg.data, 'base64'));
+        return { ok: true };
+      }
 
       case 'storageSet': {
         const state = this.readState();

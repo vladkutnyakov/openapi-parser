@@ -25,6 +25,7 @@ export const requestPlugin = definePlugin({
         requestSession: ctx.request.session,
         storage: ctx.app.storage,
         pickFile: ctx.files.pick,
+        saveFile: ctx.files.saveFile,
         writeText: ctx.clipboard.writeText,
       }),
     });

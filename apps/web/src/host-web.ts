@@ -2,6 +2,20 @@ import { technicalError, type ErrorParams, type RequestErrorCode, type SpecError
 import type { HostBridge, HostRequest, HostRequestResult, PickedFile, RequestFile, SpecLoadResult } from '@vladkutnyakov/qapi-plugin-sdk/host';
 import { oauthLoginWeb, WEB_OAUTH_CALLBACK_PATH } from './oauth-login';
 
+function downloadBlob(suggestedName: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = suggestedName;
+  link.style.position = 'fixed';
+  link.style.left = '-9999px';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  // отзыв сразу после click() успевает отменить ещё не начавшуюся загрузку
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 /**
  * Реализация хоста для веб-версии: спеку грузит через middleware /__spec дев-сервера,
  * состояние держит в localStorage.
@@ -199,17 +213,14 @@ export function createWebHost(): HostBridge {
     },
 
     async saveTextFile(suggestedName: string, text: string) {
-      const url = URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = suggestedName;
-      link.style.position = 'fixed';
-      link.style.left = '-9999px';
-      document.body.append(link);
-      link.click();
-      link.remove();
-      // отзыв сразу после click() успевает отменить ещё не начавшуюся загрузку
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      downloadBlob(suggestedName, new Blob([text], { type: 'text/javascript' }));
+    },
+
+    async saveFile(suggestedName: string, data: string, mime: string) {
+      const binary = atob(data);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      downloadBlob(suggestedName, new Blob([bytes], { type: mime || 'application/octet-stream' }));
     },
 
     storage: {

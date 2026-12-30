@@ -167,6 +167,15 @@ function registerIpc() {
       // контракт хоста: отмена и сбой записи молчат
     }
   });
+  ipcMain.handle(CHANNELS.saveFile, async (_event, suggestedName: string, data: string) => {
+    const target = await dialog.showSaveDialog({ defaultPath: suggestedName });
+    if (target.canceled || !target.filePath) return;
+    try {
+      await writeFile(target.filePath, Buffer.from(data, 'base64'));
+    } catch {
+      // контракт хоста: отмена и сбой записи молчат
+    }
+  });
 }
 
 function createWindow() {

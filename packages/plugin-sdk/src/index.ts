@@ -53,6 +53,7 @@ export interface QapiServices {
     open: HostBridge['pickTextFile'];
     save: HostBridge['saveTextFile'];
     pick: () => Promise<RequestFile | null>;
+    saveFile: (name: string, data: string, mime: string) => Promise<void>;
   };
   commands: Pick<CommandRegistry, 'register'>;
   notifications: { show(text: string): void };

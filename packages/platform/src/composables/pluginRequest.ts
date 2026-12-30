@@ -1,6 +1,6 @@
 import type { PluginContext } from '@vladkutnyakov/qapi-plugin-runtime';
 import type { HostRequest, HostRequestResult, RequestBefore, RequestAfter, RequestInput, RequestService } from '@vladkutnyakov/qapi-plugin-sdk';
-import type { RequestMultipartPart } from '@vladkutnyakov/qapi-core';
+import type { RequestFile, RequestMultipartPart } from '@vladkutnyakov/qapi-core';
 import { getHost } from '../host';
 import { authorize } from '../auth';
 import type { RequestAuth } from '@vladkutnyakov/qapi-plugin-sdk';
@@ -73,9 +73,20 @@ function requestFrom(value: unknown, fallback: HostRequest): HostRequest | null 
   return next;
 }
 
+function cloneFile(value: unknown): RequestFile | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const file = value as Record<string, unknown>;
+  if (typeof file.name !== 'string' || typeof file.type !== 'string' || typeof file.data !== 'string') return undefined;
+  return { name: file.name, type: file.type, data: file.data };
+}
+
 function cloneResult(result: HostRequestResult): HostRequestResult {
   if (result.ok) {
-    return { ...result, headers: { ...result.headers } };
+    return {
+      ...result,
+      headers: { ...result.headers },
+      ...(result.file ? { file: cloneFile(result.file) } : {}),
+    };
   }
   return result.params ? { ...result, params: { ...result.params } } : { ...result };
 }
@@ -94,12 +105,14 @@ function resultFrom(value: unknown): HostRequestResult | null {
     ) {
       return null;
     }
+    const file = cloneFile(source.file);
     return cloneResult({
       ok: true,
       status: source.status,
       statusText: source.statusText,
       headers: cloneHeaders(source.headers),
       body: source.body,
+      ...(file ? { file } : {}),
       truncated: source.truncated,
       durationMs: source.durationMs,
     });
