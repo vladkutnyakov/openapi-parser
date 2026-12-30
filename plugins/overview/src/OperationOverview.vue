@@ -253,6 +253,11 @@ function exampleText(media: OverviewMedia): string {
 
 <style scoped src="@vladkutnyakov/qapi-plugin-sdk/operation-pane.css"></style>
 <style scoped>
+/* Обзор занимает всю ширину рабочей области, как в мокапе. */
+.pane-inner {
+  max-width: none;
+  margin-inline: 0;
+}
 /* Секции разделяются линией, а не карточкой каждая: описаний и ответов бывает много.
    Поля формы — не секции: линия между ними резала бы одну форму на куски. */
 .pane-inner > .docs-section:not(:first-child) {
@@ -335,31 +340,10 @@ function exampleText(media: OverviewMedia): string {
   font-size: 12px;
   font-weight: 400;
 }
-/* Две постоянные колонки (имя, тип) жмутся под содержимое, описание забирает остаток */
-.table th:nth-child(-n + 2),
-.table td:nth-child(-n + 2) {
-  width: 1%;
-}
-.table th:last-child,
-.table td:last-child {
-  min-width: 120px;
-}
-.desc {
-  padding: 0;
-}
-/*
- * Описание не участвует в intrinsic width ячейки (width: 0 + min-width: 100%): иначе
- * длинный текст раздувал бы таблицу вместо многоточия. Кликать нечего — это текст.
- */
 .desc-line {
   display: block;
-  width: 0;
-  min-width: 100%;
-  padding: 0 12px;
   line-height: 16px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 /* Обязательность — красной звёздочкой, как в Swagger UI: слово занимало строку */
 .required {
