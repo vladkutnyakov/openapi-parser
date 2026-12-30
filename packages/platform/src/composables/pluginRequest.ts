@@ -200,7 +200,7 @@ export async function sendRequest(
   sessionSource?: string,
   auth?: RequestAuth,
 ): Promise<HostRequestResult> {
-  const { sessionSource: embedded, ...hostRequest } = req;
+  const { sessionSource: embedded, approval, ...hostRequest } = req;
   const source = sessionSource !== undefined ? sessionSource : embedded;
   const session = typeof source === 'string' && source ? source : undefined;
 
@@ -232,10 +232,17 @@ export async function sendRequest(
     throw new Error('Host bridge does not support sending requests');
   }
 
+  if (approval && (!approval() || (current !== hostRequest && (
+    current.method !== hostRequest.method || current.url !== hostRequest.url || current.body !== hostRequest.body
+    || JSON.stringify(current.headers) !== JSON.stringify(hostRequest.headers)
+    || JSON.stringify(current.multipart) !== JSON.stringify(hostRequest.multipart)
+  )))) throw new Error('Request changed after approval');
+
   let response: HostRequestResult;
   try {
     const outgoing = cloneRequest(current);
     const profile = auth && await authorize(outgoing, auth);
+    if (approval && !approval()) throw new Error('Request approval expired');
     if (profile) response = await host.sendRequest(outgoing, undefined, profile);
     else if (session && !outgoing.omitCookies) response = await host.sendRequest(outgoing, session);
     else response = await host.sendRequest(outgoing);

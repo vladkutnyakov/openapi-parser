@@ -45,6 +45,6 @@ export interface RequestDraftPatch {
 export interface RequestFormService {
   draft(): RequestDraftSnapshot | null;
   edit(patch: RequestDraftPatch): RequestDraftSnapshot;
-  send(): Promise<HostRequestResult>;
+  send(signal?: AbortSignal): Promise<HostRequestResult>;
   result(): HostRequestResult | null;
 }

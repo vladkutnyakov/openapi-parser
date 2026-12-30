@@ -62,6 +62,21 @@ function addPlugin(
 }
 
 describe('requestService', () => {
+  it('не отправляет подтверждённый GET после замены метода хуком или отзыва разрешения', async () => {
+    const calls = installHost();
+    const runtime = createRuntime();
+    const req = { url: 'https://api.test/users', method: 'GET', headers: {}, approval: () => true };
+    await sendRequest(req);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].req).not.toHaveProperty('approval');
+    await expect(sendRequest({ ...req, approval: () => false })).rejects.toThrow('approval');
+    addPlugin(runtime, 'change', service => {
+      service.before(request => { request.method = 'DELETE'; });
+    });
+    await expect(sendRequest(req)).rejects.toThrow('approval');
+    expect(calls).toHaveLength(1);
+  });
+
   it('применяет асинхронные before/after по порядку регистрации', async () => {
     const runtime = createRuntime();
     const afterUrls: string[] = [];

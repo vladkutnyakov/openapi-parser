@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { buildQueryString, mediaExampleValue, parameterExampleValue, resolveDocumentedObject, substitutePath, type EndpointEntry, type OpenApiSpec, type RequestFile, type RequestMultipartPart } from '@vladkutnyakov/qapi-core';
-import type { AuthService, HostBridge, HostRequest, HostRequestResult, HostStorage, RequestAuth as RequestAuthContext } from '@vladkutnyakov/qapi-plugin-sdk';
+import type { AuthService, HostBridge, HostRequestResult, HostStorage, RequestAuth as RequestAuthContext } from '@vladkutnyakov/qapi-plugin-sdk';
 import { t, type MessageKey } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 import { requestEnvironment, useOperationCopy, useOperationData } from '@vladkutnyakov/qapi-plugin-sdk/vue';
 import { getRequestMemory, setRequestMemory, type MultipartDraft } from './useRequestMemory';
-import type { RequestDraftPatch, RequestDraftSnapshot, RequestFormService } from '@vladkutnyakov/qapi-plugin-sdk';
+import type { RequestDraftPatch, RequestDraftSnapshot, RequestFormService, RequestInput } from '@vladkutnyakov/qapi-plugin-sdk';
 import RequestAuth from './RequestAuth.vue';
 import RequestDiagnostics from './RequestDiagnostics.vue';
 import RequestEnvironment from './RequestEnvironment.vue';
@@ -22,7 +22,7 @@ const props = defineProps<{
   getSource: () => string;
   registerForm: (form: RequestFormService) => () => void;
   auth: AuthService;
-  sendRequest: (request: HostRequest, sessionSource?: string, auth?: RequestAuthContext) => Promise<HostRequestResult>;
+  sendRequest: (request: RequestInput, sessionSource?: string, auth?: RequestAuthContext) => Promise<HostRequestResult>;
   requestSession?: HostBridge['requestSession'];
   storage: HostStorage;
   writeText: (text: string) => Promise<void>;
@@ -311,6 +311,7 @@ function valuesOf(group: string): Record<string, string> {
  */
 function onFormKeydown(event: KeyboardEvent) {
   if (event.key !== 'Enter' || !event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (document.querySelector('[aria-modal="true"], dialog[open]')) return;
   event.preventDefault();
   if (!event.repeat) void sendRequest();
 }
@@ -366,10 +367,9 @@ function buildDraftSnapshot(): RequestDraftSnapshot {
     body: parts.withBody && !parts.hasMultipart ? parts.body : null,
     multipart,
     auth,
-    fingerprint: '',
+    fingerprint: requestKey.value,
     sending: sending.value,
   };
-  snapshot.fingerprint = requestKey.value;
   return snapshot;
 }
 
@@ -435,7 +435,7 @@ function applyDraftPatch(patch: RequestDraftPatch): RequestDraftSnapshot {
   return buildDraftSnapshot();
 }
 
-async function sendRequest(): Promise<HostRequestResult | null> {
+async function sendRequest(approval?: () => boolean): Promise<HostRequestResult | null> {
   if (!props.endpoint || !serverUrl.value || sending.value) return null;
   const targetId = props.endpoint.id;
   const targetSpec = props.spec;
@@ -451,6 +451,7 @@ async function sendRequest(): Promise<HostRequestResult | null> {
       {
         url: requestUrl.value,
         method: parts.method,
+        approval,
         headers: parts.headers,
         body: parts.withBody && !parts.hasMultipart ? parts.body : undefined,
         multipart: parts.hasMultipart ? parts.multipart : undefined,
@@ -478,10 +479,14 @@ async function sendRequest(): Promise<HostRequestResult | null> {
 const unregisterRequestForm = props.registerForm({
   draft: buildDraftSnapshot,
   edit: applyDraftPatch,
-  send: async () => {
+  send: async signal => {
     if (sending.value) throw new Error('Запрос уже выполняется');
     if (!serverUrl.value) throw new Error('Не выбран сервер');
-    const response = await sendRequest();
+    const key = requestKey.value;
+    const endpoint = props.endpoint.id;
+    const spec = props.spec;
+    const response = await sendRequest(() => !signal?.aborted && key === requestKey.value
+      && props.endpoint.id === endpoint && props.spec === spec);
     if (!response) throw new Error('Запрос не отправлен');
     return response;
   },
@@ -526,7 +531,7 @@ onBeforeUnmount(() => {
             :title="t('request.sendTitle')"
             aria-keyshortcuts="Shift+Enter"
             :disabled="sending"
-            @click="sendRequest"
+            @click="sendRequest()"
           >
             {{ sending ? t('request.sending') : t('request.send') }}
           </button>

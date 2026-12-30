@@ -24,6 +24,8 @@ export type RequestAfter = (
 
 /** Запрос Try it или плагина; `sessionSource` в оболочку отдельным аргументом. */
 export interface RequestInput extends HostRequest {
+  /** Если задано, отменить при изменении подтверждённого запроса хуками или пользователем. */
+  approval?: () => boolean;
   sessionSource?: string;
 }
 
