@@ -40,6 +40,7 @@ function enumSummary(row: FieldRow): string {
   <div class="field-table">
     <div class="field labels">
       <span>{{ t('docs.columnName') }}</span>
+      <span>{{ t('docs.columnDescription') }}</span>
       <span>{{ t('docs.columnType') }}</span>
       <span>{{ t('docs.example') }}</span>
     </div>
@@ -61,6 +62,11 @@ function enumSummary(row: FieldRow): string {
         <code :class="{ 'name-service': row.service }">{{ row.name }}</code>
         <span v-if="row.required" class="required" role="img" :aria-label="t('docs.required')" :title="t('docs.required')">*</span>
       </div>
+      <div class="desc-cell">
+        <span v-if="row.description">{{ row.description }}</span>
+        <span v-else-if="!chips(row).length" class="desc-empty" aria-hidden="true">—</span>
+        <span v-for="(chip, index) in chips(row)" :key="index" class="chip">{{ chip }}</span>
+      </div>
       <div class="type-cell">
         <details v-if="row.enumValues.length" class="enum" :title="row.type">
           <summary>{{ enumSummary(row) }}</summary>
@@ -75,10 +81,6 @@ function enumSummary(row: FieldRow): string {
         <span v-if="row.example" class="narrow-label">{{ t('docs.example') }}: </span>
         <code v-if="row.example">{{ row.example }}</code>
       </div>
-      <div v-if="row.description || chips(row).length" class="field-desc">
-        <span v-if="row.description">{{ row.description }}</span>
-        <span v-for="(chip, index) in chips(row)" :key="index" class="chip">{{ chip }}</span>
-      </div>
     </div>
   </div>
 </template>
@@ -91,7 +93,7 @@ function enumSummary(row: FieldRow): string {
 }
 .field {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.65fr) minmax(0, 1fr) minmax(0, 0.9fr);
   gap: 10px;
   align-items: start;
   padding: 12px;
@@ -207,15 +209,18 @@ function enumSummary(row: FieldRow): string {
   color: var(--warning);
   font-size: 11px;
 }
-.field-desc {
-  grid-column: 1 / -1;
+.desc-cell {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: 5px;
+  min-width: 0;
   color: var(--muted);
   font-size: 12px;
   line-height: 1.5;
+}
+.desc-empty {
+  color: var(--muted);
 }
 .chip {
   padding: 1px 6px;
@@ -230,11 +235,19 @@ function enumSummary(row: FieldRow): string {
     display: none;
   }
   .field:not(.labels) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
     gap: 5px 10px;
+  }
+  .desc-cell {
+    grid-column: 1 / -1;
+    order: 3;
   }
   .example-cell {
     grid-column: 1 / -1;
+    order: 4;
+  }
+  .desc-empty {
+    display: none;
   }
   .narrow-label {
     display: inline;
