@@ -71,9 +71,10 @@ export function formatFieldExample(value: unknown): string | undefined {
   if (value === undefined) return undefined;
   if (typeof value === 'string') return value === '' ? '""' : value;
   if (value === null) return 'null';
-  if (typeof value !== 'string' && (typeof value !== 'object' || value === null)) return String(value);
+  if (typeof value !== 'object') return String(value);
   try {
-    return JSON.stringify(value);
+    const text = JSON.stringify(value) ?? String(value);
+    return text.length > 80 ? `${text.slice(0, 79)}…` : text;
   } catch {
     return String(value);
   }
@@ -98,16 +99,20 @@ function buildRow(
   budget.rows++;
   const doc = describeSchemaNode(child.schema, spec, ancestors);
   const value = childExample(parentExample, child);
-  let example = value;
-  if (example === undefined) example = doc.example;
+  const composition = child.kind === 'allOf' || child.kind === 'oneOf' || child.kind === 'anyOf';
+  const example = composition ? doc.example : value !== undefined ? value : doc.example;
+  // Ветка композиции наследует пример родителя для вложенных полей, но не показывает
+  // весь объект целиком в своей ячейке — он повторялся бы на каждом allOf.
+  const childrenExample = composition ? parentExample : example;
 
   const children = !doc.issue && depth < MAX_FIELD_DEPTH
     ? doc.children.flatMap((grand, index) => {
-        const row = buildRow(grand, doc.ancestors, example, `${key}.${index}`, depth + 1, spec, budget);
+        const row = buildRow(grand, doc.ancestors, childrenExample, `${key}.${index}`, depth + 1, spec, budget);
         return row ? [row] : [];
       })
     : [];
 
+  const formattedExample = formatFieldExample(example);
   return {
     key,
     name: rowName(child),
@@ -116,7 +121,7 @@ function buildRow(
     type: doc.label,
     enumValues: schemaEnumValues(child.schema, spec),
     ...(doc.issue ? { issue: doc.issue } : {}),
-    ...(formatFieldExample(example) !== undefined ? { example: formatFieldExample(example) } : {}),
+    ...(formattedExample !== undefined ? { example: formattedExample } : {}),
     ...(doc.description ? { description: doc.description } : {}),
     ...(doc.constraints?.length ? { constraints: doc.constraints } : {}),
     ...(doc.default !== undefined ? { defaultValue: doc.default } : {}),
