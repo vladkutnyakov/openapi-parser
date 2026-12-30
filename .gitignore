@@ -59,4 +59,4 @@ apps/vscode/stage
 
 # Сборка приложения Electron: бандлы main/preload и папка electron-builder
 apps/electron/out
-apps/electron/release
+apps/electron/release*
