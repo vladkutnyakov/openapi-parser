@@ -91,6 +91,12 @@ const shownPanel = computed(() => compact.value
   ? drawer.value === 'panel' && visiblePanels.value.find(panel => panel.id === drawerPanel.value)
   : activePanel.value);
 const drawerOpen = computed(() => compact.value && !!(shownPanel.value || listVisible.value));
+
+// В компактном режиме панель перекрывает рабочую область; выбор эндпоинта из неё
+// должен сразу показать результат, а не оставлять открытым drawer.
+watch(selectedId, () => {
+  if (compact.value && drawer.value === 'panel') drawer.value = null;
+});
 const columnWidth = computed(() => sidebarCollapsed.value || compact.value ? '0px' : `min(${sidebarWidth.value}px, 100% - 480px)`);
 
 function updateLayout() {

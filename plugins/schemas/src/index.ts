@@ -20,7 +20,11 @@ export const schemasPlugin = definePlugin({
       defaultOpen: false,
       render: ({ spec, endpoint, close }) => h(SchemaPanel, {
         spec, storage: ctx.app.storage, activeEndpointId: endpoint?.id, onClose: close,
-        onSelectEndpoint: (id: string) => ctx.endpoint.select(id),
+        onSelectEndpoint: (id: string) => {
+          ctx.endpoint.select(id);
+          // В узком окне панель перекрывает рабочую область; после выбора эндпоинта её надо убрать.
+          if (typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches) close?.();
+        },
       }),
     });
   },
