@@ -174,8 +174,8 @@ export function useWorkspace(extraPlugins: readonly QapiPlugin[] = []) {
   function closePanel() { setPanel(''); }
 
   function setDock(id: string) {
-    activeDockId.value = id;
-    hostStorage.set(DOCK_KEY, id || '0');
+    activeDockId.value = id || '0';
+    hostStorage.set(DOCK_KEY, activeDockId.value);
   }
   function closeDock() { setDock(''); }
 
