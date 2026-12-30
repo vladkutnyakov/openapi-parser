@@ -11,8 +11,13 @@ import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 import { computeVirtualWindowForHeights } from '@vladkutnyakov/qapi-plugin-sdk/helpers';
 import { SchemaTree } from '@vladkutnyakov/qapi-plugin-sdk/vue';
 
-const props = defineProps<{ spec: OpenApiSpec; storage: HostStorage; activeEndpointId?: string }>();
-const emit = defineEmits<{ close: []; selectEndpoint: [id: string] }>();
+const props = defineProps<{
+  spec: OpenApiSpec;
+  storage: HostStorage;
+  activeEndpointId?: string;
+  openRequest?: { name: string; version: number };
+}>();
+const emit = defineEmits<{ close: []; selectEndpoint: [id: string]; openHandled: [] }>();
 
 const WIDTH_KEY = 'openapi-parser:schema-panel-width';
 const MIN_WIDTH = 200;
@@ -207,6 +212,17 @@ async function openSchema(name: string) {
   scroller.value.scrollTop = topFor(index);
   scrollTop.value = scroller.value.scrollTop;
 }
+
+watch(
+  () => props.openRequest?.version,
+  async (version) => {
+    const name = props.openRequest?.name;
+    if (!version || !name) return;
+    emit('openHandled');
+    await openSchema(name);
+  },
+  { immediate: true, flush: 'post' },
+);
 
 function topFor(index: number): number {
   let top = 0;

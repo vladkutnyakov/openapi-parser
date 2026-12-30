@@ -1,5 +1,5 @@
 import {
-  describeSchemaNode, resolveDocumentedObject, type OpenApiSpec, type SchemaConstraint,
+  describeSchemaNode, isSchemaRef, refName, resolveDocumentedObject, type OpenApiSpec, type SchemaConstraint,
   type SchemaDocChild, type SchemaDocIssue, type SchemaObject,
 } from '@vladkutnyakov/qapi-core';
 
@@ -9,6 +9,8 @@ export interface FieldRow {
   required: boolean;
   service: boolean;
   type: string;
+  /** Имя компонента спеки для Ctrl+клика по типу. */
+  schemaName?: string;
   enumValues: string[];
   issue?: SchemaDocIssue;
   example?: string;
@@ -88,6 +90,15 @@ export function schemaIsComplex(schema: SchemaObject | boolean | undefined, spec
     || Boolean(target.allOf?.length || target.oneOf?.length || target.anyOf?.length);
 }
 
+/** Имя схемы только для локальной ссылки на компонент: по нему UI открывает панель схем. */
+export function schemaLinkName(schema: SchemaObject | boolean | undefined, spec: OpenApiSpec): string | undefined {
+  if (!schema || typeof schema === 'boolean') return undefined;
+  const ref = schema.$ref;
+  if (typeof ref !== 'string' || !isSchemaRef(ref)) return undefined;
+  const name = refName(ref);
+  return spec.components?.schemas?.[name] ? name : undefined;
+}
+
 function rowName(child: SchemaDocChild): string {
   if (child.kind === 'property') return child.name ?? '';
   if (child.kind === 'items' || child.kind === 'additionalProperties') return child.kind;
@@ -122,12 +133,14 @@ function buildRow(
     : [];
 
   const formattedExample = formatFieldExample(example);
+  const schemaName = schemaLinkName(child.schema, spec);
   return {
     key,
     name: rowName(child),
     required: child.required === true,
     service: child.kind !== 'property',
     type: doc.label,
+    ...(schemaName ? { schemaName } : {}),
     enumValues: schemaEnumValues(child.schema, spec),
     ...(doc.issue ? { issue: doc.issue } : {}),
     ...(formattedExample !== undefined ? { example: formattedExample } : {}),

@@ -6,6 +6,7 @@ import FieldTable from './FieldTable.vue';
 import { buildSchemaFieldTree } from './schema-fields';
 import { schemaChips } from './schema-chips';
 
+const emit = defineEmits<{ openSchema: [name: string] }>();
 const props = defineProps<{
   schema: SchemaObject | boolean;
   spec: OpenApiSpec;
@@ -29,7 +30,7 @@ const issueText = computed(() => {
     <div v-if="rootChips.length" class="root-chips">
       <span v-for="(chip, index) in rootChips" :key="index" class="chip">{{ chip }}</span>
     </div>
-    <FieldTable v-if="tree.rows.length" :rows="tree.rows" />
+    <FieldTable v-if="tree.rows.length" :rows="tree.rows" @open-schema="emit('openSchema', $event)" />
   </template>
 </template>
 

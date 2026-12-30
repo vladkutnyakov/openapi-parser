@@ -18,6 +18,7 @@ export const overviewPlugin = definePlugin({
       order: -2,
       component: ({ spec, endpoint, active }: ViewData) => h(OperationOverview, {
         endpoint, spec, active, writeText: ctx.clipboard.writeText, storage: ctx.app.storage,
+        openSchema: (name: string) => ctx.emit('schema/open', { name }),
       }),
     });
   },

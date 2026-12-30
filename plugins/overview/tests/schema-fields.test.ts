@@ -81,6 +81,14 @@ describe('schema field tree', () => {
     expect(branch.children[0]).toMatchObject({ name: 'code', example: 'A' });
   });
 
+  it('ссылкой на компонент помечает строку и не дописывает object к имени', () => {
+    const tree = buildSchemaFieldTree({
+      type: 'object',
+      properties: { role: { $ref: '#/components/schemas/Role' } },
+    }, spec);
+    expect(tree.rows[0]).toMatchObject({ type: 'Role', schemaName: 'Role' });
+  });
+
   it('показывает примеры только для скаляров', () => {
     expect(formatFieldExample(undefined)).toBeUndefined();
     expect(formatFieldExample('')).toBe('""');

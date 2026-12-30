@@ -48,6 +48,7 @@ describe('describeSchemaNode', () => {
   it('ссылка на строковый enum показывает и имя DTO, и значения', () => {
     const node = describeSchemaNode({ $ref: '#/components/schemas/UserStatus' }, spec);
     expect(node.label).toBe("UserStatus · 'ACTIVE' | 'BLOCKED'");
+    expect(describeSchemaNode({ $ref: '#/components/schemas/UserDto' }, spec).label).toBe('UserDto');
     expect(node.issue).toBeUndefined();
     expect(node.children).toEqual([]);
   });

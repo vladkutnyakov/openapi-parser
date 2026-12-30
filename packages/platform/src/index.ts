@@ -9,7 +9,7 @@ export { inspectPackage, compatible, runtimeId, type StoredPlugin } from './plug
 export { usePlugins } from './composables/usePlugins';
 export { builtins } from './composables/useBuiltin';
 export { activePanel, activeTab, openTab, overlays, visiblePanels, visibleTabs } from './composables/pluginTabs';
-export { blocks, invoke, modal, notice, toolbar } from './composables/pluginUi';
+export { blocks, invoke, modal, notice, panelOpen, toolbar } from './composables/pluginUi';
 export {
   pluginSettingsSections, pluginThemeOverrides, removePluginThemeOverride,
   resetPluginSettings, setPluginSetting,

@@ -343,7 +343,7 @@ export function describeSchemaNode(
 
   const target = chain.schema as SchemaObject | boolean;
   const node: SchemaDocNode = {
-    label: chain.refs.length ? `${refLabel(chain.refs[0])} · ${schemaLabel(target, root)}` : schemaLabel(target, root),
+    label: nodeLabel(chain.refs, target, root),
     ancestors: path,
     children: childrenOf(target),
   };
@@ -454,9 +454,18 @@ function refLabel(ref: string): string {
 }
 
 /**
- * Подпись цели ссылки — короткая, без обхода детей: имя DTO и литералы enum должны
- * читаться в одной строке, а структуру показывает дерево.
+ * Подпись узла: для ссылки на компонент имя DTO важнее его технического вида,
+ * поэтому `object` рядом с именем не дублируется; литералы enum остаются.
  */
+function nodeLabel(refs: readonly string[], schema: SchemaObject | boolean, root: OpenApiSpec): string {
+  const base = schemaLabel(schema, root);
+  if (!refs.length) return base;
+  const name = refLabel(refs[0]);
+  if (base === 'object') return name;
+  if (base === 'object | null') return `${name} | null`;
+  return `${name} · ${base}`;
+}
+
 function schemaLabel(schema: SchemaObject | boolean, root: OpenApiSpec): string {
   if (typeof schema === 'boolean') return String(schema);
 

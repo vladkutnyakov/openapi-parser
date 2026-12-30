@@ -11,7 +11,7 @@ import AuthManager from './components/AuthManager.vue';
 import PluginSurfaces from './components/PluginSurfaces.vue';
 import PluginFeedback from './components/PluginFeedback.vue';
 import {
-  activePanel, blocks, hostStorage, invoke, overlays, toolbar, useAuth, usePlugins, useWorkspace, visiblePanels,
+  activePanel, blocks, hostStorage, invoke, overlays, panelOpen, toolbar, useAuth, usePlugins, useWorkspace, visiblePanels,
 } from '@qapi/platform';
 import type { QapiPlugin } from '@vladkutnyakov/qapi-plugin-sdk';
 import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
@@ -96,6 +96,12 @@ const drawerOpen = computed(() => compact.value && !!(shownPanel.value || listVi
 // должен сразу показать результат, а не оставлять открытым drawer.
 watch(selectedId, () => {
   if (compact.value && drawer.value === 'panel') drawer.value = null;
+});
+// Плагин может открыть панель поверх рабочей области в компактном режиме.
+watch(panelOpen, () => {
+  if (!compact.value || !activePanel.value) return;
+  drawer.value = 'panel';
+  drawerPanel.value = activePanel.value.id;
 });
 const columnWidth = computed(() => sidebarCollapsed.value || compact.value ? '0px' : `min(${sidebarWidth.value}px, 100% - 480px)`);
 

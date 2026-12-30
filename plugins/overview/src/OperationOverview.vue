@@ -14,7 +14,7 @@ import {
 import { buildRequestSample, formatExampleValue, highlightJson } from './overview-sample';
 import FieldTable from './FieldTable.vue';
 import SchemaFieldTable from './SchemaFieldTable.vue';
-import { schemaEnumValues, schemaIsComplex, type FieldRow } from './schema-fields';
+import { schemaEnumValues, schemaIsComplex, schemaLinkName, type FieldRow } from './schema-fields';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
@@ -23,6 +23,7 @@ const props = defineProps<{
   active: boolean;
   writeText: (text: string) => Promise<void>;
   storage?: HostStorage;
+  openSchema?: (name: string) => void;
 }>();
 const { copied, copy } = useOperationCopy((text) => props.writeText(text));
 const { orderedParameters, overviewRequestBody, overviewContentTypes } = useOperationData(props);
@@ -108,12 +109,14 @@ const parameterGroups = computed(() => {
 });
 
 function parameterRow(p: ResolvedParameter, example: string | undefined): FieldRow {
+  const schemaName = p.schema && props.spec ? schemaLinkName(p.schema, props.spec) : undefined;
   return {
     key: `${p.in}:${p.name}`,
     name: p.name,
     required: p.required,
     service: false,
     type: schemaSummary(p.schema, props.spec ?? {}),
+    ...(schemaName ? { schemaName } : {}),
     enumValues: p.schema ? schemaEnumValues(p.schema, props.spec ?? {}) : [],
     ...(example !== undefined && !(p.schema && schemaIsComplex(p.schema, props.spec ?? {}))
       ? { example: example === '' ? '""' : example }
@@ -223,6 +226,10 @@ function copyResponse() {
 function schemaTitle(schema: SchemaObject | boolean): string {
   return typeof schema === 'boolean' ? String(schema) : schemaSummary(schema, props.spec ?? {});
 }
+
+function openLinkedSchema(name: string) {
+  props.openSchema?.(name);
+}
 </script>
 
 <template>
@@ -273,7 +280,7 @@ function schemaTitle(schema: SchemaObject | boolean): string {
               open
             >
               <summary>{{ group.title }}</summary>
-              <FieldTable :rows="group.rows" />
+              <FieldTable :rows="group.rows" @open-schema="openLinkedSchema" />
             </details>
 
             <p v-if="bodyUnresolved" class="hint">
@@ -296,6 +303,7 @@ function schemaTitle(schema: SchemaObject | boolean): string {
                 :schema="media.schema"
                 :spec="spec ?? {}"
                 :example="media.exampleValue"
+                @open-schema="openLinkedSchema"
               />
               <p v-else class="hint">{{ t('docs.schemaMissing') }}</p>
             </details>
@@ -433,6 +441,7 @@ function schemaTitle(schema: SchemaObject | boolean): string {
                       :schema="media.schema"
                       :spec="spec ?? {}"
                       :example="media.exampleValue"
+                      @open-schema="openLinkedSchema"
                     />
                     <p v-else class="hint">{{ t('docs.schemaMissing') }}</p>
                   </details>

@@ -5,6 +5,7 @@ import { flattenFieldRows, type FieldRow } from './schema-fields';
 import { schemaChips } from './schema-chips';
 
 const props = defineProps<{ rows: FieldRow[] }>();
+const emit = defineEmits<{ openSchema: [name: string] }>();
 const expanded = ref(new Set<string>());
 
 watch(() => props.rows, () => {
@@ -33,6 +34,12 @@ function chips(row: FieldRow): string[] {
 function enumSummary(row: FieldRow): string {
   const first = row.enumValues[0] === '' ? '""' : row.enumValues[0] ?? '';
   return t('docs.enumSummary', { count: row.enumValues.length, first });
+}
+
+function openRow(row: FieldRow, event: MouseEvent) {
+  if (!row.schemaName || !(event.ctrlKey || event.metaKey)) return;
+  event.preventDefault();
+  emit('openSchema', row.schemaName);
 }
 </script>
 
@@ -68,13 +75,19 @@ function enumSummary(row: FieldRow): string {
         <span v-for="(chip, index) in chips(row)" :key="index" class="chip">{{ chip }}</span>
       </div>
       <div class="type-cell">
-        <details v-if="row.enumValues.length" class="enum" :title="row.type">
-          <summary>{{ enumSummary(row) }}</summary>
+        <details v-if="row.enumValues.length" class="enum" :title="row.schemaName ? t('docs.openSchema') : row.type">
+          <summary @click="openRow(row, $event)">{{ enumSummary(row) }}</summary>
           <div class="enum-values">
             <code v-for="(value, index) in row.enumValues" :key="index">{{ value }}</code>
           </div>
         </details>
-        <code v-else class="type">{{ row.type }}</code>
+        <code
+          v-else
+          class="type"
+          :class="{ 'type--link': row.schemaName }"
+          :title="row.schemaName ? t('docs.openSchema') : undefined"
+          @click="openRow(row, $event)"
+        >{{ row.type }}</code>
         <span v-if="row.issue" class="issue">{{ issueText(row) }}</span>
       </div>
       <div class="example-cell">
@@ -169,6 +182,10 @@ function enumSummary(row: FieldRow): string {
 .enum summary {
   color: var(--hl-title);
   font: 12px/1.6 var(--font-mono);
+}
+.type--link:hover {
+  text-decoration: underline;
+  cursor: pointer;
 }
 .enum {
   min-width: 0;

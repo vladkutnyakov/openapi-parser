@@ -7,6 +7,7 @@ import { overlays, panels, tabs } from './pluginTabs';
 // Скомпилированные SFC используют и внутренние хелперы Vue. Экземпляр общий с оболочкой.
 const blockProvider = shallowRef<() => unknown[]>();
 export const blocks = computed(() => blockProvider.value?.() ?? []);
+export const panelOpen = shallowRef(0);
 
 function registry<T extends Button | TypeAction>() {
   const items = shallowRef<T[]>([]);
@@ -75,7 +76,11 @@ export function uiService(ctx: PluginContext): PluginUi {
         return () => { blockProvider.value = undefined; };
       });
     },
-    openPanel: panels.open,
+    openPanel(id: string) {
+      const opened = panels.open(id);
+      if (opened) panelOpen.value++;
+      return opened;
+    },
     registerButton(item: Button) {
       if (typeof item?.icon !== 'string' || !item.icon.trim()) throw new TypeError('Expected button icon');
       return buttons.register(ctx, item);
