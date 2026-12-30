@@ -24,13 +24,14 @@ const packages = [
   },
   {
     dir: 'packages/plugin-sdk',
-    entries: ['src/index.ts', 'src/i18n/index.ts', 'src/host.ts', 'src/helpers.ts', 'src/vue/index.ts'],
+    entries: ['src/index.ts', 'src/i18n/index.ts', 'src/host.ts', 'src/stream-post.ts', 'src/helpers.ts', 'src/vue/index.ts'],
     external: ['@vladkutnyakov/qapi-core', '@vladkutnyakov/qapi-plugin-runtime', 'vue'],
     copy: ['src/vue/SchemaTree.vue', 'src/vue/operation-pane.css'],
     exports: {
       '.': { types: './index.d.ts', import: './index.js' },
       './i18n': { types: './i18n/index.d.ts', import: './i18n/index.js' },
       './host': { types: './host.d.ts', import: './host.js' },
+      './stream-post': { types: './stream-post.d.ts', import: './stream-post.js' },
       './vue': { types: './vue/index.d.ts', import: './vue/index.js' },
       './helpers': { types: './helpers.d.ts', import: './helpers.js' },
       './operation-pane.css': './vue/operation-pane.css',

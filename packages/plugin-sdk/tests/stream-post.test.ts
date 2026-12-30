@@ -14,6 +14,24 @@ function streamResponse(chunks: Uint8Array[], init: { status?: number } = {}) {
 }
 
 describe('streamPost', () => {
+  it('локальные модели без ключа: только известные адреса без переадресации', async () => {
+    const fetchMock = vi.fn(async (_url: URL, init: RequestInit) => {
+      expect(init.redirect).toBe('error');
+      expect(init.headers).not.toHaveProperty('Authorization');
+      return streamResponse([]);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const send = (url: string) => streamPost(url, '', '{}', () => {}, new AbortController().signal);
+      for (const port of [1234, 11434]) await send(`http://127.0.0.1:${port}/v1/chat/completions`);
+      await expect(send('http://127.0.0.1:1234/admin')).rejects.toThrow('Expected HTTPS');
+      await expect(send('http://127.0.0.1:8080/v1/chat/completions')).rejects.toThrow('Expected HTTPS');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('отклоняет не-HTTPS, учётные данные в URL, большое тело и токен до сети', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

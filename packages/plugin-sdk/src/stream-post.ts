@@ -25,13 +25,15 @@ export async function streamPost(
   } catch {
     throw new StreamPostInputError('Invalid URL');
   }
-  if (target.protocol !== 'https:' || target.username || target.password) {
+  const local = target.href === 'http://127.0.0.1:11434/v1/chat/completions'
+    || target.href === 'http://127.0.0.1:1234/v1/chat/completions';
+  if ((!local && target.protocol !== 'https:') || target.username || target.password) {
     throw new StreamPostInputError('Expected HTTPS');
   }
   if (typeof body !== 'string' || encoder.encode(body).byteLength > MAX_BODY_BYTES) {
     throw new StreamPostInputError('Request too large');
   }
-  if (typeof token !== 'string' || !token || token.length > MAX_TOKEN_LENGTH) {
+  if (typeof token !== 'string' || (!local && !token) || token.length > MAX_TOKEN_LENGTH) {
     throw new StreamPostInputError('Invalid token');
   }
 
@@ -50,7 +52,7 @@ export async function streamPost(
       body,
       signal: controller.signal,
       headers: {
-        Authorization: `Bearer ${token}`,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         'Content-Type': 'application/json',
         Accept: 'text/event-stream',
       },
