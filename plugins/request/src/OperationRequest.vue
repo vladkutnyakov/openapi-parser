@@ -72,9 +72,14 @@ function setShare(value: number) {
 }
 
 function resizeBy(clientX: number) {
-  const rect = split.value?.getBoundingClientRect();
-  if (!rect || rect.width === 0) return;
-  setShare(((clientX - rect.left) / rect.width) * 100);
+  const el = split.value;
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  const style = getComputedStyle(el);
+  const padLeft = parseFloat(style.paddingLeft) || 0;
+  const inner = rect.width - padLeft - (parseFloat(style.paddingRight) || 0);
+  if (inner <= 0) return;
+  setShare(((clientX - rect.left - padLeft) / inner) * 100);
 }
 
 function startResize(event: PointerEvent) {
@@ -898,12 +903,15 @@ onBeforeUnmount(() => {
   color: var(--accent);
   font-weight: 600;
 }
+/* padding — те же поля, что у .overview-columns: проценты делят ширину без них,
+ * поэтому ручка и колонки совпадают с обзором на любой доле. */
 .request-split {
   display: grid;
   flex: 1;
   grid-template-columns: clamp(345px, var(--request-share), calc(100% - 355px)) 12px minmax(0, 1fr);
   min-height: 0;
   margin: 0 -20px;
+  padding: 0 20px;
   border-top: 1px solid var(--border);
 }
 .request-pane,
@@ -913,9 +921,8 @@ onBeforeUnmount(() => {
   min-width: 0;
   min-height: 0;
 }
-.pane-head {
-  padding: 0 20px;
-}
+.request-pane { padding: 0 10px 0 0; }
+.response-pane { padding: 0 10px; }
 .pane-head .switches {
   margin: 0;
   border-bottom: 0;
@@ -931,7 +938,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   min-height: 0;
   overflow: auto;
-  padding: 14px 20px 16px;
+  padding: 14px 0 16px;
 }
 .body-editor,
 .field--body,
@@ -1238,7 +1245,7 @@ onBeforeUnmount(() => {
   .request-split[data-mobile-view='request'] .response-pane { display: none; }
   .request-split[data-mobile-view='response'] .request-pane { display: none; }
   .request-pane,
-  .response-pane { flex: 1; }
+  .response-pane { flex: 1; padding: 0; }
   .mobile-switch { display: flex; }
 }
 </style>

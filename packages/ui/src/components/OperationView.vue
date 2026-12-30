@@ -312,13 +312,13 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   .welcome-card { padding: 20px; }
   .welcome-card h2 { font-size: 20px; }
 }
- .head {
-   flex: none;
-   padding: 18px 20px 8px;
-   max-height: 45%;
-   overflow: auto;
- }
- .head--no-bar { padding-bottom: 0; }
+.head {
+  flex: none;
+  padding: 18px 20px 8px;
+  max-height: 45%;
+  overflow: auto;
+}
+.head--no-bar { padding-bottom: 0; }
 .op-tag {
   overflow: hidden;
   text-overflow: ellipsis;
