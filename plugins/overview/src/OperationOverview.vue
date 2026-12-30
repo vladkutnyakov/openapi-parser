@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { resolveDocumentedObject, schemaSummary, type EndpointEntry, type OpenApiSpec } from '@vladkutnyakov/qapi-core';
+import { parameterExampleValue, resolveDocumentedObject, schemaSummary, type EndpointEntry, type OpenApiSpec } from '@vladkutnyakov/qapi-core';
 import { renderMarkdown } from '@vladkutnyakov/qapi-plugin-sdk/helpers';
 import { t, type MessageKey } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 import { SchemaTree, overviewMedia, useOperationCopy, useOperationData, type OverviewMedia } from '@vladkutnyakov/qapi-plugin-sdk/vue';
@@ -29,11 +29,15 @@ const parameterGroups = computed(() => {
     if (list) list.push(p);
     else groups.set(p.in, [p]);
   }
-  return [...groups].map(([in_, params]) => ({
-    in: in_,
-    title: PARAM_GROUPS[in_] ? t(PARAM_GROUPS[in_]) : in_,
-    params,
-  }));
+  return [...groups].map(([location, params]) => {
+    const examples = params.map(p => props.spec ? parameterExampleValue(p, props.spec) : undefined);
+    return {
+      in: location,
+      title: PARAM_GROUPS[location] ? t(PARAM_GROUPS[location]) : location,
+      params,
+      examples: examples.some(value => value !== undefined) ? examples : null,
+    };
+  });
 });
 
 const responses = computed(() => Object.entries(props.endpoint?.operation.responses ?? {}));
@@ -106,11 +110,12 @@ function exampleText(media: OverviewMedia): string {
               <tr>
                 <th>{{ t('docs.columnName') }}</th>
                 <th>{{ t('docs.columnType') }}</th>
+                <th v-if="group.examples">{{ t('docs.example') }}</th>
                 <th>{{ t('docs.columnDescription') }}</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="p in group.params" :key="`${p.in}:${p.name}`">
+              <tr v-for="(p, index) in group.params" :key="`${p.in}:${p.name}`">
                 <td>
                   <code>{{ p.name }}</code>
                   <span
@@ -123,6 +128,9 @@ function exampleText(media: OverviewMedia): string {
                   >
                 </td>
                 <td><code>{{ schemaSummary(p.schema, spec ?? {}) }}</code></td>
+                <td v-if="group.examples">
+                  <code v-if="group.examples[index] !== undefined">{{ group.examples[index] === '' ? '""' : group.examples[index] }}</code>
+                </td>
                 <!--
                   Описание — одной строкой с многоточием: блочный Markdown делал строку
                   выше соседних. Полный текст доступен подсказкой браузера по title.
