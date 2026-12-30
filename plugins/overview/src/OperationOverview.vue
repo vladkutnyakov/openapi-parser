@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, ref, watch } from 'vue';
+import { computed, inject, nextTick, ref, watch } from 'vue';
 import { parameterExampleValue, resolveDocumentedObject, schemaSummary, type EndpointEntry, type OpenApiSpec } from '@vladkutnyakov/qapi-core';
 import type { HostStorage } from '@vladkutnyakov/qapi-plugin-sdk';
 import { renderMarkdown } from '@vladkutnyakov/qapi-plugin-sdk/helpers';
@@ -35,6 +35,7 @@ function readShare(): number {
 
 const share = ref(readShare());
 const columns = ref<HTMLElement | null>(null);
+const contract = ref<HTMLElement | null>(null);
 let resizePointer: number | null = null;
 
 function setShare(value: number) {
@@ -141,14 +142,22 @@ function resetSampleState() {
 
 watch(() => [props.endpoint?.id, props.spec] as const, resetSampleState, { immediate: true });
 
-function selectResponse(status: string) {
+function setSelectedStatus(status: string) {
   selectedStatus.value = status;
   openStatuses.value = new Set(openStatuses.value).add(status);
 }
 
+async function selectResponse(status: string) {
+  setSelectedStatus(status);
+  await nextTick();
+  const card = Array.from(contract.value?.querySelectorAll<HTMLElement>('.response') ?? [])
+    .find(item => item.dataset.status === status);
+  card?.scrollIntoView({ block: 'nearest' });
+}
+
 function onResponseToggle(status: string, event: Event) {
   const details = event.target as HTMLDetailsElement;
-  if (details.open) selectResponse(status);
+  if (details.open) setSelectedStatus(status);
   else if (openStatuses.value.has(status)) {
     const next = new Set(openStatuses.value);
     next.delete(status);
@@ -225,7 +234,7 @@ const overviewEmpty = computed(
     ></div>
 
     <div ref="columns" class="overview-columns">
-      <div class="overview-contract">
+      <div ref="contract" class="overview-contract">
       <details v-for="group in parameterGroups" :key="`${endpoint.id}:${group.in}`" class="docs-section" open>
         <summary>{{ group.title }}</summary>
         <!-- Своя полоса прокрутки: широкая таблица не должна тянуть за собой всю панель -->
@@ -304,6 +313,7 @@ const overviewEmpty = computed(
           v-for="r in overviewResponses"
           :key="`${endpoint.id}:${r.status}`"
           class="response"
+          :data-status="r.status"
           :class="{ 'response--selected': r.status === selectedStatus }"
           :open="openStatuses.has(r.status)"
           @toggle="onResponseToggle(r.status, $event)"
