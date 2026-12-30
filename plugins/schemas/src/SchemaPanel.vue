@@ -167,12 +167,19 @@ async function openSchema(name: string) {
   await nextTick();
   const index = filtered.value.findIndex(([schemaName]) => schemaName === name);
   if (index < 0 || !scroller.value) return;
-  let top = 0;
-  for (let i = 0; i < index; i++) top += heights.value[i] ?? rowHeight.value;
-  scroller.value.scrollTop = Math.max(0, top);
+  scroller.value.scrollTop = topFor(index);
   scrollTop.value = scroller.value.scrollTop;
   await nextTick();
   measure();
+  await nextTick();
+  scroller.value.scrollTop = topFor(index);
+  scrollTop.value = scroller.value.scrollTop;
+}
+
+function topFor(index: number): number {
+  let top = 0;
+  for (let i = 0; i < index; i++) top += heights.value[i] ?? rowHeight.value;
+  return Math.max(0, top);
 }
 
 function collapseAll() {

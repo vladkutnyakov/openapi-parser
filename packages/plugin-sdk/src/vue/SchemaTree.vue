@@ -4,6 +4,7 @@ import {
   describeSchemaNode,
   isSchemaRef,
   refName,
+  resolveJsonPointer,
   type OpenApiSpec,
   type SchemaDocChild,
   type SchemaObject,
@@ -24,9 +25,65 @@ const emit = defineEmits<{ openSchema: [name: string] }>();
 
 const doc = computed(() => describeSchemaNode(props.schema, props.spec, props.ancestors ?? []));
 const isRoot = computed(() => props.node === undefined);
+const enumOpen = ref(false);
+
+/** Идём по $ref только внутри текущей спеки, чтобы прочитать enum и items. */
+function resolveSchema(schema: SchemaObject | boolean): SchemaObject | boolean {
+  let current = schema;
+  const seen = new Set<object>();
+  while (typeof current === 'object' && current !== null && typeof current.$ref === 'string') {
+    if (seen.has(current)) break;
+    seen.add(current);
+    const next = resolveJsonPointer(props.spec, current.$ref);
+    if (typeof next !== 'boolean' && (typeof next !== 'object' || next === null)) break;
+    current = next as SchemaObject | boolean;
+  }
+  return current;
+}
+
+const resolvedSchema = computed(() => resolveSchema(props.schema));
+
+const enumValues = computed(() => {
+  const target = resolvedSchema.value;
+  if (typeof target === 'boolean' || !Array.isArray(target.enum) || !target.enum.length) return null;
+  if (!target.enum.every(value => value === null || typeof value !== 'object')) return null;
+  return target.enum.map(value => (value === null ? 'null' : String(value)));
+});
+
+const arrayItem = computed(() => {
+  const target = resolvedSchema.value;
+  if (typeof target === 'boolean') return null;
+  const isArray = Array.isArray(target.type)
+    ? target.type.includes('array')
+    : target.type === 'array' || target.items !== undefined;
+  if (!isArray || !target.items) return null;
+  const itemDoc = describeSchemaNode(target.items, props.spec, doc.value.ancestors);
+  const itemLabel = typeof target.items.$ref === 'string' && isSchemaRef(target.items.$ref)
+    ? refName(target.items.$ref)
+    : itemDoc.label;
+  return { schema: target.items, doc: itemDoc, name: itemLabel };
+});
+
+const displayLabel = computed(() => {
+  if (arrayItem.value) {
+    const suffix = doc.value.label.endsWith(' | null') ? ' | null' : '';
+    return `${arrayItem.value.name}[]${suffix}`;
+  }
+  const schema = props.schema;
+  if (typeof schema !== 'boolean' && typeof schema.$ref === 'string' && isSchemaRef(schema.$ref)) {
+    const target = resolvedSchema.value;
+    const nullable = schema.nullable === true || (typeof target !== 'boolean' && target.nullable === true);
+    return `${refName(schema.$ref)}${nullable ? ' | null' : ''}`;
+  }
+  return doc.value.label;
+});
+
+const fieldChildren = computed(() => (arrayItem.value ? arrayItem.value.doc.children : doc.value.children));
+const fieldAncestors = computed(() => (arrayItem.value ? arrayItem.value.doc.ancestors : doc.value.ancestors));
+
 /** Ссылка на компонент спеки, по которой можно перейти Ctrl+кликом. */
 const linkedSchema = computed(() => {
-  const schema = props.schema;
+  const schema = arrayItem.value ? arrayItem.value.schema : props.schema;
   if (typeof schema === 'boolean' || typeof schema.$ref !== 'string' || !isSchemaRef(schema.$ref)) return undefined;
   const name = refName(schema.$ref);
   return props.spec.components?.schemas?.[name] ? name : undefined;
@@ -134,9 +191,13 @@ function childKey(child: SchemaDocChild): string {
       <div v-if="chips.length" class="chips">
         <span v-for="(chip, index) in chips" :key="index" class="chip">{{ chip }}</span>
       </div>
-      <ul v-if="doc.children.length" class="children">
-        <li v-for="child in doc.children" :key="childKey(child)">
-          <SchemaTree :schema="child.schema" :spec="spec" :ancestors="doc.ancestors" :node="child" @open-schema="emit('openSchema', $event)" />
+      <div v-if="fieldChildren.length" class="field-head">
+        <span>{{ t('docs.columnName') }}</span>
+        <span>{{ t('docs.columnType') }}</span>
+      </div>
+      <ul v-if="fieldChildren.length" class="children">
+        <li v-for="child in fieldChildren" :key="childKey(child)">
+          <SchemaTree :schema="child.schema" :spec="spec" :ancestors="fieldAncestors" :node="child" @open-schema="emit('openSchema', $event)" />
         </li>
       </ul>
     </template>
@@ -197,7 +258,7 @@ function childKey(child: SchemaDocChild): string {
         <div class="field-left">
           <div class="field-name">
             <button
-              v-if="doc.children.length"
+              v-if="fieldChildren.length"
               class="caret"
               type="button"
               :aria-expanded="open"
@@ -210,26 +271,38 @@ function childKey(child: SchemaDocChild): string {
             </button>
             <span v-else class="caret-gap" aria-hidden="true"></span>
             <span class="key" :class="{ 'key--service': isService }">{{ rowLabel }}</span>
-            <span v-if="required" class="req">{{ t('docs.required') }}</span>
+            <span v-if="required" class="req" role="img" :title="t('docs.required')" :aria-label="t('docs.required')">*</span>
           </div>
           <span v-if="doc.description" class="desc">{{ doc.description }}</span>
         </div>
         <div class="field-right">
+          <template v-if="enumValues">
+            <button
+              class="enum"
+              type="button"
+              :aria-expanded="enumOpen"
+              @click="enumOpen = !enumOpen"
+            >{{ t('docs.enumCount', { count: enumValues.length }) }}</button>
+            <div v-if="enumOpen" class="enum-list">
+              <code v-for="value in enumValues" :key="value">{{ value }}</code>
+            </div>
+          </template>
           <code
+            v-else
             class="type"
             :class="{ 'type--link': linkedSchema }"
             :title="linkedSchema ? t('docs.openSchema') : undefined"
             @click="typeClick"
-          >{{ doc.label }}</code>
+          >{{ displayLabel }}</code>
           <span v-if="issueText" class="issue">{{ issueText }}</span>
           <div v-if="chips.length" class="chips">
             <span v-for="(chip, index) in chips" :key="index" class="chip">{{ chip }}</span>
           </div>
         </div>
       </div>
-      <ul v-if="doc.children.length && open" class="children">
-        <li v-for="child in doc.children" :key="childKey(child)">
-          <SchemaTree :schema="child.schema" :spec="spec" :ancestors="doc.ancestors" :node="child" @open-schema="emit('openSchema', $event)" />
+      <ul v-if="fieldChildren.length && open" class="children">
+        <li v-for="child in fieldChildren" :key="childKey(child)">
+          <SchemaTree :schema="child.schema" :spec="spec" :ancestors="fieldAncestors" :node="child" @open-schema="emit('openSchema', $event)" />
         </li>
       </ul>
     </template>
@@ -308,8 +381,39 @@ function childKey(child: SchemaDocChild): string {
   font-weight: 500;
 }
 .type {
-  color: var(--accent);
+  color: var(--hl-title);
   font-weight: 500;
+}
+.enum {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hl-title);
+  font: inherit;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.enum:hover {
+  text-decoration: underline;
+}
+.enum-list {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  gap: 4px;
+  margin-top: 4px;
+}
+.enum-list code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: 11px/1.5 var(--font-mono);
 }
 .type--link:hover {
   text-decoration: underline;
@@ -333,24 +437,30 @@ function childKey(child: SchemaDocChild): string {
   padding-left: 6px;
   border-left: 0;
 }
-/* В узкой панели схем две колонки не помещаются — поля идут столбиком */
-.node--rootless .field-row {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 2px;
-}
-.node--rootless .field-right {
-  margin-top: 2px;
-}
 .node--rootless .chip {
   max-width: 100%;
 }
-/* Строка поля как в Kurlo: имя + описание слева, тип + ограничения справа */
+.field-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 10px;
+  padding: 5px 2px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.field-head > span:first-child {
+  padding-left: 18px;
+}
+/* Строка поля как в панели схем: имя + описание слева, тип + ограничения справа */
 .field-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  gap: 2px 12px;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 2px 10px;
   align-items: start;
-  padding: 5px 0;
+  padding: 6px 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
 }
 .field-left,
 .field-right {
@@ -359,7 +469,7 @@ function childKey(child: SchemaDocChild): string {
 .field-name {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
 }
 .field-right {
@@ -369,7 +479,11 @@ function childKey(child: SchemaDocChild): string {
   gap: 4px;
 }
 .field-left .desc {
-  margin: 3px 0 0;
+  margin: 2px 0 0;
+  padding-left: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
 }
 .field-right .chips {
   margin: 0;
@@ -422,10 +536,11 @@ function childKey(child: SchemaDocChild): string {
 }
 .req {
   flex: none;
+  padding-left: 1px;
   color: var(--danger);
-  font-size: 10px;
-  font-weight: 500;
-  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
 }
 .issue {
   color: var(--warning);
@@ -447,11 +562,11 @@ function childKey(child: SchemaDocChild): string {
   padding-left: 20px;
 }
 .chip {
-  padding: 1px 6px;
+  padding: 1px 5px;
   border: 1px solid var(--border);
   border-radius: 4px;
-  background: var(--hover);
-  color: var(--text);
+  background: var(--bg);
+  color: var(--muted);
   font: 10.5px/1.5 var(--font-mono);
   overflow-wrap: anywhere;
 }

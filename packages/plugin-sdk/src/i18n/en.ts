@@ -256,6 +256,7 @@ export const en: Messages = {
   'docs.responses': 'Responses',
   'docs.deprecated': 'This endpoint is deprecated',
   'docs.required': 'required',
+  'docs.enumCount': (p) => `enum (${p.count})`,
   'docs.noContent': 'no body',
   'docs.schema': 'Schema',
   'docs.schemas': 'Schemas',

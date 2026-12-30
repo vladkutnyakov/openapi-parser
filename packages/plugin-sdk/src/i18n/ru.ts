@@ -265,6 +265,7 @@ export const ru = {
   'docs.responses': 'Ответы',
   'docs.deprecated': 'Эндпоинт помечен устаревшим',
   'docs.required': 'обязательный',
+  'docs.enumCount': (p: { count: number }) => `enum (${p.count})`,
   'docs.noContent': 'без тела',
   'docs.schema': 'Схема',
   'docs.schemas': 'Схемы',
