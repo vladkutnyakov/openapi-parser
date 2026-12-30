@@ -4,6 +4,7 @@ import type {
   HostRequest,
   HostRequestResult,
   PickedFile,
+  RequestFile,
   SpecLoadResult,
 } from '@vladkutnyakov/qapi-plugin-sdk/host';
 import {
@@ -14,6 +15,7 @@ import {
   type EnvSnapshot,
   type HostResponse,
   type LoadSpecPayload,
+  type PickFilePayload,
   type PickTextFilePayload,
   type WebviewRequest,
   type WebviewRequestBody,
@@ -206,6 +208,11 @@ export function createVscodeHost(): HostBridge {
     oauthLogin(url: string, redirectUri: string): Promise<string> {
       // Сначала должен сработать пятиминутный таймаут loopback в extension host.
       return request({ type: 'oauthLogin', url, redirectUri }, 305_000) as Promise<string>;
+    },
+
+    async pickFile(): Promise<RequestFile | null> {
+      const payload = await request({ type: 'pickFile' }, 0).catch(() => null);
+      return (payload as PickFilePayload | null) ?? null;
     },
 
     async pickTextFile(): Promise<PickedFile | null> {

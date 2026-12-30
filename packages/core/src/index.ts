@@ -14,4 +14,5 @@ export * from './schema-summary';
 export * from './schema-doc';
 export * from './schema-usages';
 export * from './request-examples';
+export * from './request-multipart';
 export * from './security';

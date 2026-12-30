@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, reactive, ref, watch } from 'vue';
-import { buildQueryString, mediaExampleValue, parameterExampleValue, substitutePath, type EndpointEntry, type OpenApiSpec } from '@vladkutnyakov/qapi-core';
+import { buildQueryString, mediaExampleValue, parameterExampleValue, resolveDocumentedObject, substitutePath, type EndpointEntry, type OpenApiSpec, type RequestFile, type RequestMultipartPart } from '@vladkutnyakov/qapi-core';
 import type { AuthService, HostBridge, HostRequest, HostRequestResult, HostStorage, RequestAuth as RequestAuthContext } from '@vladkutnyakov/qapi-plugin-sdk';
 import { t, type MessageKey } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
 import { requestEnvironment, useOperationCopy, useOperationData } from '@vladkutnyakov/qapi-plugin-sdk/vue';
-import { getRequestMemory, setRequestMemory } from './useRequestMemory';
+import { getRequestMemory, setRequestMemory, type MultipartDraft } from './useRequestMemory';
 import RequestAuth from './RequestAuth.vue';
 import RequestDiagnostics from './RequestDiagnostics.vue';
 import RequestEnvironment from './RequestEnvironment.vue';
 import RequestJsonEditor from './RequestJsonEditor.vue';
 import RequestSession from './RequestSession.vue';
-import { isAnonymousRequest } from './requestAuth';
+import { isAnonymousRequest, mayNeedLogin, responseToken } from './requestAuth';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
@@ -24,6 +24,7 @@ const props = defineProps<{
   requestSession?: HostBridge['requestSession'];
   storage: HostStorage;
   writeText: (text: string) => Promise<void>;
+  pickFile?: () => Promise<RequestFile | null>;
 }>();
 const { copied, copy } = useOperationCopy((text) => props.writeText(text));
 const { parameters, orderedParameters, overviewContentTypes } = useOperationData(props);
@@ -45,13 +46,72 @@ const selectedMedia = computed(() =>
 /** Формат без параметров: `application/json; charset=utf-8` — тоже JSON. */
 const bodyFormat = computed(() => contentType.value.split(';')[0].trim().toLowerCase());
 const jsonBody = computed(() => bodyFormat.value === 'application/json' || bodyFormat.value.endsWith('+json'));
+const isMultipart = computed(() => bodyFormat.value === 'multipart/form-data');
 const sending = ref(false);
 const result = ref<HostRequestResult | null>(null);
 const section = ref<'params' | 'body' | 'auth'>('params');
-const showHeaders = ref(false);
+const responseTab = ref<'body' | 'headers' | 'diagnostics'>('body');
+const mobileView = ref<'request' | 'response'>('request');
+const responseRequestKey = ref('');
 const requestUrl = computed(() =>
   serverUrl.value + substitutePath(props.endpoint.path, valuesOf('path')) + buildQueryString(valuesOf('query')),
 );
+const multipartDrafts = reactive(new Map<string, MultipartDraft[]>());
+const multipartParts = computed(() => multipartDrafts.get(contentType.value) ?? []);
+
+function multipartDefaults(): MultipartDraft[] {
+  const spec = props.spec;
+  const schema = spec ? resolveDocumentedObject(selectedMedia.value?.schema, spec) : undefined;
+  if (!spec || !schema?.properties) return [];
+  return Object.entries(schema.properties).map(([name, child]) => {
+    const resolved = resolveDocumentedObject(child, spec) ?? child;
+    const fileField = resolved.type === 'string' && (resolved.format === 'binary' || resolved.format === 'byte');
+    const example = mediaExampleValue({ schema: child }, spec);
+    const scalar = typeof example === 'string' || typeof example === 'number' || typeof example === 'boolean';
+    return {
+      name,
+      kind: fileField ? 'file' : 'text',
+      value: !fileField && scalar ? String(example) : '',
+    };
+  });
+}
+
+function ensureMultipart(): MultipartDraft[] {
+  let parts = multipartDrafts.get(contentType.value);
+  if (!parts) {
+    parts = multipartDefaults();
+    multipartDrafts.set(contentType.value, parts);
+  }
+  return parts;
+}
+
+function addMultipartPart() {
+  ensureMultipart().push({ name: '', kind: 'text', value: '' });
+}
+
+function removeMultipartPart(index: number) {
+  ensureMultipart().splice(index, 1);
+}
+
+async function chooseMultipartFile(part: MultipartDraft) {
+  if (!props.pickFile) return;
+  const file = await props.pickFile();
+  if (file) part.file = file;
+}
+
+function multipartPayload(): RequestMultipartPart[] {
+  const parts: RequestMultipartPart[] = [];
+  for (const part of multipartParts.value) {
+    const name = part.name.trim();
+    if (!name) continue;
+    if (part.kind === 'file') {
+      if (part.file) parts.push({ name, file: part.file });
+    } else {
+      parts.push({ name, value: part.value });
+    }
+  }
+  return parts;
+}
 
 /** Начальные значения формы из примеров спеки: параметр заполняется, только если пример задан. */
 function exampleValues(spec: OpenApiSpec | null): Record<string, string> {
@@ -69,6 +129,15 @@ function restoreState(spec: OpenApiSpec | null, id: string | undefined) {
   values.value = saved ? { ...saved.values } : exampleValues(spec);
   drafts.clear();
   if (saved) for (const [key, value] of saved.drafts) drafts.set(key, value);
+  multipartDrafts.clear();
+  if (saved?.multipart) {
+    for (const [key, parts] of saved.multipart) {
+      multipartDrafts.set(key, parts.map(part => ({
+        ...part,
+        file: part.file ? { ...part.file } : undefined,
+      })));
+    }
+  }
   const savedType = saved?.contentType;
   contentType.value =
     savedType && overviewContentTypes.value.some((m) => m.type === savedType)
@@ -76,15 +145,26 @@ function restoreState(spec: OpenApiSpec | null, id: string | undefined) {
       : (overviewContentTypes.value[0]?.type ?? '');
   result.value = saved?.result ?? null;
   copied.value = null;
-  showHeaders.value = false;
+  responseRequestKey.value = '';
+  responseTab.value = 'body';
+  mobileView.value = 'request';
   section.value = orderedParameters.value.length ? 'params' : contentType.value ? 'body' : 'auth';
+  if (isMultipart.value) ensureMultipart();
 }
+
+watch(contentType, () => {
+  if (isMultipart.value) ensureMultipart();
+});
 
 function saveState(spec: OpenApiSpec | null, id: string | undefined) {
   if (!spec || !id) return;
   setRequestMemory(spec, id, {
     values: { ...values.value },
     drafts: new Map(drafts),
+    multipart: new Map([...multipartDrafts].map(([key, parts]) => [
+      key,
+      parts.map(part => ({ ...part, file: part.file ? { ...part.file } : undefined })),
+    ])),
     contentType: contentType.value,
     result: result.value,
   });
@@ -92,8 +172,8 @@ function saveState(spec: OpenApiSpec | null, id: string | undefined) {
 
 /**
  * Черновик тела для выбранного формата: example/examples медиатипа или пример
- * структуры по схеме для JSON и text/plain; остальные форматы (multipart, binary,
- * form-urlencoded) — только ручной ввод, подменять их JSON под чужим заголовком нельзя.
+ * структуры по схеме для JSON и text/plain. Multipart собирается отдельным
+ * редактором частей, а binary/form-urlencoded остаются ручным вводом.
  */
 function draftBody(): string {
   const value = mediaExampleValue(selectedMedia.value, props.spec ?? {});
@@ -126,6 +206,26 @@ const bodyText = computed<string>({
   },
 });
 
+const requestKey = computed(() => JSON.stringify({
+  url: requestUrl.value,
+  method: props.endpoint.method,
+  headers: valuesOf('header'),
+  body: bodyText.value,
+  multipart: isMultipart.value
+    ? multipartParts.value.map(part => ({
+        name: part.name,
+        kind: part.kind,
+        value: part.kind === 'text' ? part.value : undefined,
+        file: part.file ? { name: part.file.name, size: part.file.data.length } : undefined,
+      }))
+    : undefined,
+  contentType: contentType.value,
+  auth: authId.value,
+}));
+const staleResult = computed(() =>
+  Boolean(result.value && responseRequestKey.value && requestKey.value !== responseRequestKey.value),
+);
+
 // Форма относится к эндпоинту: чужие значения при смене выбора отправлялись бы молча.
 // Перед сменой запоминаем введённое и последний ответ — при возврате на эндпоинт
 // форма и результат восстанавливаются (в памяти до перезагрузки страницы).
@@ -154,6 +254,17 @@ const formattedBody = computed(() => {
 const responseHeaders = computed(() => {
   const r = result.value;
   return r?.ok ? Object.entries(r.headers).map(([name, value]) => `${name}: ${value}`) : [];
+});
+
+const responseSize = computed(() =>
+  new TextEncoder().encode(result.value?.ok ? result.value.body : '').length,
+);
+const hasDiagnostics = computed(() => {
+  const r = result.value;
+  if (!r?.ok) return false;
+  if (r.status === 401 || r.status === 403) return true;
+  if (browserId.value && mayNeedLogin(r)) return true;
+  return Boolean(responseToken(r));
 });
 
 // Ключ вычисляется в рантайме, поэтому вариативный кортеж t() здесь не работает —
@@ -192,26 +303,39 @@ async function sendRequest() {
   const targetSource = authSource.value;
   const isAnonymous = anonymous.value;
   const method = props.endpoint.method;
-  const withBody = method !== 'GET' && method !== 'HEAD' && bodyText.value !== '';
+  const multipart = isMultipart.value ? multipartPayload() : [];
+  const hasMultipart = multipart.length > 0;
+  const withBody = method !== 'GET' && method !== 'HEAD' && (hasMultipart || (!isMultipart.value && bodyText.value !== ''));
   const headers = valuesOf('header');
-  if (withBody && contentType.value) headers['content-type'] = contentType.value;
+  // У multipart загонять content-type вручную нельзя: fetch добавит boundary сам.
+  if (withBody && contentType.value && !hasMultipart) headers['content-type'] = contentType.value;
 
   sending.value = true;
   result.value = null;
-  showHeaders.value = false;
+  const keyBeforeSend = requestKey.value;
   try {
     const response = await props.sendRequest(
       {
         url: requestUrl.value,
         method,
         headers,
-        body: withBody ? bodyText.value : undefined,
+        body: withBody && !hasMultipart ? bodyText.value : undefined,
+        multipart: hasMultipart ? multipart : undefined,
       },
       props.sessionSource,
       { source: targetSource, endpoint: targetId, anonymous: isAnonymous },
     );
     // пока запрос летел, пользователь мог переключить эндпоинт — чужой ответ не показываем
-    if (props.spec === targetSpec && props.endpoint.id === targetId) result.value = response;
+    if (props.spec === targetSpec && props.endpoint.id === targetId) {
+      result.value = response;
+      responseRequestKey.value = keyBeforeSend;
+      const diagnostics = response.ok && (
+        response.status === 401 || response.status === 403
+        || (browserId.value && mayNeedLogin(response))
+      );
+      responseTab.value = diagnostics ? 'diagnostics' : 'body';
+      mobileView.value = 'response';
+    }
   } finally {
     sending.value = false;
   }
@@ -220,7 +344,8 @@ async function sendRequest() {
 
 <template>
     <div class="pane-inner pane-inner--form" @keydown="onFormKeydown">
-      <section v-if="serverUrl" class="docs-section">
+      <template v-if="serverUrl">
+        <div class="request-toolbar">
         <RequestEnvironment
           :servers="servers"
           :model-value="serverUrl"
@@ -255,17 +380,36 @@ async function sendRequest() {
             {{ sending ? t('request.sending') : t('request.send') }}
           </button>
         </div>
-        <div class="switches">
-          <button v-if="orderedParameters.length" :aria-pressed="section === 'params'" @click="section = 'params'">
-            {{ t('request.params') }} · {{ orderedParameters.length }}
-          </button>
-          <button v-if="overviewContentTypes.length" :aria-pressed="section === 'body'" @click="section = 'body'">
-            {{ t('request.body') }}
-          </button>
-          <button v-if="authSource" :aria-pressed="section === 'auth'" @click="section = 'auth'">
-            {{ t('authManager.open') }}
-          </button>
         </div>
+        <div class="mobile-switch" role="group" :aria-label="t('docs.views')">
+          <button
+            type="button"
+            :aria-pressed="mobileView === 'request'"
+            @click="mobileView = 'request'"
+          >{{ t('docs.requestSample') }}</button>
+          <button
+            type="button"
+            :aria-pressed="mobileView === 'response'"
+            @click="mobileView = 'response'"
+          >{{ t('request.response') }}</button>
+        </div>
+        <div class="request-split" :data-mobile-view="mobileView">
+          <section class="request-pane" :aria-label="t('docs.requestSample')">
+            <div class="pane-head">
+              <h2>{{ t('docs.requestSample') }}</h2>
+              <div class="switches" role="group" :aria-label="t('docs.requestSample')">
+                <button v-if="orderedParameters.length" :aria-pressed="section === 'params'" @click="section = 'params'">
+                  {{ t('request.params') }} · {{ orderedParameters.length }}
+                </button>
+                <button v-if="overviewContentTypes.length" :aria-pressed="section === 'body'" @click="section = 'body'">
+                  {{ t('request.body') }}
+                </button>
+                <button v-if="authSource" :aria-pressed="section === 'auth'" @click="section = 'auth'">
+                  {{ t('authManager.open') }}
+                </button>
+              </div>
+            </div>
+            <div class="request-pane-body">
         <div v-show="section === 'auth'">
         <RequestAuth
           v-if="authSource"
@@ -320,55 +464,141 @@ async function sendRequest() {
             :schema="selectedMedia?.schema"
             :spec="spec"
           />
+          <div v-else-if="isMultipart" class="multipart-editor">
+            <div class="multipart-table">
+              <div class="multipart-row multipart-row--head">
+                <span>{{ t('request.partName') }}</span>
+                <span>{{ t('request.partType') }}</span>
+                <span>{{ t('request.partValue') }}</span>
+                <span />
+              </div>
+              <div v-for="(part, index) in multipartParts" :key="index" class="multipart-row">
+                <input
+                  v-model="part.name"
+                  :aria-label="`${t('request.partName')} ${index + 1}`"
+                  :placeholder="t('request.partName')"
+                />
+                <select v-model="part.kind" :aria-label="`${t('request.partType')} ${index + 1}`">
+                  <option value="text">{{ t('request.partText') }}</option>
+                  <option value="file">{{ t('request.partFile') }}</option>
+                </select>
+                <template v-if="part.kind === 'text'">
+                  <input
+                    v-model="part.value"
+                    :aria-label="`${t('request.partValue')} ${index + 1}`"
+                    :placeholder="t('request.partValue')"
+                  />
+                </template>
+                <div v-else class="multipart-file">
+                  <button
+                    type="button"
+                    class="btn multipart-file-btn"
+                    :class="{ 'multipart-file-btn--has-file': part.file }"
+                    :disabled="!pickFile"
+                    :title="part.file ? t('request.replaceFile') : t('request.chooseFile')"
+                    @click="chooseMultipartFile(part)"
+                  >
+                    {{ part.file ? part.file.name : t('request.chooseFile') }}
+                  </button>
+                  <button
+                    v-if="part.file"
+                    type="button"
+                    class="btn"
+                    :title="t('request.removeFile')"
+                    :aria-label="t('request.removeFile')"
+                    @click="part.file = undefined"
+                  >
+                    ×
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  class="btn multipart-remove"
+                  :title="t('request.removePart')"
+                  :aria-label="t('request.removePart')"
+                  @click="removeMultipartPart(index)"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+            <button type="button" class="btn multipart-add" @click="addMultipartPart">
+              ＋ {{ t('request.addPart') }}
+            </button>
+            <p class="hint">{{ t('request.multipartHint') }}</p>
+          </div>
           <label v-else-if="!jsonBody">
             <span class="field-name">{{ t('request.body') }}</span>
             <textarea v-model="bodyText" rows="6" spellcheck="false"></textarea>
           </label>
         </div>
         </div>
-        <div class="result">
-          <h3>{{ t('request.response') }}</h3>
-          <p v-if="!result" class="hint">{{ sending ? t('request.sending') : t('request.awaiting') }}</p>
-          <template v-else-if="result.ok">
-            <div class="result-line">
-              <span class="status" :class="result.status < 400 ? 'status--ok' : 'status--fail'">
-                {{ result.status }} {{ result.statusText }}
-              </span>
-              <span class="muted">{{ t('request.duration') }}: {{ result.durationMs }} ms</span>
-              <button
-                class="btn"
-                type="button"
-                :title="t('request.copyBodyTitle')"
-                @click="copy(formattedBody, 'body')"
-              >
-                {{ copied === 'body' ? t('output.copied') : t('request.copyBody') }}
-              </button>
-            </div>
-            <RequestDiagnostics
-              :result="result"
-              :browser-id="browserId"
-              :source="authSource"
-              :spec="spec"
-              :endpoint="endpoint"
-              :server-url="serverUrl"
-              :auth="auth"
-            />
-            <div class="switches">
-              <button :aria-pressed="!showHeaders" @click="showHeaders = false">{{ t('request.body') }}</button>
-              <button :aria-pressed="showHeaders" @click="showHeaders = true">
-                {{ t('request.headers') }} · {{ responseHeaders.length }}
-              </button>
-            </div>
-            <pre v-if="showHeaders" class="resp-body">{{ responseHeaders.join('\n') }}</pre>
-            <template v-else>
-              <p v-if="result.truncated" class="hint">{{ t('request.truncated') }}</p>
-              <pre v-if="formattedBody" class="resp-body">{{ formattedBody }}</pre>
-              <p v-else class="hint">{{ t('request.emptyBody') }}</p>
-            </template>
-          </template>
-          <p v-else class="error">{{ errorText }}</p>
         </div>
-      </section>
+          </section>
+          <section class="response-pane" :aria-label="t('request.response')">
+            <div class="pane-head">
+              <h2>{{ t('request.response') }}</h2>
+              <div v-if="result?.ok" class="switches" role="group" :aria-label="t('request.response')">
+                <button :aria-pressed="responseTab === 'body'" @click="responseTab = 'body'">
+                  {{ t('request.body') }}
+                </button>
+                <button :aria-pressed="responseTab === 'headers'" @click="responseTab = 'headers'">
+                  {{ t('request.headers') }} · {{ responseHeaders.length }}
+                </button>
+                <button :aria-pressed="responseTab === 'diagnostics'" @click="responseTab = 'diagnostics'">
+                  {{ t('request.diagnostics') }}
+                </button>
+              </div>
+            </div>
+            <div class="response-pane-body">
+              <p v-if="!result" class="pane-empty">
+                {{ sending ? t('request.sending') : t('request.awaiting') }}
+              </p>
+              <template v-else-if="result.ok">
+                <div class="result-line">
+                  <span class="status" :class="result.status < 400 ? 'status--ok' : 'status--fail'">
+                    {{ result.status }} {{ result.statusText }}
+                  </span>
+                  <span class="muted">{{ t('request.duration') }}: {{ result.durationMs }} ms</span>
+                  <span class="muted">{{ t('request.size') }}: {{ responseSize }} B</span>
+                  <button
+                    class="btn"
+                    type="button"
+                    :title="t('request.copyBodyTitle')"
+                    @click="copy(formattedBody, 'body')"
+                  >
+                    {{ copied === 'body' ? t('output.copied') : t('request.copyBody') }}
+                  </button>
+                </div>
+                <p v-if="staleResult" class="stale" role="status">{{ t('request.stale') }}</p>
+                <template v-if="responseTab === 'body'">
+                  <p v-if="result.truncated" class="hint">{{ t('request.truncated') }}</p>
+                  <pre v-if="formattedBody" class="resp-body">{{ formattedBody }}</pre>
+                  <p v-else class="hint">{{ t('request.emptyBody') }}</p>
+                </template>
+                <template v-else-if="responseTab === 'headers'">
+                  <pre v-if="responseHeaders.length" class="resp-body">{{ responseHeaders.join('\n') }}</pre>
+                  <p v-else class="hint">{{ t('request.noHeaders') }}</p>
+                </template>
+                <template v-else>
+                  <RequestDiagnostics
+                    v-if="hasDiagnostics"
+                    :result="result"
+                    :browser-id="browserId"
+                    :source="authSource"
+                    :spec="spec"
+                    :endpoint="endpoint"
+                    :server-url="serverUrl"
+                    :auth="auth"
+                  />
+                  <p v-else class="hint">{{ t('request.diagnosticsEmpty') }}</p>
+                </template>
+              </template>
+              <p v-else class="error">{{ errorText }}</p>
+            </div>
+          </section>
+        </div>
+      </template>
       <p v-else class="hint">{{ t('request.noServer') }}</p>
     </div>
 </template>
@@ -381,14 +611,98 @@ async function sendRequest() {
  */
 .pane-inner--form {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  min-height: 100%;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 14px 16px 0;
+  overflow: hidden;
+  container-type: inline-size;
+  container-name: request-shell;
 }
-.pane-inner--form > .docs-section {
+.request-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.request-toolbar .request-line {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.mobile-switch {
+  display: none;
+  flex: none;
+  gap: 2px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.mobile-switch button {
+  padding: 6px 11px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: 12px var(--font-ui);
+  cursor: pointer;
+}
+.mobile-switch button[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--accent);
+  font-weight: 600;
+}
+.request-split {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 0;
+  margin: 0 -16px;
+  border-top: 1px solid var(--border);
+}
+.request-pane,
+.response-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.request-pane {
+  border-right: 1px solid var(--border);
+}
+.pane-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+.pane-head h2 {
+  margin: 0 auto 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.pane-head .switches {
+  margin: 0;
+  border-bottom: 0;
+}
+.pane-head .switches button {
+  padding: 8px 10px;
+}
+.request-pane-body,
+.response-pane-body {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
+  overflow: auto;
+  padding: 14px 16px 16px;
 }
 .body-editor,
 .field--body,
@@ -399,6 +713,85 @@ async function sendRequest() {
   min-height: 0;
 }
 .body-editor { min-height: 220px; }
+.multipart-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+}
+.multipart-table {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.multipart-row {
+  display: grid;
+  grid-template-columns: minmax(80px, 1fr) 86px minmax(100px, 1.4fr) 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px;
+}
+.multipart-row + .multipart-row { border-top: 1px solid var(--border); }
+.multipart-row--head {
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 11px;
+}
+.multipart-row input,
+.multipart-row select {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height, 30px);
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--text);
+  font: 12px var(--font-mono);
+}
+.multipart-row input:focus,
+.multipart-row select:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+.multipart-file {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.multipart-file-btn {
+  flex: 1;
+  justify-content: flex-start;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-style: dashed;
+}
+.multipart-file-btn--has-file {
+  color: var(--text);
+  border-style: solid;
+}
+.multipart-file-btn:disabled { opacity: 0.45; cursor: default; }
+.multipart-remove {
+  width: 28px;
+  padding: 0;
+  font-size: 16px;
+}
+.multipart-add {
+  align-self: flex-start;
+  color: var(--accent);
+}
+@container request-shell (max-width: 520px) {
+  .multipart-row {
+    grid-template-columns: minmax(0, 1fr) 78px 30px;
+  }
+  .multipart-row--head { display: none; }
+  .multipart-row > :nth-child(3) { grid-column: 1 / -1; grid-row: 2; }
+  .multipart-row > .multipart-remove { grid-column: 3; grid-row: 1; }
+}
 /* min-height — низ формы при множестве параметров: ниже него поле не сжимается */
 .field--body textarea {
   flex: 1;
@@ -491,29 +884,39 @@ async function sendRequest() {
 .param b { color: var(--danger); }
 .send {
   align-self: flex-start;
-  padding: 8px 20px;
+  min-height: 36px;
+  padding: 8px 18px;
   border: 1px solid transparent;
   border-radius: 6px;
-  background: var(--selected);
-  color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
-.send:hover:not(:disabled) { border-color: var(--accent); }
-.send:disabled {
-  opacity: 0.6;
-  cursor: default;
+.send:hover:not(:disabled) { filter: brightness(1.08); }
+.send:disabled { opacity: 0.6; cursor: default; }
+.pane-empty {
+  margin: 24px 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
 }
-.result {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
-}
-.result h3 { margin: 0 0 12px; font-size: 15px; }
 .result-line .btn { margin-left: auto; }
 .status {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
   font: 600 12px var(--font-mono);
+}
+.stale {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
 }
 .status--ok {
   color: var(--success);
@@ -549,15 +952,14 @@ async function sendRequest() {
   color: var(--text);
 }
 .resp-body {
-  margin: 4px 0 0;
-  padding: 8px;
-  max-height: 320px;
-  overflow: auto;
+  margin: 10px 0 0;
+  padding: 12px;
+  max-height: none;
+  overflow: visible;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--panel);
-  font-size: 12px;
-  line-height: 1.5;
+  font: 12px/1.55 var(--font-mono);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -565,5 +967,17 @@ async function sendRequest() {
   margin: 0;
   color: var(--danger);
   font-size: 12px;
+}
+@container request-shell (max-width: 850px) {
+  .request-split {
+    display: flex;
+    flex-direction: column;
+  }
+  .request-split[data-mobile-view='request'] .response-pane { display: none; }
+  .request-split[data-mobile-view='response'] .request-pane { display: none; }
+  .request-pane { border-right: 0; }
+  .request-pane,
+  .response-pane { flex: 1; }
+  .mobile-switch { display: flex; }
 }
 </style>

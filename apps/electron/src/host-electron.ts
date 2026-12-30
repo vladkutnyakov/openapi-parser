@@ -58,6 +58,7 @@ export function createElectronHost(): HostBridge {
     copyText: api.copyText,
     openExternal: api.openExternal,
     pickTextFile: api.pickTextFile,
+    pickFile: api.pickFile,
     saveTextFile: api.saveTextFile,
 
     // localStorage есть у самого окна и синхронен — геттер обязан быть таким,

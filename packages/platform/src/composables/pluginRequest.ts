@@ -1,5 +1,6 @@
 import type { PluginContext } from '@vladkutnyakov/qapi-plugin-runtime';
 import type { HostRequest, HostRequestResult, RequestBefore, RequestAfter, RequestInput, RequestService } from '@vladkutnyakov/qapi-plugin-sdk';
+import type { RequestMultipartPart } from '@vladkutnyakov/qapi-core';
 import { getHost } from '../host';
 import { authorize } from '../auth';
 import type { RequestAuth } from '@vladkutnyakov/qapi-plugin-sdk';
@@ -20,6 +21,26 @@ function cloneHeaders(headers: unknown): Record<string, string> {
   return copy;
 }
 
+function cloneMultipart(parts: unknown): RequestMultipartPart[] | undefined {
+  if (!Array.isArray(parts)) return undefined;
+  const out: RequestMultipartPart[] = [];
+  for (const raw of parts) {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) continue;
+    const part = raw as Record<string, unknown>;
+    if (typeof part.name !== 'string') continue;
+    const next: RequestMultipartPart = { name: part.name };
+    if (typeof part.value === 'string') next.value = part.value;
+    if (typeof part.file === 'object' && part.file !== null && !Array.isArray(part.file)) {
+      const file = part.file as Record<string, unknown>;
+      if (typeof file.name === 'string' && typeof file.type === 'string' && typeof file.data === 'string') {
+        next.file = { name: file.name, type: file.type, data: file.data };
+      }
+    }
+    out.push(next);
+  }
+  return out;
+}
+
 function cloneRequest(request: HostRequest): HostRequest {
   const copy: HostRequest = {
     url: request.url,
@@ -27,6 +48,7 @@ function cloneRequest(request: HostRequest): HostRequest {
     headers: cloneHeaders(request.headers),
   };
   if (request.body !== undefined) copy.body = request.body;
+  if (request.multipart !== undefined) copy.multipart = cloneMultipart(request.multipart);
   return copy;
 }
 
@@ -42,6 +64,11 @@ function requestFrom(value: unknown, fallback: HostRequest): HostRequest | null 
   if ('body' in source) {
     if (typeof source.body === 'string') next.body = source.body;
     else delete next.body;
+  }
+  if ('multipart' in source) {
+    const multipart = cloneMultipart(source.multipart);
+    if (multipart) next.multipart = multipart;
+    else delete next.multipart;
   }
   return next;
 }

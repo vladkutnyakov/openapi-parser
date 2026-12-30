@@ -56,6 +56,12 @@ export interface OAuthLoginRequest {
   redirectUri: string;
 }
 
+/** Выбор любого файла нативным диалогом; ответ — PickFilePayload или null при отмене */
+export interface PickFileRequest {
+  id: string;
+  type: 'pickFile';
+}
+
 /** Выбор файла нативным диалогом; ответ — PickTextFilePayload или null при отмене */
 export interface PickTextFileRequest {
   id: string;
@@ -98,6 +104,7 @@ export type WebviewRequest =
   | CopyRequest
   | OpenExternalRequest
   | OAuthLoginRequest
+  | PickFileRequest
   | PickTextFileRequest
   | SaveTextFileRequest
   | StorageSetRequest;
@@ -147,6 +154,12 @@ export interface LoadSpecPayload {
 export interface PickTextFilePayload {
   name: string;
   text: string;
+}
+/** Полезная нагрузка ответа на pickFile; отмена диалога приезжает как null */
+export interface PickFilePayload {
+  name: string;
+  type: string;
+  data: string;
 }
 
 /**

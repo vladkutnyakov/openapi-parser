@@ -3,7 +3,7 @@
  * UI не знает, где работает: он вызывает эти методы, а реализацию получает извне.
  */
 
-import type { ErrorParams, RequestErrorCode, SpecErrorCode } from '@vladkutnyakov/qapi-core';
+import type { ErrorParams, RequestErrorCode, RequestFile, RequestMultipartPart, SpecErrorCode } from '@vladkutnyakov/qapi-core';
 import type { Locale } from './i18n/types';
 
 /**
@@ -50,7 +50,11 @@ export interface HostRequest {
   method: string;
   headers: Record<string, string>;
   body?: string;
+  /** Части multipart/form-data; Content-Type с boundary формирует отправитель. */
+  multipart?: RequestMultipartPart[];
 }
+
+export type { RequestFile };
 
 export type HostRequestResult =
   | {
@@ -116,6 +120,8 @@ export interface HostBridge {
   };
   copyText(text: string): Promise<void>;
   openExternal(url: string): void;
+  /** Выбор любого файла для multipart-тела; `null` — отмена или сбой чтения. */
+  pickFile?(): Promise<RequestFile | null>;
   /**
    * Диалог выбора файла; `null` — пользователь отменил.
    * Не бросает: отмена не ошибка, а сбой чтения оболочка глушит сама.

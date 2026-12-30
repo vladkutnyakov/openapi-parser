@@ -7,10 +7,10 @@ export const requestPlugin = definePlugin({
   id: 'builtin:tab-request',
   manifest: {
     name: 'Request', author: 'Qapi', version: '0.1.0', engines: { qapi: '^1.0.0' },
-    permissions: ['ui', 'spec', 'request', 'clipboard', 'app', 'auth'], dependencies: {},
+    permissions: ['ui', 'spec', 'request', 'clipboard', 'app', 'auth', 'files'], dependencies: {},
   },
   title: () => t('request.title'),
-  inject: ['ui', 'spec', 'request', 'clipboard', 'app', 'auth'],
+  inject: ['ui', 'spec', 'request', 'clipboard', 'app', 'auth', 'files'],
   apply(ctx) {
     ctx.ui.registerTab({
       id: 'builtin:request',
@@ -24,6 +24,7 @@ export const requestPlugin = definePlugin({
         sendRequest: ctx.request.send,
         requestSession: ctx.request.session,
         storage: ctx.app.storage,
+        pickFile: ctx.files.pick,
         writeText: ctx.clipboard.writeText,
       }),
     });

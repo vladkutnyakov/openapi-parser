@@ -1,10 +1,18 @@
-import type { OpenApiSpec } from '@vladkutnyakov/qapi-core';
+import type { OpenApiSpec, RequestFile } from '@vladkutnyakov/qapi-core';
 import type { HostRequestResult } from '@vladkutnyakov/qapi-plugin-sdk';
 
 /** Последнее состояние Try it для эндпоинта: живёт в памяти до перезагрузки страницы. */
+export interface MultipartDraft {
+  name: string;
+  kind: 'text' | 'file';
+  value: string;
+  file?: RequestFile;
+}
+
 export interface RequestMemory {
   values: Record<string, string>;
   drafts: Map<string, string>;
+  multipart?: Map<string, MultipartDraft[]>;
   contentType: string;
   result: HostRequestResult | null;
 }

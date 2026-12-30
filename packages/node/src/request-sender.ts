@@ -1,4 +1,5 @@
 import type { ErrorParams, RequestErrorCode } from '@vladkutnyakov/qapi-core/errors';
+import { guessMimeType, type RequestMultipartPart } from '@vladkutnyakov/qapi-core';
 
 /**
  * Отправка запроса на целевой сервер (Try it). Живёт в пакете node, а не в оболочке:
@@ -28,6 +29,7 @@ export interface HttpRequestInput {
   method: string;
   headers?: Record<string, string>;
   body?: string;
+  multipart?: RequestMultipartPart[];
   /** Не подставлять сохранённую куку origin (явный заголовок Cookie остаётся). */
   omitCookies?: boolean;
 }
@@ -76,7 +78,26 @@ export async function sendHttpRequest(
   try {
     const init: RequestInit = { method, headers, redirect: 'manual', signal: controller.signal };
     // тело у GET/HEAD запрещено самим fetch — не даём ему бросить на входной ошибке
-    if (input.body !== undefined && method !== 'GET' && method !== 'HEAD') init.body = input.body;
+    if (method !== 'GET' && method !== 'HEAD' && input.multipart?.length) {
+      const form = new FormData();
+      for (const part of input.multipart) {
+        if (!part.name) continue;
+        if (part.file) {
+          const bytes = Buffer.from(part.file.data, 'base64');
+          const type = part.file.type || guessMimeType(part.file.name);
+          form.append(part.name, new Blob([bytes], { type }), part.file.name || 'file');
+        } else {
+          form.append(part.name, part.value ?? '');
+        }
+      }
+      // boundary добавляет сам fetch; ручной multipart/form-data без него сервер не разберёт
+      for (const name of Object.keys(headers)) {
+        if (name.toLowerCase() === 'content-type') delete headers[name];
+      }
+      init.body = form;
+    } else if (input.body !== undefined && method !== 'GET' && method !== 'HEAD') {
+      init.body = input.body;
+    }
 
     const res = await doFetch(target.toString(), init);
     // тело тоже под таймаутом: сервер может отдать заголовки и замолчать

@@ -1,5 +1,5 @@
 import { technicalError, type ErrorParams, type RequestErrorCode, type SpecErrorCode } from '@vladkutnyakov/qapi-core';
-import type { HostBridge, HostRequest, HostRequestResult, PickedFile, SpecLoadResult } from '@vladkutnyakov/qapi-plugin-sdk/host';
+import type { HostBridge, HostRequest, HostRequestResult, PickedFile, RequestFile, SpecLoadResult } from '@vladkutnyakov/qapi-plugin-sdk/host';
 import { oauthLoginWeb, WEB_OAUTH_CALLBACK_PATH } from './oauth-login';
 
 /**
@@ -161,6 +161,38 @@ export function createWebHost(): HostBridge {
             .catch(() => done(null));
         });
 
+        document.body.append(input);
+        input.click();
+      });
+    },
+
+    pickFile(): Promise<RequestFile | null> {
+      return new Promise((resolve) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.style.position = 'fixed';
+        input.style.left = '-9999px';
+        const done = (value: RequestFile | null) => {
+          input.remove();
+          resolve(value);
+        };
+        input.addEventListener('cancel', () => done(null));
+        input.addEventListener('change', () => {
+          const file = input.files?.[0];
+          if (!file) return done(null);
+          const reader = new FileReader();
+          reader.onerror = () => done(null);
+          reader.onload = () => {
+            const result = typeof reader.result === 'string' ? reader.result : '';
+            const comma = result.indexOf(',');
+            done({
+              name: file.name,
+              type: file.type,
+              data: comma >= 0 ? result.slice(comma + 1) : '',
+            });
+          };
+          reader.readAsDataURL(file);
+        });
         document.body.append(input);
         input.click();
       });

@@ -1,7 +1,7 @@
 import type { CompiledPlugin, PluginContext } from '@vladkutnyakov/qapi-plugin-runtime';
 import type { EndpointEntry, OpenApiSpec, SpecErrorPayload } from '@vladkutnyakov/qapi-core';
 import type { CommandRegistry } from './commands';
-import type { HostBridge, HostStorage } from './host';
+import type { HostBridge, HostStorage, RequestFile } from './host';
 import type { Locale } from './i18n/types';
 import type { SettingsService, ThemeService } from './preferences';
 import type { RecentSource } from './recent-sources';
@@ -49,7 +49,11 @@ export interface QapiServices {
     select(id: string): boolean;
   };
   clipboard: { writeText: HostBridge['copyText'] };
-  files: { open: HostBridge['pickTextFile']; save: HostBridge['saveTextFile'] };
+  files: {
+    open: HostBridge['pickTextFile'];
+    save: HostBridge['saveTextFile'];
+    pick: () => Promise<RequestFile | null>;
+  };
   commands: Pick<CommandRegistry, 'register'>;
   notifications: { show(text: string): void };
   request: RequestService;

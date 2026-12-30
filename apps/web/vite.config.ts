@@ -18,8 +18,11 @@ import { handleOAuthCallback, WEB_OAUTH_CALLBACK_PATH } from './oauth-callback.t
  */
 const authCookies = new Map<string, string>();
 
-/** Лимит тела запроса Try it: столько пользователь в состоянии напечатать руками. */
-const MAX_REQUEST_BODY_BYTES = 1024 * 1024;
+/**
+ * Лимит JSON-тела /__request: туда же уезжают файлы multipart в base64,
+ * поэтому одного мегабайта для ручного текста уже мало.
+ */
+const MAX_REQUEST_BODY_BYTES = 32 * 1024 * 1024;
 
 function send(res: ServerResponse, status: number, body: unknown) {
   res.statusCode = status;

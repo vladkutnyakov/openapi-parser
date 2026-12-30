@@ -1,5 +1,5 @@
 import type { ErrorParams, SpecErrorCode } from '@vladkutnyakov/qapi-core';
-import type { BrowserProfile, BrowserSessions, HostRequest, HostRequestResult, PickedFile, SpecLoadResult } from '@vladkutnyakov/qapi-plugin-sdk/host';
+import type { BrowserProfile, BrowserSessions, HostRequest, HostRequestResult, PickedFile, RequestFile, SpecLoadResult } from '@vladkutnyakov/qapi-plugin-sdk/host';
 
 /**
  * Контракт между preload и обеими половинами оболочки. Единственное место, где
@@ -24,6 +24,7 @@ export interface DesktopApi {
   oauthLogin(url: string, redirectUri: string): Promise<string>;
   copyText(text: string): Promise<void>;
   openExternal(url: string): void;
+  pickFile(): Promise<RequestFile | null>;
   pickTextFile(): Promise<PickedFile | null>;
   saveTextFile(suggestedName: string, text: string): Promise<void>;
 }
@@ -45,5 +46,6 @@ export const CHANNELS = {
   copyText: 'desktop:copyText',
   openExternal: 'desktop:openExternal',
   pickTextFile: 'desktop:pickTextFile',
+  pickFile: 'desktop:pickFile',
   saveTextFile: 'desktop:saveTextFile',
 } as const;

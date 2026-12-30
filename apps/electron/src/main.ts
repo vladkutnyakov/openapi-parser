@@ -6,7 +6,7 @@ import { technicalError } from '@vladkutnyakov/qapi-core';
 import { loadSpecFromSource, type LoadOutcome } from '@qapi/node';
 import { oauthLogin } from '@qapi/node/oauth-login';
 import { sendHttpRequest, type HttpRequestInput } from '@qapi/node/request-sender';
-import type { BrowserProfile, SpecLoadResult } from '@vladkutnyakov/qapi-plugin-sdk/host';
+import type { BrowserProfile, RequestFile, SpecLoadResult } from '@vladkutnyakov/qapi-plugin-sdk/host';
 import { isAuthVaultAvailable, loadAuthVault, saveAuthVault } from './auth-vault';
 import { CHANNELS } from './ipc';
 import { clearLogin, loginProfile, logoutProfile, openLogin, profileCookieNames, profileFetch, sessionFetch } from './request-sessions';
@@ -129,6 +129,22 @@ function registerIpc() {
   ipcMain.handle(CHANNELS.openExternal, async (_event, url: string) => {
     // только http(s): file:// и кастомные схемы из чужой спеки запускать нельзя
     if (/^https?:\/\//i.test(url)) await shell.openExternal(url);
+  });
+
+  ipcMain.handle(CHANNELS.pickFile, async () => {
+    const picked = await dialog.showOpenDialog({ properties: ['openFile'] });
+    const file = picked.canceled ? undefined : picked.filePaths[0];
+    if (!file) return null;
+    try {
+      const data: RequestFile = {
+        name: basename(file),
+        type: '',
+        data: (await readFile(file)).toString('base64'),
+      };
+      return data;
+    } catch {
+      return null;
+    }
   });
 
   ipcMain.handle(CHANNELS.pickTextFile, async () => {

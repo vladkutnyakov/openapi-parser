@@ -211,6 +211,7 @@ export function useWorkspace(extraPlugins: readonly QapiPlugin[] = []) {
     files: {
       open: () => host.pickTextFile(),
       save: (name: string, text: string) => host.saveTextFile(name, text),
+      pick: () => host.pickFile?.() ?? Promise.resolve(null),
     },
     ui: new ScopedService(uiService),
     notifications: new ScopedService(notificationsService),

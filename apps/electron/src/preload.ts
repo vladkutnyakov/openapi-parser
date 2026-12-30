@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('desktop', {
   copyText: (text: string) => ipcRenderer.invoke(CHANNELS.copyText, text),
   openExternal: (url: string) => ipcRenderer.invoke(CHANNELS.openExternal, url),
   pickTextFile: () => ipcRenderer.invoke(CHANNELS.pickTextFile),
+  pickFile: () => ipcRenderer.invoke(CHANNELS.pickFile),
   saveTextFile: (suggestedName: string, text: string) =>
     ipcRenderer.invoke(CHANNELS.saveTextFile, suggestedName, text),
 });

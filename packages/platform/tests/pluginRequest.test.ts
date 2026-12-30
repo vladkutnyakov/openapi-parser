@@ -116,6 +116,28 @@ describe('requestService', () => {
     });
   });
 
+  it('сохраняет multipart-части через before-преобразования', async () => {
+    const runtime = createRuntime();
+    addPlugin(runtime, 'headers', (service) => {
+      service.before((req) => {
+        req.headers['x-plugin'] = '1';
+      });
+    });
+    const calls = installHost();
+    const multipart = [
+      { name: 'description', value: 'hello' },
+      { name: 'file', file: { name: 'note.txt', type: 'text/plain', data: 'ZmlsZQ==' } },
+    ];
+    await sendRequest({
+      url: 'https://api.test/upload',
+      method: 'POST',
+      headers: {},
+      multipart,
+    });
+    expect(calls[0]?.req.multipart).toEqual(multipart);
+    expect(calls[0]?.req.headers['x-plugin']).toBe('1');
+  });
+
   it('снимает before/after при выгрузке плагина и по возвращённой функции', async () => {
     const runtime = createRuntime();
     let stopBefore: (() => void) | undefined;

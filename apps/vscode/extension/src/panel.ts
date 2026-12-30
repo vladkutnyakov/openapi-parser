@@ -5,6 +5,7 @@ import {
   STATE_GLOBAL,
   type EnvSnapshot,
   type HostResponse,
+  type PickFilePayload,
   type PickTextFilePayload,
   type WebviewRequest,
 } from '../../shared/protocol';
@@ -145,6 +146,22 @@ export class SpecPanel {
 
       case 'oauthLogin':
         return this.specs.oauthLogin(msg.url, msg.redirectUri);
+
+      case 'pickFile': {
+        const picked = await vscode.window.showOpenDialog({
+          canSelectMany: false,
+          defaultUri: workspaceUri(),
+        });
+        const uri = picked?.[0];
+        if (!uri) return null;
+        const bytes = await vscode.workspace.fs.readFile(uri);
+        const payload: PickFilePayload = {
+          name: basename(uri.fsPath),
+          type: '',
+          data: Buffer.from(bytes).toString('base64'),
+        };
+        return payload;
+      }
 
       case 'pickTextFile': {
         const picked = await vscode.window.showOpenDialog({

@@ -140,6 +140,37 @@ describe('sendHttpRequest', () => {
     expect(outcome.ok && outcome.headers['content-type']).toBe('application/json');
   });
 
+  it('собирает multipart/form-data из текстовых и файловых частей', async () => {
+    let sentHeaders: Record<string, string> = {};
+    let sentBody: unknown;
+    await sendHttpRequest(
+      {
+        url: 'http://api.test/upload',
+        method: 'POST',
+        headers: { 'Content-Type': 'multipart/form-data; boundary=manual' },
+        multipart: [
+          { name: 'description', value: 'hello' },
+          { name: 'file', file: { name: 'note.txt', type: '', data: Buffer.from('file-body').toString('base64') } },
+        ],
+      },
+      {
+        fetch: fetchReturning(response('{}'), (_url, init) => {
+          sentHeaders = init.headers as Record<string, string>;
+          sentBody = init.body;
+        }),
+      },
+    );
+    expect(sentBody).toBeInstanceOf(FormData);
+    const form = sentBody as FormData;
+    expect(form.get('description')).toBe('hello');
+    const file = form.get('file');
+    expect(file).toBeInstanceOf(Blob);
+    expect((file as Blob).size).toBe(9);
+    expect((file as Blob).type).toBe('text/plain');
+    expect(sentHeaders['Content-Type']).toBeUndefined();
+    expect(sentHeaders['content-type']).toBeUndefined();
+  });
+
   it('сетевой сбой отдаёт сообщение движка как есть', async () => {
     const failing = (() => Promise.reject(new Error('fetch failed'))) as unknown as typeof fetch;
     const outcome = await sendHttpRequest(
