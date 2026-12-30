@@ -277,6 +277,7 @@ export const ru = {
   'docs.schemaRecursive': 'Рекурсивная ссылка',
   'docs.schemaUnresolved': 'Не удалось разрешить ссылку',
   'docs.toggleSchemaNode': 'Развернуть / свернуть поле',
+  'docs.openSchema': 'Ctrl+клик — открыть схему',
   'docs.columnName': 'Имя',
   'docs.columnType': 'Тип',
   'docs.columnDescription': 'Описание',

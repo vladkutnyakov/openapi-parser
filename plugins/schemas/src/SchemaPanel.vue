@@ -152,6 +152,29 @@ async function toggle(name: string) {
   measure();
 }
 
+/** Ctrl+клик по типу: раскрыть целевую схему и прокрутить список к ней. */
+async function openSchema(name: string) {
+  if (!props.spec.components?.schemas?.[name]) return;
+  if (query.value) {
+    query.value = '';
+    await nextTick();
+  }
+  if (!expanded.value.has(name)) {
+    const next = new Set(expanded.value);
+    next.add(name);
+    expanded.value = next;
+  }
+  await nextTick();
+  const index = filtered.value.findIndex(([schemaName]) => schemaName === name);
+  if (index < 0 || !scroller.value) return;
+  let top = 0;
+  for (let i = 0; i < index; i++) top += heights.value[i] ?? rowHeight.value;
+  scroller.value.scrollTop = Math.max(0, top);
+  scrollTop.value = scroller.value.scrollTop;
+  await nextTick();
+  measure();
+}
+
 function collapseAll() {
   expanded.value.clear();
   measured.clear();
@@ -243,7 +266,7 @@ function onFilterEsc(event: KeyboardEvent) {
               <span class="schema-hint">{{ schemaSummary(schema, spec) }}</span>
             </button>
             <div v-if="expanded.has(name)" class="schema-body">
-              <SchemaTree :schema="schema" :spec="spec" rootless />
+              <SchemaTree :schema="schema" :spec="spec" rootless @open-schema="openSchema" />
             </div>
           </div>
         </div>

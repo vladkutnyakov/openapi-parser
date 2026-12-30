@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue';
 import {
   describeSchemaNode,
+  isSchemaRef,
+  refName,
   type OpenApiSpec,
   type SchemaDocChild,
   type SchemaObject,
@@ -18,9 +20,23 @@ const props = defineProps<{
   /** Встроенный в панель корень: без своей шапки и без кнопки «Схема». */
   rootless?: boolean;
 }>();
+const emit = defineEmits<{ openSchema: [name: string] }>();
 
 const doc = computed(() => describeSchemaNode(props.schema, props.spec, props.ancestors ?? []));
 const isRoot = computed(() => props.node === undefined);
+/** Ссылка на компонент спеки, по которой можно перейти Ctrl+кликом. */
+const linkedSchema = computed(() => {
+  const schema = props.schema;
+  if (typeof schema === 'boolean' || typeof schema.$ref !== 'string' || !isSchemaRef(schema.$ref)) return undefined;
+  const name = refName(schema.$ref);
+  return props.spec.components?.schemas?.[name] ? name : undefined;
+});
+
+function typeClick(event: MouseEvent) {
+  if (!linkedSchema.value || !(event.ctrlKey || event.metaKey)) return;
+  event.preventDefault();
+  emit('openSchema', linkedSchema.value);
+}
 const rootless = computed(() => isRoot.value && props.rootless === true);
 
 // Корень раскрыт, вложенные узлы закрыты: иначе десяток DTO — простыня на весь экран.
@@ -120,7 +136,7 @@ function childKey(child: SchemaDocChild): string {
       </div>
       <ul v-if="doc.children.length" class="children">
         <li v-for="child in doc.children" :key="childKey(child)">
-          <SchemaTree :schema="child.schema" :spec="spec" :ancestors="doc.ancestors" :node="child" />
+          <SchemaTree :schema="child.schema" :spec="spec" :ancestors="doc.ancestors" :node="child" @open-schema="emit('openSchema', $event)" />
         </li>
       </ul>
     </template>
@@ -145,7 +161,12 @@ function childKey(child: SchemaDocChild): string {
         <template v-else>
           <span class="schema-toggle schema-toggle--static">{{ t('docs.schema') }}</span>
           <span class="row">
-            <code class="type">{{ doc.label }}</code>
+            <code
+              class="type"
+              :class="{ 'type--link': linkedSchema }"
+              :title="linkedSchema ? t('docs.openSchema') : undefined"
+              @click="typeClick"
+            >{{ doc.label }}</code>
             <span v-if="issueText" class="issue">{{ issueText }}</span>
           </span>
         </template>
@@ -156,11 +177,16 @@ function childKey(child: SchemaDocChild): string {
       </div>
       <ul v-if="doc.children.length && open" class="children">
         <li class="root-label">
-          <code class="type">{{ doc.label }}</code>
+          <code
+            class="type"
+            :class="{ 'type--link': linkedSchema }"
+            :title="linkedSchema ? t('docs.openSchema') : undefined"
+            @click="typeClick"
+          >{{ doc.label }}</code>
           <span v-if="issueText" class="issue">{{ issueText }}</span>
         </li>
         <li v-for="child in doc.children" :key="childKey(child)">
-          <SchemaTree :schema="child.schema" :spec="spec" :ancestors="doc.ancestors" :node="child" />
+          <SchemaTree :schema="child.schema" :spec="spec" :ancestors="doc.ancestors" :node="child" @open-schema="emit('openSchema', $event)" />
         </li>
       </ul>
     </template>
@@ -189,7 +215,12 @@ function childKey(child: SchemaDocChild): string {
           <span v-if="doc.description" class="desc">{{ doc.description }}</span>
         </div>
         <div class="field-right">
-          <code class="type">{{ doc.label }}</code>
+          <code
+            class="type"
+            :class="{ 'type--link': linkedSchema }"
+            :title="linkedSchema ? t('docs.openSchema') : undefined"
+            @click="typeClick"
+          >{{ doc.label }}</code>
           <span v-if="issueText" class="issue">{{ issueText }}</span>
           <div v-if="chips.length" class="chips">
             <span v-for="(chip, index) in chips" :key="index" class="chip">{{ chip }}</span>
@@ -198,7 +229,7 @@ function childKey(child: SchemaDocChild): string {
       </div>
       <ul v-if="doc.children.length && open" class="children">
         <li v-for="child in doc.children" :key="childKey(child)">
-          <SchemaTree :schema="child.schema" :spec="spec" :ancestors="doc.ancestors" :node="child" />
+          <SchemaTree :schema="child.schema" :spec="spec" :ancestors="doc.ancestors" :node="child" @open-schema="emit('openSchema', $event)" />
         </li>
       </ul>
     </template>
@@ -279,6 +310,10 @@ function childKey(child: SchemaDocChild): string {
 .type {
   color: var(--accent);
   font-weight: 500;
+}
+.type--link:hover {
+  text-decoration: underline;
+  cursor: pointer;
 }
 .node--root > .row-line {
   align-items: center;

@@ -268,6 +268,7 @@ export const en: Messages = {
   'docs.schemaRecursive': 'Recursive reference',
   'docs.schemaUnresolved': 'Unresolved reference',
   'docs.toggleSchemaNode': 'Expand / collapse field',
+  'docs.openSchema': 'Ctrl+click to open schema',
   'docs.columnName': 'Name',
   'docs.columnType': 'Type',
   'docs.columnDescription': 'Description',
