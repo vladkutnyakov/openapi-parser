@@ -322,7 +322,7 @@ function exampleText(media: OverviewMedia): string {
   vertical-align: middle;
   white-space: nowrap;
 }
-/* Строки одной высоты: описание однострочное, полный текст живёт под таблицей */
+/* Описание однострочное, полный текст живёт в title */
 .table tbody td {
   height: auto;
   line-height: 16px;
@@ -355,7 +355,7 @@ function exampleText(media: OverviewMedia): string {
   display: block;
   width: 0;
   min-width: 100%;
-  padding: 0 8px;
+  padding: 0 12px;
   line-height: 16px;
   white-space: nowrap;
   overflow: hidden;
