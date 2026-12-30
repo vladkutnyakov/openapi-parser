@@ -306,7 +306,6 @@ export const ru = {
 
   // ---------------------------------------------------------------- Try it
   'request.title': 'Выполнить запрос',
-  'request.send': 'Отправить',
   'request.sendTitle': 'Отправить запрос (Shift+Enter)',
   'request.sending': 'Отправляем…',
   'requestAuth.label': 'Авторизация',

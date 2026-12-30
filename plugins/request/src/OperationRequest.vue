@@ -53,6 +53,57 @@ const jsonBody = computed(() => bodyFormat.value === 'application/json' || bodyF
 const isMultipart = computed(() => bodyFormat.value === 'multipart/form-data');
 const sending = ref(false);
 const result = ref<HostRequestResult | null>(null);
+const SPLIT_KEY = 'openapi-parser:request-split';
+const DEFAULT_SHARE = 50;
+const MIN_SHARE = 40;
+const MAX_SHARE = 60;
+
+function readShare(): number {
+  const raw = Number(props.storage.get(SPLIT_KEY));
+  return Number.isFinite(raw) && raw > 0 ? Math.min(MAX_SHARE, Math.max(MIN_SHARE, raw)) : DEFAULT_SHARE;
+}
+
+const share = ref(readShare());
+const split = ref<HTMLElement | null>(null);
+let resizePointer: number | null = null;
+
+function setShare(value: number) {
+  share.value = Math.round(Math.min(MAX_SHARE, Math.max(MIN_SHARE, value)));
+}
+
+function resizeBy(clientX: number) {
+  const rect = split.value?.getBoundingClientRect();
+  if (!rect || rect.width === 0) return;
+  setShare(((clientX - rect.left) / rect.width) * 100);
+}
+
+function startResize(event: PointerEvent) {
+  resizePointer = event.pointerId;
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+}
+
+function moveResize(event: PointerEvent) {
+  if (resizePointer === event.pointerId) resizeBy(event.clientX);
+}
+
+function endResize(event: PointerEvent) {
+  if (resizePointer !== event.pointerId) return;
+  resizePointer = null;
+  const target = event.currentTarget as HTMLElement;
+  if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
+}
+
+function resetShare() {
+  setShare(DEFAULT_SHARE);
+}
+
+function onGripKey(event: KeyboardEvent) {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  event.preventDefault();
+  setShare(share.value + (event.key === 'ArrowLeft' ? -2 : 2));
+}
+
+watch(share, value => props.storage.set(SPLIT_KEY, String(value)));
 const section = ref<'params' | 'body' | 'auth'>('params');
 const responseTab = ref<'body' | 'headers' | 'diagnostics'>('body');
 const mobileView = ref<'request' | 'response'>('request');
@@ -528,12 +579,15 @@ onBeforeUnmount(() => {
           <button
             class="send"
             type="button"
-            :title="t('request.sendTitle')"
+            :title="sending ? t('request.sending') : t('request.sendTitle')"
+            :aria-label="sending ? t('request.sending') : t('request.sendTitle')"
             aria-keyshortcuts="Shift+Enter"
             :disabled="sending"
             @click="sendRequest()"
           >
-            {{ sending ? t('request.sending') : t('request.send') }}
+            <svg class="send-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M4 2l9 6-9 6Z" />
+            </svg>
           </button>
         </div>
         </div>
@@ -549,7 +603,12 @@ onBeforeUnmount(() => {
             @click="mobileView = 'response'"
           >{{ t('request.response') }}</button>
         </div>
-        <div class="request-split" :data-mobile-view="mobileView">
+        <div
+          ref="split"
+          class="request-split"
+          :data-mobile-view="mobileView"
+          :style="{ '--request-share': `${share}%` }"
+        >
           <section class="request-pane" :aria-label="t('docs.requestSample')">
             <div class="pane-head">
               <h2>{{ t('docs.requestSample') }}</h2>
@@ -691,6 +750,22 @@ onBeforeUnmount(() => {
         </div>
         </div>
           </section>
+          <div
+            class="pane-grip"
+            role="separator"
+            aria-orientation="vertical"
+            :aria-label="t('docs.resizeOverview')"
+            :aria-valuenow="share"
+            :aria-valuemin="MIN_SHARE"
+            :aria-valuemax="MAX_SHARE"
+            tabindex="0"
+            @pointerdown="startResize"
+            @pointermove="moveResize"
+            @pointerup="endResize"
+            @pointercancel="endResize"
+            @dblclick="resetShare"
+            @keydown="onGripKey"
+          ></div>
           <section class="response-pane" :aria-label="t('request.response')">
             <div class="pane-head">
               <h2>{{ t('request.response') }}</h2>
@@ -784,18 +859,19 @@ onBeforeUnmount(() => {
   height: 100%;
   min-height: 0;
   margin: 0;
-  padding: 14px 16px 0;
+  padding: 0 20px;
   overflow: hidden;
   container-type: inline-size;
   container-name: request-shell;
 }
+/* Отступ под строкой запроса тот же, что между строкой обзора и колонками. */
 .request-toolbar {
   display: flex;
   flex: none;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 43px;
 }
 .request-toolbar .request-line {
   flex: 1 1 320px;
@@ -825,9 +901,9 @@ onBeforeUnmount(() => {
 .request-split {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: clamp(345px, var(--request-share), calc(100% - 355px)) 12px minmax(0, 1fr);
   min-height: 0;
-  margin: 0 -16px;
+  margin: 0 -20px;
   border-top: 1px solid var(--border);
 }
 .request-pane,
@@ -837,26 +913,13 @@ onBeforeUnmount(() => {
   min-width: 0;
   min-height: 0;
 }
-.request-pane {
-  border-right: 1px solid var(--border);
-}
 .pane-head {
-  display: flex;
-  flex: none;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 10px 16px 0;
-  border-bottom: 1px solid var(--border);
-}
-.pane-head h2 {
-  margin: 0 auto 0 0;
-  font-size: 15px;
-  font-weight: 600;
+  padding: 0 20px;
 }
 .pane-head .switches {
   margin: 0;
   border-bottom: 0;
+  align-self: flex-end;
 }
 .pane-head .switches button {
   padding: 8px 10px;
@@ -868,7 +931,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   min-height: 0;
   overflow: auto;
-  padding: 14px 16px 16px;
+  padding: 14px 20px 16px;
 }
 .body-editor,
 .field--body,
@@ -995,15 +1058,34 @@ onBeforeUnmount(() => {
   padding: 8px 10px;
   resize: vertical;
 }
+/* Геометрия совпадает с .endpoint-bar обзора: переключение вкладок не двигает строку. */
 .request-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  padding: 5px 5px 5px 10px;
+  gap: 8px;
+  padding: 7px 8px 7px 12px;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 8px;
+}
+.request-line .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+}
+.request-line .btn:hover {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--text);
 }
 .request-line .method-badge {
   width: auto;
@@ -1049,19 +1131,31 @@ onBeforeUnmount(() => {
 .param .field-name { margin: 0; overflow-wrap: anywhere; font-size: 12px; }
 .param b { color: var(--danger); }
 .send {
-  align-self: flex-start;
-  min-height: 36px;
-  padding: 8px 18px;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
   border: 1px solid transparent;
   border-radius: 6px;
-  background: var(--accent);
-  color: var(--bg);
-  font-size: 13px;
-  font-weight: 600;
+  background: var(--selected);
+  color: var(--accent);
   cursor: pointer;
 }
-.send:hover:not(:disabled) { filter: brightness(1.08); }
+.send:hover:not(:disabled) { border-color: var(--accent); }
 .send:disabled { opacity: 0.6; cursor: default; }
+.send-icon {
+  display: block;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .pane-empty {
   margin: 24px 0;
   color: var(--muted);
@@ -1135,13 +1229,14 @@ onBeforeUnmount(() => {
   font-size: 12px;
 }
 @container request-shell (max-width: 850px) {
+  .request-toolbar { margin-bottom: 12px; }
   .request-split {
     display: flex;
     flex-direction: column;
   }
+  .pane-grip { display: none; }
   .request-split[data-mobile-view='request'] .response-pane { display: none; }
   .request-split[data-mobile-view='response'] .request-pane { display: none; }
-  .request-pane { border-right: 0; }
   .request-pane,
   .response-pane { flex: 1; }
   .mobile-switch { display: flex; }

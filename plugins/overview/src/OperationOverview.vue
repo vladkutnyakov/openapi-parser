@@ -360,7 +360,7 @@ function openLinkedSchema(name: string) {
       </section>
 
       <div
-        class="overview-grip"
+        class="pane-grip"
         role="separator"
         aria-orientation="vertical"
         :aria-label="t('docs.resizeOverview')"
@@ -525,21 +525,8 @@ function openLinkedSchema(name: string) {
   position: sticky;
   top: 0;
   z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-bottom: 12px;
   margin-bottom: 4px;
-  border-bottom: 1px solid var(--border);
   background: var(--bg);
-}
-.pane-head h2 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.3;
 }
 .view-switch {
   display: inline-flex;
@@ -723,29 +710,6 @@ function openLinkedSchema(name: string) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.overview-grip {
-  display: grid;
-  justify-items: center;
-  cursor: col-resize;
-  touch-action: none;
-  user-select: none;
-}
-.overview-grip::before {
-  content: '';
-  width: 1px;
-  height: 100%;
-  background: var(--border);
-}
-.overview-grip:hover::before,
-.overview-grip:focus-visible::before,
-.overview-grip:active::before {
-  width: 3px;
-  background: var(--accent);
-}
-.overview-grip:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
 .description {
   font-size: 13px;
   line-height: 1.6;
@@ -780,7 +744,7 @@ function openLinkedSchema(name: string) {
     overflow: auto;
     margin-top: 16px;
   }
-  .overview-grip {
+  .pane-grip {
     display: none;
   }
   .overview-request,

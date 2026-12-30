@@ -297,7 +297,6 @@ export const en: Messages = {
 
   // ---------------------------------------------------------------- Try it
   'request.title': 'Send a request',
-  'request.send': 'Send',
   'request.sendTitle': 'Send the request (Shift+Enter)',
   'request.sending': 'Sending…',
   'requestAuth.label': 'Authorization',

@@ -27,6 +27,9 @@ const { copied, copy } = useOperationCopy(text => getHost().copyText(text));
 const { selectedServer: serverUrl } = inject(requestEnvironment)!;
 const endpointUrl = computed(() => `${serverUrl.value ?? ''}${props.entry?.path ?? ''}`);
 const tabActions = computed(() => visibleTabs.value.filter(tab => tab.actionTitle));
+// На вкладке запроса свою строку URL рисует форма, но низ шапки должен остаться
+// тем же, что и с полосой обзора, иначе при переключении строка прыгает.
+const showEndpointBar = computed(() => activeTab.value?.id !== 'builtin:request' || !serverUrl.value);
 
 // Ленивый первый показ, затем v-show сохраняет форму, прокрутку и локальное состояние.
 // При выгрузке регистрации её ключ и экземпляр компонента удаляются вместе.
@@ -98,7 +101,7 @@ watch([visibleTabs, activeTab], ([list, active]) => {
           <UiIcon name="favorites" />
         </button>
       </div>
-      <header class="head">
+      <header class="head" :class="{ 'head--no-bar': !showEndpointBar }">
         <div v-if="entry.tags.length || entry.operationId || entry.operation.deprecated" class="head-sub">
           <span v-if="entry.tags.length" class="op-tag">{{ entry.tags[0] }}</span>
           <button
@@ -120,7 +123,7 @@ watch([visibleTabs, activeTab], ([list, active]) => {
           <span v-if="entry.operation.deprecated" class="badge-deprecated">{{ t('docs.deprecated') }}</span>
         </div>
         <h2 v-if="entry.summary" class="op-title" :title="entry.summary">{{ entry.summary }}</h2>
-        <div v-if="activeTab?.id !== 'builtin:request' || !serverUrl" class="endpoint-bar">
+        <div v-if="showEndpointBar" class="endpoint-bar">
           <span class="method-badge" :data-method="entry.method">{{ entry.method }}</span>
           <span class="endpoint-url" :title="endpointUrl">
             <span v-if="serverUrl" class="server-url">{{ serverUrl }}</span>
@@ -309,12 +312,13 @@ watch([visibleTabs, activeTab], ([list, active]) => {
   .welcome-card { padding: 20px; }
   .welcome-card h2 { font-size: 20px; }
 }
-.head {
-  flex: none;
-  padding: 18px 20px 8px;
-  max-height: 45%;
-  overflow: auto;
-}
+ .head {
+   flex: none;
+   padding: 18px 20px 8px;
+   max-height: 45%;
+   overflow: auto;
+ }
+ .head--no-bar { padding-bottom: 0; }
 .op-tag {
   overflow: hidden;
   text-overflow: ellipsis;
