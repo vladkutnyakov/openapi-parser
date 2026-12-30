@@ -75,11 +75,16 @@ const SIDEBAR_KEY = 'openapi-parser:sidebar-width';
 const SIDEBAR_COLLAPSED_KEY = 'openapi-parser:sidebar-collapsed';
 const MIN_SIDEBAR = 220;
 const MAX_SIDEBAR = 800;
+const DOCK_WIDTH_KEY = 'openapi-parser:dock-width';
+const MIN_DOCK = 240;
+const MAX_DOCK = 700;
+const DEFAULT_DOCK = 360;
 // Ручку, утянутую левее, схлопываем, как сайдбар VSCode: между полосой и
 // минимальной шириной промежуточных состояний нет.
 const COLLAPSE_AT = MIN_SIDEBAR / 2;
 
 const sidebarWidth = ref(readSidebarWidth());
+const dockWidth = ref(readDockWidth());
 // Ширина при сворачивании не трогается — разворот возвращает список к прежней.
 const sidebarCollapsed = ref(hostStorage.get(SIDEBAR_COLLAPSED_KEY) === '1');
 // В узком окне панели открываются по одной, не меняя сохранённую раскладку.
@@ -97,6 +102,7 @@ const shownDock = computed(() => {
     ?? visibleDocks.value.find(dock => dock.defaultOpen);
 });
 const drawerOpen = computed(() => compact.value && !!(shownPanel.value || listVisible.value));
+const dockColumnWidth = computed(() => compact.value ? `min(${dockWidth.value}px, 45vw)` : `${dockWidth.value}px`);
 
 // В компактном режиме панель перекрывает рабочую область; выбор эндпоинта из неё
 // должен сразу показать результат, а не оставлять открытым drawer.
@@ -142,6 +148,27 @@ function navigate(id: string) {
 function readSidebarWidth(): number {
   const saved = Number(hostStorage.get(SIDEBAR_KEY));
   return saved >= MIN_SIDEBAR && saved <= MAX_SIDEBAR ? saved : 280;
+}
+
+function readDockWidth(): number {
+  const saved = Number(hostStorage.get(DOCK_WIDTH_KEY));
+  return saved >= MIN_DOCK && saved <= MAX_DOCK ? saved : DEFAULT_DOCK;
+}
+
+function startDockResize(e: PointerEvent) {
+  const handle = e.currentTarget as HTMLElement;
+  const right = handle.parentElement!.getBoundingClientRect().right;
+  try { handle.setPointerCapture(e.pointerId); } catch { /* synthetic input may not support capture */ }
+  const onMove = (ev: PointerEvent) => {
+    dockWidth.value = Math.min(MAX_DOCK, Math.max(MIN_DOCK, right - ev.clientX));
+  };
+  const onUp = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    hostStorage.set(DOCK_WIDTH_KEY, String(dockWidth.value));
+  };
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
 }
 
 function setSidebarCollapsed(on: boolean) {
@@ -468,8 +495,11 @@ const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
           <div
             v-if="shownDock"
             :key="shownDock.key"
-            :class="shownDock.frameless ? 'dock-contents' : 'plugin-panel dock-panel'"
+            class="dock-panel"
+            :class="{ 'dock-frameless': shownDock.frameless }"
+            :style="{ width: dockColumnWidth }"
           >
+            <div v-if="!compact" class="dock-resizer" :title="t('output.resize')" @pointerdown.prevent="startDockResize" />
             <header v-if="!shownDock.frameless">
               <strong>{{ shownDock.title }}</strong>
               <button type="button" :aria-label="t('docs.closePanel')" @click="closeDock"><UiIcon name="close" /></button>
@@ -755,9 +785,42 @@ body {
 }
 .new-tab { margin: 0 4px; }
 .panel-contents { display: contents; }
-.dock-contents { display: contents; }
-.shell:not(.compact) .workspace:has(> .dock-contents) > .panel-contents > * { max-width: 34%; }
-.shell:not(.compact) .workspace:has(> .dock-contents) > .plugin-panel { width: min(300px, 32%); }
+.dock-panel {
+  position: relative;
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+}
+.dock-panel > :not(.dock-resizer):not(header) { flex: 1; min-height: 0; min-width: 0; width: 100%; }
+.dock-panel.dock-frameless > :not(.dock-resizer) { width: 100% !important; }
+.dock-panel > header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.dock-panel > header button { border: 0; background: transparent; color: var(--text); cursor: pointer; }
+.dock-resizer {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  width: 7px;
+  cursor: col-resize;
+  background: transparent;
+  transition: background 0.15s;
+}
+.dock-resizer:hover,
+.dock-resizer:active { background: var(--accent); }
+.shell:not(.compact) .workspace:has(> .dock-panel) > .panel-contents > * { max-width: 34%; }
+.shell:not(.compact) .workspace:has(> .dock-panel) > .plugin-panel { width: min(300px, 32%); }
 .scrim {
   position: absolute;
   inset: 0;

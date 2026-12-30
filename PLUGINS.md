@@ -276,7 +276,7 @@ export const pathPlugin = definePlugin({
 - `registerOverlay({ id, title, visible, component })` — компонент поверх рабочего экрана. Задайте позиционирование в самом компоненте и возвращайте `false` из `visible()`, чтобы его размонтировать.
 - `provideBlocks(() => blocks)` — единственный поставщик блоков для всех представлений. Регистрация снимается при выгрузке.
 - `ctx.app` предоставляет `locale`, `managerOpen`, `typeActions`, `invoke(fn)` и общее хранилище `storage` для переноса старых настроек. Для новых данных используйте личное `ctx.storage`. `ctx.spec.recent`, `load(source, signal?)` и `errorMessage(payload)` позволяют сравнивать источники, не заменяя текущую спеку.
-- `registerPanel({ id, title, visible?, render })` — боковая панель на месте схем, те же аргументы, но `spec` и `endpoint` могут быть `null`. `visible()` возвращает логическое значение. `openPanel(id)` открывает видимую панель.
+- `registerPanel({ id, title, visible?, render })` — боковая панель на месте схем, те же аргументы, но `spec` и `endpoint` могут быть `null`. `visible()` возвращает логическое значение. `openPanel(id)` открывает видимую панель. С `dock: true` (и необязательным `defaultOpen: true`) панель занимает постоянную правую колонку с изменяемой пользователем шириной независимо от обычных панелей; `openPanel(id)` открывает её тоже.
 - `registerButton({ id, title, icon, run })` — кнопка в шапке; `icon` — короткий текст.
 - `registerTypeAction({ id, title, run({ name, code }) { ... } })` — действие рядом с копированием типа, `code` без комментариев.
 - `showDialog(title, text)` — текстовый диалог.
