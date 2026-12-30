@@ -20,7 +20,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   openSource: [];
   favorite: [id: string];
-  tabMenu: [event: MouseEvent, entry: EndpointEntry];
   pickRecent: [source: string];
 }>();
 
@@ -98,11 +97,6 @@ watch([visibleTabs, activeTab], ([list, active]) => {
         <button class="tool star" :aria-pressed="favorite" :title="t(favorite ? 'endpoints.unstar' : 'endpoints.star')" @click="emit('favorite', entry.id)">
           <UiIcon name="favorites" />
         </button>
-        <button class="tool" aria-haspopup="menu" :aria-label="t('tabs.menuLabel')" :title="t('tabs.menuLabel')" @click="emit('tabMenu', $event, entry)">
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
-            <circle v-for="x in [3, 9, 15]" :key="x" :cx="x" cy="9" r="1.5" />
-          </svg>
-        </button>
       </div>
       <header class="head">
         <div v-if="entry.tags.length || entry.operationId || entry.operation.deprecated" class="head-sub">
@@ -153,12 +147,14 @@ watch([visibleTabs, activeTab], ([list, active]) => {
             :key="tab.id"
             class="try-btn"
             type="button"
+            :title="tab.actionTitle?.()"
+            :aria-label="tab.actionTitle?.()"
             @click="openTab(tab.id)"
           >
             <svg v-if="tab.id === 'builtin:request'" class="icon" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M4 2l9 6-9 6Z" />
             </svg>
-            {{ tab.actionTitle?.() }}
+            <template v-else>{{ tab.actionTitle?.() }}</template>
           </button>
         </div>
       </header>
@@ -496,7 +492,15 @@ watch([visibleTabs, activeTab], ([list, active]) => {
 .tool:hover { background: var(--hover); }
 .star { margin-left: auto; }
 .star[aria-pressed=true] svg { color: var(--warning); fill: currentColor; }
-.try-btn:has(svg) { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.try-btn:has(svg) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  white-space: nowrap;
+}
 .modes {
   display: flex;
   min-width: 0;

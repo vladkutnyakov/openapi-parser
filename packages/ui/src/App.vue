@@ -28,7 +28,6 @@ const {
 const { editor: authEditor, open: openAuth } = useAuth();
 const specBar = ref<InstanceType<typeof SpecSourceBar>>();
 const { commands, runCommand } = usePlugins();
-const tabs = ref<InstanceType<typeof EndpointTabs>>();
 
 function openSource() {
   specBar.value?.focusSource();
@@ -390,7 +389,6 @@ const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
       <div class="main">
         <div class="main-head" :inert="drawerOpen">
           <EndpointTabs
-            ref="tabs"
             :tabs="tabEntries"
             :active-id="selectedId"
             :pinned-ids="pinned"
@@ -407,7 +405,6 @@ const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
           <OperationView
             :favorite="favorites.has(selectedId)"
             @favorite="toggleFavorite"
-            @tab-menu="(event, entry) => tabs?.openMenu(event, entry)"
             :inert="drawerOpen"
             :spec="spec"
             :entry="selected"

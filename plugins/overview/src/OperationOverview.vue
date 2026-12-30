@@ -307,16 +307,16 @@ function exampleText(media: OverviewMedia): string {
 .table-wrap {
   overflow-x: auto;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 7px;
 }
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 13px;
 }
 .table th,
 .table td {
-  padding: 0 8px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: middle;
@@ -324,15 +324,16 @@ function exampleText(media: OverviewMedia): string {
 }
 /* Строки одной высоты: описание однострочное, полный текст живёт под таблицей */
 .table tbody td {
-  height: 34px;
+  height: auto;
   line-height: 16px;
 }
 .table tbody tr:last-child td { border-bottom: none; }
 .table th {
-  padding: 8px;
-  background: var(--bg);
+  padding: 10px 12px;
+  background: transparent;
   color: var(--muted);
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 400;
 }
 /* Две постоянные колонки (имя, тип) жмутся под содержимое, описание забирает остаток */
 .table th:nth-child(-n + 2),
@@ -383,11 +384,11 @@ function exampleText(media: OverviewMedia): string {
   min-width: 0;
 }
 .response {
-  margin-bottom: 14px;
-  padding: 14px 16px;
+  margin-bottom: 10px;
+  padding: 4px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
+  border-radius: 6px;
+  background: transparent;
 }
 .response-types {
   margin-left: auto;
@@ -417,32 +418,28 @@ function exampleText(media: OverviewMedia): string {
 .response-head {
   display: flex;
   flex-wrap: wrap;
+  padding: 8px 4px;
   cursor: pointer;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  font-size: 13px;
+  font-weight: 400;
 }
 .status-pill {
   flex: none;
-  padding: 0 6px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  font: 600 11px/1.6 var(--font-mono);
+  font: 600 12px/1.6 var(--font-mono);
 }
 .status-pill--ok {
-  border-color: var(--success);
   color: var(--success);
 }
 .status-pill--redirect {
-  border-color: var(--accent);
   color: var(--accent);
 }
 .status-pill--client {
-  border-color: var(--warning);
   color: var(--warning);
 }
 .status-pill--server {
-  border-color: var(--danger);
   color: var(--danger);
 }
 .status-pill--other {
@@ -457,7 +454,7 @@ function exampleText(media: OverviewMedia): string {
   word-break: break-word;
 }
 .response .content-type {
-  margin-top: 8px;
+  margin: 4px 4px 8px;
 }
 .response .content-type + .content-type {
   margin-top: 10px;

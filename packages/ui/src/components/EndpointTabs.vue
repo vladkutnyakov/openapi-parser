@@ -108,8 +108,6 @@ function openMenu(event: MouseEvent, tab: EndpointEntry) {
   };
 }
 
-defineExpose({ openMenu });
-
 function closeMenu() {
   menu.value = null;
 }
