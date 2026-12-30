@@ -4,7 +4,7 @@ import {
   describeSchemaNode,
   isSchemaRef,
   refName,
-  resolveJsonPointer,
+  resolveDocumentedObject,
   type OpenApiSpec,
   type SchemaDocChild,
   type SchemaObject,
@@ -27,21 +27,12 @@ const doc = computed(() => describeSchemaNode(props.schema, props.spec, props.an
 const isRoot = computed(() => props.node === undefined);
 const enumOpen = ref(false);
 
-/** Идём по $ref только внутри текущей спеки, чтобы прочитать enum и items. */
-function resolveSchema(schema: SchemaObject | boolean): SchemaObject | boolean {
-  let current = schema;
-  const seen = new Set<object>();
-  while (typeof current === 'object' && current !== null && typeof current.$ref === 'string') {
-    if (seen.has(current)) break;
-    seen.add(current);
-    const next = resolveJsonPointer(props.spec, current.$ref);
-    if (typeof next !== 'boolean' && (typeof next !== 'object' || next === null)) break;
-    current = next as SchemaObject | boolean;
-  }
-  return current;
-}
-
-const resolvedSchema = computed(() => resolveSchema(props.schema));
+/** Резолвим $ref внутри текущей спеки, чтобы прочитать enum и items. */
+const resolvedSchema = computed<SchemaObject | boolean>(() =>
+  typeof props.schema === 'boolean'
+    ? props.schema
+    : resolveDocumentedObject(props.schema, props.spec) ?? props.schema,
+);
 
 const enumValues = computed(() => {
   const target = resolvedSchema.value;
@@ -93,6 +84,14 @@ function typeClick(event: MouseEvent) {
   if (!linkedSchema.value || !(event.ctrlKey || event.metaKey)) return;
   event.preventDefault();
   emit('openSchema', linkedSchema.value);
+}
+function enumClick(event: MouseEvent) {
+  if (linkedSchema.value && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    emit('openSchema', linkedSchema.value);
+    return;
+  }
+  enumOpen.value = !enumOpen.value;
 }
 const rootless = computed(() => isRoot.value && props.rootless === true);
 
@@ -281,7 +280,8 @@ function childKey(child: SchemaDocChild): string {
               class="enum"
               type="button"
               :aria-expanded="enumOpen"
-              @click="enumOpen = !enumOpen"
+              :title="linkedSchema ? t('docs.openSchema') : undefined"
+              @click="enumClick"
             >{{ t('docs.enumCount', { count: enumValues.length }) }}</button>
             <div v-if="enumOpen" class="enum-list">
               <code v-for="value in enumValues" :key="value">{{ value }}</code>
