@@ -41,6 +41,7 @@ const bodyRef = computed(() => props.endpoint?.operation.requestBody?.$ref);
 const bodyUnresolved = computed(() => Boolean(bodyRef.value) && !overviewRequestBody.value);
 
 function statusTone(status: string): 'ok' | 'redirect' | 'client' | 'server' | 'other' {
+  if (status === '2XX') return 'ok';
   const code = /^\d{3}$/.test(status) ? Number(status) : NaN;
   if (code >= 200 && code < 300) return 'ok';
   if (code >= 300 && code < 400) return 'redirect';
@@ -63,6 +64,7 @@ const overviewResponses = computed(() =>
   }),
 );
 
+const firstSuccess = computed(() => overviewResponses.value.find(r => r.tone === 'ok'));
 const overviewEmpty = computed(
   () =>
     !props.endpoint?.operation.description &&
@@ -184,12 +186,13 @@ function exampleText(media: OverviewMedia): string {
 
       <section v-if="overviewResponses.length" class="docs-section">
         <h3>{{ t('docs.responses') }}</h3>
-        <div v-for="r in overviewResponses" :key="r.status" class="response">
-          <div class="response-head">
+        <details v-for="r in overviewResponses" :key="`${endpoint.id}:${r.status}`" class="response" :open="r === firstSuccess">
+          <summary class="response-head">
             <span class="status-pill" :class="`status-pill--${r.tone}`">{{ r.status }}</span>
             <!-- description ответа приходит из спеки и не переводится -->
             <div v-if="r.description" class="response-text" v-html="renderMarkdown(r.description)"></div>
-          </div>
+            <span class="response-types">{{ r.media.map(media => media.type).join(', ') }}</span>
+          </summary>
           <p v-if="r.unresolvedRef" class="hint">
             {{ t('docs.schemaUnresolved') }} <code>{{ r.unresolvedRef }}</code>
           </p>
@@ -198,7 +201,7 @@ function exampleText(media: OverviewMedia): string {
             :key="`${r.status}:${media.type}`"
             class="content-type"
           >
-            <span class="content-type-name">{{ media.type }}</span>
+            <span v-if="r.media.length > 1" class="content-type-name">{{ media.type }}</span>
             <div v-if="active && spec" class="content-schema">
               <SchemaTree
                 v-if="media.schema !== undefined"
@@ -233,7 +236,7 @@ function exampleText(media: OverviewMedia): string {
             </details>
           </div>
           <p v-if="!r.unresolvedRef && !r.media.length" class="muted">{{ t('docs.noContent') }}</p>
-        </div>
+        </details>
       </section>
 
       <p v-if="overviewEmpty" class="muted">{{ t('docs.emptyOverview') }}</p>
@@ -378,9 +381,27 @@ function exampleText(media: OverviewMedia): string {
   border-radius: 8px;
   background: var(--bg);
 }
+.response-types {
+  margin-left: auto;
+  color: var(--muted);
+  font: 11px var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.response-head::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border: solid var(--muted);
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+.response[open] > summary::before { transform: rotate(135deg); }
 .response-head {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  cursor: pointer;
+  align-items: center;
   gap: 8px;
   min-width: 0;
 }
