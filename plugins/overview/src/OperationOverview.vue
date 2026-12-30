@@ -239,7 +239,7 @@ const overviewEmpty = computed(
         <summary>{{ group.title }}</summary>
         <!-- Своя полоса прокрутки: широкая таблица не должна тянуть за собой всю панель -->
         <div class="table-wrap">
-          <table class="table">
+          <table class="table" :class="{ 'table--examples': group.examples }">
             <thead>
               <tr>
                 <th>{{ t('docs.columnName') }}</th>
@@ -494,6 +494,37 @@ const overviewEmpty = computed(
 .overview-contract .desc-line {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+.overview-contract .table {
+  table-layout: fixed;
+}
+.overview-contract .table th:nth-child(1),
+.overview-contract .table td:nth-child(1) {
+  width: 25%;
+}
+.overview-contract .table th:nth-child(2),
+.overview-contract .table td:nth-child(2) {
+  width: 40%;
+}
+.overview-contract .table th:nth-child(3),
+.overview-contract .table td:nth-child(3) {
+  width: 35%;
+}
+.overview-contract .table--examples th:nth-child(1),
+.overview-contract .table--examples td:nth-child(1) {
+  width: 22%;
+}
+.overview-contract .table--examples th:nth-child(2),
+.overview-contract .table--examples td:nth-child(2) {
+  width: 34%;
+}
+.overview-contract .table--examples th:nth-child(3),
+.overview-contract .table--examples td:nth-child(3) {
+  width: 16%;
+}
+.overview-contract .table--examples th:nth-child(4),
+.overview-contract .table--examples td:nth-child(4) {
+  width: 28%;
 }
 .overview-grip {
   display: grid;
