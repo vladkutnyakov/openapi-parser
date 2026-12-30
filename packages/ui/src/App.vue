@@ -11,7 +11,7 @@ import AuthManager from './components/AuthManager.vue';
 import PluginSurfaces from './components/PluginSurfaces.vue';
 import PluginFeedback from './components/PluginFeedback.vue';
 import {
-  activePanel, blocks, hostStorage, invoke, overlays, toolbar, useAuth, useWorkspace, visiblePanels,
+  activePanel, blocks, hostStorage, invoke, overlays, toolbar, useAuth, usePlugins, useWorkspace, visiblePanels,
 } from '@qapi/platform';
 import type { QapiPlugin } from '@vladkutnyakov/qapi-plugin-sdk';
 import { t } from '@vladkutnyakov/qapi-plugin-sdk/i18n';
@@ -26,7 +26,8 @@ const {
 } = useWorkspace(props.plugins);
 
 const { editor: authEditor, open: openAuth } = useAuth();
-const specBar = ref<{ focusSource: () => void }>();
+const specBar = ref<InstanceType<typeof SpecSourceBar>>();
+const { commands, runCommand } = usePlugins();
 const tabs = ref<InstanceType<typeof EndpointTabs>>();
 
 function openSource() {
@@ -148,15 +149,28 @@ const palette = ref<HTMLDialogElement>();
 const paletteInput = ref<HTMLInputElement>();
 const query = ref('');
 const activeIndex = ref(0);
+const actions = computed(() => [
+  { title: t('workspace.open'), run: openSource },
+  { title: t('plugins.settings'), run: () => specBar.value?.openSettings() },
+  { title: t('plugins.open'), run: () => { managerOpen.value = true; } },
+  { title: t('authManager.title'), run: openAuthManager },
+  ...activities.map(a => ({ title: t(a.title), run: () => toggleActivity(a.mode) })),
+  ...visiblePanels.value.map(p => ({ title: p.title, run: () => togglePanel(p.id) })),
+  ...toolbar.value.map(b => ({ title: b.title, run: b.run })),
+  ...commands.value.map(c => ({ title: c.title, run: () => runCommand(c.id) })),
+]);
 const matches = computed(() => {
-  const needle = query.value.trim().toLowerCase();
+  const text = query.value.trim().toLowerCase();
+  const onlyActions = text.startsWith('>');
+  const needle = onlyActions ? text.slice(1).trim() : text;
   const results = [];
-  for (const entry of endpoints.value) {
+  for (const entry of onlyActions ? [] : endpoints.value) {
     if (needle && !`${entry.method} ${entry.path} ${entry.operationId ?? ''} ${entry.summary ?? ''}`.toLowerCase().includes(needle)) continue;
     results.push(entry);
     if (results.length === 50) break;
   }
-  return results;
+  const matchingActions = actions.value.filter(a => a.title.toLowerCase().includes(needle));
+  return [...results, ...matchingActions];
 });
 const activeId = computed(() => matches.value[activeIndex.value] ? `palette-option-${activeIndex.value}` : undefined);
 
@@ -174,9 +188,12 @@ function movePalette(delta: number) {
   nextTick(() => palette.value?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }));
 }
 
-function chooseActive() {
-  const item = matches.value[activeIndex.value];
-  if (item) navigate(item.id);
+function chooseActive(index = activeIndex.value) {
+  const item = matches.value[index];
+  if (!item) return;
+  if ('id' in item) return navigate(item.id);
+  palette.value?.close();
+  void invoke(item.run);
 }
 
 function openSearch() {
@@ -265,7 +282,7 @@ const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
       @search="openSearch"
     />
     <dialog ref="palette" class="palette" :aria-label="t('workspace.search')" @click.self="palette?.close()">
-      <form method="dialog" @submit.prevent="chooseActive">
+      <form method="dialog" @submit.prevent="chooseActive()">
         <div class="palette-head">
           <input
             ref="paletteInput"
@@ -276,26 +293,29 @@ const columns = computed(() => `${columnWidth.value} minmax(0, 1fr)`);
             aria-controls="palette-results"
             :aria-expanded="matches.length > 0"
             :aria-activedescendant="activeId"
-            :placeholder="t('endpoints.search')"
+            :placeholder="t('workspace.query')"
             :aria-label="t('workspace.search')"
             @keydown.down.prevent="movePalette(1)"
             @keydown.up.prevent="movePalette(-1)"
-            @keydown.enter.prevent="chooseActive"
+            @keydown.enter.prevent="chooseActive()"
           />
         </div>
         <div id="palette-results" class="palette-results" role="listbox" :aria-label="t('workspace.search')">
           <button
             v-for="(item, index) in matches"
             :id="`palette-option-${index}`"
-            :key="item.id"
+            :key="'id' in item ? item.id : `action:${index}`"
             type="button"
             role="option"
             :aria-selected="index === activeIndex"
             @pointerenter="activeIndex = index"
-            @click="navigate(item.id)"
+            @click="chooseActive(index)"
           >
-            <span class="method-badge" :data-method="item.method">{{ item.method }}</span>
-            {{ item.path }}
+            <template v-if="'id' in item">
+              <span class="method-badge" :data-method="item.method">{{ item.method }}</span>
+              {{ item.path }}
+            </template>
+            <template v-else><span class="command-mark" aria-hidden="true">&gt;</span> {{ item.title }}</template>
           </button>
         </div>
         <p v-if="!matches.length" class="palette-empty" role="status">{{ t('endpoints.notFound') }}</p>
@@ -637,6 +657,7 @@ body {
   text-align: left;
   overflow-wrap: anywhere;
 }
+.command-mark { color: var(--accent); margin-right: 8px; }
 .palette input { width: 100%; }
 .palette button { cursor: pointer; background: transparent; }
 .palette button:hover,

@@ -79,7 +79,11 @@ function focusSource() {
   editSource();
 }
 
-defineExpose({ focusSource });
+function openSettings() {
+  dismiss();
+  settings.value?.showModal();
+}
+defineExpose({ focusSource, openSettings });
 
 function dismiss() {
   menu.value = false;
@@ -379,7 +383,7 @@ function highlight(text: string): { text: string; match: boolean }[] {
           {{ server.description || server.url }}
         </option>
       </select>
-      <button class="theme-btn preferences" :title="t('plugins.settings')" :aria-label="t('plugins.settings')" @click="settings?.showModal()">
+      <button class="theme-btn preferences" :title="t('plugins.settings')" :aria-label="t('plugins.settings')" @click="openSettings">
         <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
           <path d="M2 5h4m4 0h8M2 15h8m4 0h4" />
           <circle cx="8" cy="5" r="2" /><circle cx="12" cy="15" r="2" />

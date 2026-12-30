@@ -217,7 +217,7 @@ watch(
         type="text"
         spellcheck="false"
         :placeholder="t('endpoints.search')"
-        :aria-label="t('workspace.search')"
+        :aria-label="t('endpoints.search')"
       />
       <button
         type="button"
