@@ -281,13 +281,21 @@ function exampleText(media: OverviewMedia): string {
   color: var(--accent);
 }
 .description :deep(code),
-.response-text :deep(code),
-.table code {
+.response-text :deep(code) {
   padding: 1px 4px;
   border-radius: 3px;
   background: var(--panel);
   font-family: var(--font-mono);
   font-size: 11px;
+}
+.table code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.table td:nth-child(2) {
+  color: var(--hl-title);
 }
 .description :deep(pre),
 .response-text :deep(pre) {
