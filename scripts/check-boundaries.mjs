@@ -46,7 +46,7 @@ function check(mod, file, line, spec) {
     if (name.startsWith('@qapi/')) reject('неизвестный пакет');
     if (mod.layer === 'app' || (mod.layer === 'node' && isBuiltin(spec))) return;
     if (['ui', 'platform', 'plugin-sdk', 'plugin'].includes(mod.layer) && name === 'vue') return;
-    if (mod.layer === 'plugin' && name === 'highlight.js') return;
+    if (mod.layer === 'plugin' && (name === 'highlight.js' || name === 'markdown-it')) return;
     reject(`недопустимая зависимость для ${mod.layer}`);
   }
   mod.edges.set(target, location);

@@ -11,6 +11,7 @@
     "@vladkutnyakov/qapi-plugin-runtime": "*",
     "@vladkutnyakov/qapi-plugin-sdk": "*",
     "@qapi/auth-standard": "*",
+    "@qapi/ai": "*",
     "@qapi/overview": "*",
     "@qapi/request": "*",
     "@qapi/schemas": "*",

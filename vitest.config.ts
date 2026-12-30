@@ -7,6 +7,6 @@ export default defineConfig({
     environment: 'node',
     // apps/vscode тоже попадает сюда: разбор тем — чистая логика без vscode API,
     // держать её без тестов не за что
-    include: ['packages/*/tests/**/*.test.ts', 'apps/*/tests/**/*.test.ts', 'plugins/*/tests/**/*.test.ts'],
+    include: ['packages/*/tests/**/*.test.ts', 'apps/*/tests/**/*.test.ts', 'plugins/*/tests/**/*.test.{ts,mjs}'],
   },
 });

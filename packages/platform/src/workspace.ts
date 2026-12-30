@@ -3,6 +3,7 @@ import { resolveJsonPointer, type EndpointEntry } from '@vladkutnyakov/qapi-core
 import { ScopedService } from '@vladkutnyakov/qapi-plugin-runtime';
 import { SDK_VERSION, type QapiPlugin, type QapiServices } from '@vladkutnyakov/qapi-plugin-sdk';
 import { authStandardPlugin } from '@qapi/auth-standard';
+import { aiPlugin } from '@qapi/ai';
 import { overviewPlugin } from '@qapi/overview';
 import { requestPlugin } from '@qapi/request';
 import { schemasPlugin } from '@qapi/schemas';
@@ -242,8 +243,8 @@ export function useWorkspace(extraPlugins: readonly QapiPlugin[] = []) {
   }
 
   const bundled = host.sendRequest
-    ? [overviewPlugin, authStandardPlugin, requestPlugin, schemasPlugin]
-    : [overviewPlugin, authStandardPlugin, schemasPlugin];
+    ? [overviewPlugin, authStandardPlugin, requestPlugin, schemasPlugin, aiPlugin]
+    : [overviewPlugin, authStandardPlugin, schemasPlugin, aiPlugin];
   for (const plugin of [...bundled, ...extraPlugins]) {
     useBuiltin(plugin);
   }
